@@ -61,6 +61,11 @@ The screenshots use temporary demo data.
   - **Çift sayfa** – a two-page spread with a book-like feel. Click the right half
     of the spread to move forward, the left half to go back. The first spread
     advances on any click; a lone final page turns back on any click.
+- Text on a page is selectable and copyable in every mode, through PDF.js's
+  invisible text layer over the rendered canvas. Dragging over text selects it
+  and never turns a spread page; double-click selects a word, and a plain click
+  still turns the page after a very short pause (which is what makes double-click
+  word selection possible).
 - Zoom, fit-to-width, fullscreen and reading progress that is saved
   automatically in every mode.
 - Keyboard shortcuts: `←` / `→` and `PageUp` / `PageDown` turn pages or spreads;
@@ -73,10 +78,11 @@ The screenshots use temporary demo data.
 - Formatting: font family, font size, text color, highlight color, bold, italic,
   underline, strikethrough, paragraph / heading / subheading, left / center /
   right alignment, bullet list, numbered list, blockquote, undo and redo.
-- Line spacing options in the settings panel beside the editor: **Sıkı** (1.35),
-  **Normal** (1.5, the new default), **Rahat** (1.65) and **Geniş** (1.85). The
-  choice is saved per book and used in the reading view as well. It applies to
-  the book's body text as a whole.
+- Line spacing options in the settings panel beside the editor: **Çok sıkı**
+  (1.2, the default), **Sıkı** (1.35), **Normal** (1.5), **Rahat** (1.65) and
+  **Geniş** (1.85). The choice is saved per book and used in the reading view as
+  well; it applies to the book's body text as a whole. Paragraph gaps were also
+  tightened (to 0.65em) so freshly typed text is compact rather than airy.
 - Pick from six cloth-bound cover themes; the cover preview updates as you type
   the title and author.
 - Save with the **Rafa Koy / Kaydet** button or `Ctrl`/`Cmd` + `S`. After the
@@ -189,6 +195,10 @@ private.
   unknown tags/styles with `sanitize-html`, and the reading view sanitizes the
   HTML again with DOMPurify before rendering. Line spacing is stored as a number
   on the book and applied in both the editor and the reading view.
+- Each PDF page renders a PDF.js `TextLayer` above its canvas. This layer is
+  invisible until text is selected, keeps copy/paste working in all three view
+  modes, and is rebuilt with the page when the zoom changes. Pointer movement
+  during a drag, or an active text selection, suppresses spread page turning.
 - Cover art for written books is drawn in CSS from the title, author and one of
   six themes, so no image generation is needed.
 
@@ -234,13 +244,15 @@ src/
   The default **Genel** library can be renamed but not deleted.
 - PDFs with passwords are rejected with a clear message; there is no unlock
   prompt yet.
-- PDF viewing is canvas-based, so text selection, search, annotations and
-  copying are not supported yet.
+- PDF text can be selected and copied, but viewing is still canvas-based:
+  in-document full-text search, annotations, highlighting and bookmarks are not
+  supported yet.
 - The PDF reader has no thumbnail sidebar; continuous mode lays out all pages but
   renders them lazily as they approach the viewport.
 - Writing uses a single continuous page — there is no chapter manager, page
   layout, export to PDF/EPUB or spell checker beyond the browser's. Line spacing
-  is a whole-book setting rather than a per-paragraph format.
+  is a whole-book setting rather than a per-paragraph format; the paragraph gap
+  itself is fixed.
 - Saving is explicit (button or `Ctrl`/`Cmd`+`S`), with an unsaved-changes guard;
   there is no background autosave.
 - No PDF metadata editing UI for uploaded books yet (title/author come from the

@@ -11,6 +11,7 @@ export interface Library {
 }
 
 export const LINE_HEIGHT_OPTIONS = [
+  { value: 1.2, label: 'Çok sıkı' },
   { value: 1.35, label: 'Sıkı' },
   { value: 1.5, label: 'Normal' },
   { value: 1.65, label: 'Rahat' },
@@ -19,7 +20,7 @@ export const LINE_HEIGHT_OPTIONS = [
 
 export type LineHeightValue = (typeof LINE_HEIGHT_OPTIONS)[number]['value'];
 
-export const DEFAULT_LINE_HEIGHT: LineHeightValue = 1.5;
+export const DEFAULT_LINE_HEIGHT: LineHeightValue = 1.2;
 
 export function isLineHeightValue(value: unknown): value is LineHeightValue {
   return (

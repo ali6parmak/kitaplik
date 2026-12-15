@@ -5,9 +5,15 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Link } from 'react-router-dom';
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import type {
+  PDFDocumentLoadingTask,
+  PDFDocumentProxy,
+  RenderTask,
+  TextLayer as PdfTextLayer,
+} from 'pdfjs-dist';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -68,6 +74,7 @@ const PdfPageView = memo(function PdfPageView({
 }: PdfPageViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
   const [shouldRender, setShouldRender] = useState(!lazy);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -110,6 +117,9 @@ const PdfPageView = memo(function PdfPageView({
 
     let cancelled = false;
     let renderTask: RenderTask | undefined;
+    let textLayer: PdfTextLayer | undefined;
+    const textLayerDiv = textLayerRef.current;
+    textLayerDiv?.replaceChildren();
     setStatus('loading');
     setErrorText(null);
 
@@ -132,12 +142,54 @@ const PdfPageView = memo(function PdfPageView({
         canvas.style.height = `${Math.round(cssViewport.height)}px`;
 
         renderTask = page.render({ canvas, viewport: pixelViewport });
-        await renderTask.promise;
+
+        // The invisible text layer sits above the canvas and makes the page's
+        // text selectable and copyable. Its positioning depends on the PDF.js
+        // text-layer CSS variables, set here for this page's current scale.
+        const textLayerReady =
+          textLayerDiv !== null
+            ? (async () => {
+                try {
+                  const pdfjs = await loadPdfJs();
+                  if (cancelled) return;
+                  const textContent = await page.getTextContent();
+                  if (cancelled) return;
+
+                  textLayerDiv.style.setProperty('--scale-factor', String(cssScale));
+                  textLayerDiv.style.setProperty('--user-unit', '1');
+                  textLayerDiv.style.setProperty('--total-scale-factor', String(cssScale));
+                  textLayerDiv.style.setProperty('--scale-round-x', '1px');
+                  textLayerDiv.style.setProperty('--scale-round-y', '1px');
+
+                  textLayer = new pdfjs.TextLayer({
+                    textContentSource: textContent,
+                    container: textLayerDiv,
+                    viewport: cssViewport,
+                  });
+                  await textLayer.render();
+                  if (cancelled) return;
+                  textLayerDiv.style.width = `${Math.round(cssViewport.width)}px`;
+                  textLayerDiv.style.height = `${Math.round(cssViewport.height)}px`;
+                } catch (error) {
+                  if (!cancelled) {
+                    console.warn(
+                      '[kitaplik] Metin katmanı oluşturulamadı:',
+                      pageNumber,
+                      error,
+                    );
+                  }
+                }
+              })()
+            : Promise.resolve();
+
+        await Promise.all([renderTask.promise, textLayerReady]);
         if (!cancelled) setStatus('ready');
       } catch (error) {
         if (cancelled) return;
         if ((error as { name?: string }).name === 'RenderingCancelledException') return;
         console.error('[kitaplik] Sayfa çizilemedi:', pageNumber, error);
+        textLayer?.cancel();
+        textLayerDiv?.replaceChildren();
         setErrorText('Bu sayfa görüntülenemedi.');
         setStatus('error');
       }
@@ -146,6 +198,7 @@ const PdfPageView = memo(function PdfPageView({
     return () => {
       cancelled = true;
       renderTask?.cancel();
+      textLayer?.cancel();
     };
   }, [pdfDocument, pageNumber, width, shouldRender, attempt]);
 
@@ -165,6 +218,7 @@ const PdfPageView = memo(function PdfPageView({
         aria-label={`Sayfa ${pageNumber}`}
         style={{ display: status === 'ready' ? 'block' : 'none' }}
       />
+      <div ref={textLayerRef} className="textLayer" />
       {status !== 'ready' &&
         (status === 'error' ? (
           <div className="pdf-page__error" role="alert">
@@ -209,6 +263,8 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
   const lastSavedPage = useRef(initialPage);
   const onPageCountKnownRef = useRef(onPageCountKnown);
   const lastModeRef = useRef<PdfViewMode | null>(null);
+  const spreadPointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const spreadTurnTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     onPageCountKnownRef.current = onPageCountKnown;
@@ -466,6 +522,21 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
       }
       if (event.altKey || event.ctrlKey || event.metaKey) return;
 
+      // Shift + navigation keys belong to text selection, not page turning.
+      if (
+        event.shiftKey &&
+        (event.key === 'ArrowLeft' ||
+          event.key === 'ArrowRight' ||
+          event.key === 'ArrowUp' ||
+          event.key === 'ArrowDown' ||
+          event.key === 'Home' ||
+          event.key === 'End' ||
+          event.key === 'PageUp' ||
+          event.key === 'PageDown')
+      ) {
+        return;
+      }
+
       if (event.key === '+' || event.key === '=') {
         event.preventDefault();
         setZoom((current) => clampZoom(current + ZOOM_STEP));
@@ -582,23 +653,67 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
     setReloadKey((key) => key + 1);
   };
 
+  const cancelSpreadTurn = useCallback(() => {
+    if (spreadTurnTimerRef.current !== null) {
+      window.clearTimeout(spreadTurnTimerRef.current);
+      spreadTurnTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelSpreadTurn, [cancelSpreadTurn]);
+
+  useEffect(() => {
+    cancelSpreadTurn();
+  }, [cancelSpreadTurn, page, viewMode]);
+
+  const handleSpreadPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    spreadPointerDownRef.current = { x: event.clientX, y: event.clientY };
+    if (event.detail > 1) cancelSpreadTurn();
+  };
+
   const handleSpreadClick = (event: MouseEvent<HTMLDivElement>) => {
     if (viewMode !== 'spread') return;
+    cancelSpreadTurn();
+
+    // Selecting text must never turn the page. A plain click still turns it.
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && selection.toString().trim()) return;
+    const pointerDown = spreadPointerDownRef.current;
+    spreadPointerDownRef.current = null;
+    if (
+      pointerDown &&
+      Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 6
+    ) {
+      return;
+    }
+
+    // The second click of a double-click is selecting a word, not turning.
+    if (event.detail > 1) return;
+
     const rect = event.currentTarget.getBoundingClientRect();
     const ratio = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
 
-    // On the very first spread every click turns forward; when there is no
-    // next spread, the last page still turns back cleanly.
-    if (!canPrev) {
-      if (canNext) goNext();
-      return;
-    }
-    if (!canNext) {
-      if (spreadEnd === spreadStart || ratio < 0.5) goPrev();
-      return;
-    }
-    if (ratio < 0.5) goPrev();
-    else goNext();
+    const turn = () => {
+      // On the very first spread every click turns forward; when there is no
+      // next spread, the last page still turns back cleanly.
+      if (!canPrev) {
+        if (canNext) goNext();
+        return;
+      }
+      if (!canNext) {
+        if (spreadEnd === spreadStart || ratio < 0.5) goPrev();
+        return;
+      }
+      if (ratio < 0.5) goPrev();
+      else goNext();
+    };
+
+    // A short pause lets the first click of a double-click become a word
+    // selection; a normal single click still turns the page.
+    spreadTurnTimerRef.current = window.setTimeout(() => {
+      spreadTurnTimerRef.current = null;
+      turn();
+    }, 280);
   };
 
   const progressBarWidth = Math.max(6, Math.round(loadProgress * 100));
@@ -625,6 +740,7 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
               <div className="pdf-canvas-area pdf-canvas-area--spread">
                 <div
                   className="pdf-spread"
+                  onPointerDown={handleSpreadPointerDown}
                   onClick={handleSpreadClick}
                   title="Sayfaya tıkla: sağ yarı ileri, sol yarı geri"
                 >

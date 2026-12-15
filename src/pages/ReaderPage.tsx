@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from 'react';
@@ -15,11 +16,15 @@ import {
   LoaderCircle,
   Pencil,
   Rows3,
+  StickyNote,
 } from 'lucide-react';
 import {
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PARAGRAPH_SPACING,
+  type AnnotationInput,
+  type AnnotationPatch,
   type BookDetail,
+  type PdfAnnotation,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import {
@@ -30,7 +35,8 @@ import {
 } from '../lib/format';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { libraryHref } from '../lib/libraryRoutes';
-import { PdfReader } from '../components/PdfReader';
+import { PdfReader, type AnnotationJumpTarget } from '../components/PdfReader';
+import { NotesPanel } from '../components/NotesPanel';
 import {
   loadPdfViewMode,
   savePdfViewMode,
@@ -51,6 +57,11 @@ export default function ReaderPage() {
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
   const [viewMode, setViewMode] = useState<PdfViewMode>(() => loadPdfViewMode());
+  const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [focusAnnotationId, setFocusAnnotationId] = useState<string | null>(null);
+  const [jumpTarget, setJumpTarget] = useState<AnnotationJumpTarget | null>(null);
+  const jumpNonceRef = useRef(0);
 
   useDocumentTitle(book ? `${book.title} — Kitaplık` : 'Kitap — Kitaplık');
 
@@ -62,13 +73,18 @@ export default function ReaderPage() {
     }
 
     setStatus('loading');
+    setNotesOpen(false);
+    setFocusAnnotationId(null);
+    setJumpTarget(null);
     try {
       const data = await api.getBook(id);
       setBook(data);
+      setAnnotations(data.annotations ?? []);
       setError('');
       setStatus('ready');
     } catch (loadError) {
       setBook(null);
+      setAnnotations([]);
       setError(errorMessage(loadError));
       setStatus('error');
     }
@@ -98,6 +114,58 @@ export default function ReaderPage() {
     },
     [id],
   );
+
+  const createAnnotation = useCallback(
+    async (input: AnnotationInput): Promise<PdfAnnotation> => {
+      if (!id) throw new Error('Kitap bulunamadı.');
+      const created = await api.createAnnotation(id, input);
+      setAnnotations((current) => [...current, created]);
+      return created;
+    },
+    [id],
+  );
+
+  const updateAnnotation = useCallback(
+    async (annotationId: string, patch: AnnotationPatch): Promise<PdfAnnotation> => {
+      if (!id) throw new Error('Kitap bulunamadı.');
+      const updated = await api.updateAnnotation(id, annotationId, patch);
+      setAnnotations((current) =>
+        current.map((annotation) => (annotation.id === updated.id ? updated : annotation)),
+      );
+      return updated;
+    },
+    [id],
+  );
+
+  const deleteAnnotation = useCallback(
+    async (annotationId: string): Promise<void> => {
+      if (!id) throw new Error('Kitap bulunamadı.');
+      await api.deleteAnnotation(id, annotationId);
+      setAnnotations((current) => current.filter((annotation) => annotation.id !== annotationId));
+    },
+    [id],
+  );
+
+  const handleOpenAnnotation = useCallback((annotationId: string) => {
+    setFocusAnnotationId(annotationId);
+    setNotesOpen(true);
+  }, []);
+
+  const handleJumpAnnotation = useCallback((annotation: PdfAnnotation) => {
+    setNotesOpen(false);
+    setFocusAnnotationId(null);
+    jumpNonceRef.current += 1;
+    setJumpTarget({
+      annotationId: annotation.id,
+      page: annotation.page,
+      nonce: jumpNonceRef.current,
+    });
+  }, []);
+
+  const handleCloseNotes = useCallback(() => {
+    setNotesOpen(false);
+    setFocusAnnotationId(null);
+  }, []);
 
   if (status === 'loading') {
     return (
@@ -171,22 +239,55 @@ export default function ReaderPage() {
                   );
                 })}
               </div>
-              <span className="reader-chip">
-                PDF{book.pageCount ? ` · ${book.pageCount} sayfa` : ''}
-              </span>
+              <button
+                type="button"
+                className={`reader-notes-btn ${notesOpen ? 'is-open' : ''}`}
+                onClick={() => {
+                  setNotesOpen((current) => !current);
+                  setFocusAnnotationId(null);
+                }}
+                aria-expanded={notesOpen}
+                aria-controls="reader-notes-panel"
+                aria-label={`${
+                  notesOpen ? 'Notlar panelini kapat' : 'Notlar ve vurguları aç'
+                }${annotations.length > 0 ? `, ${annotations.length} kayıt` : ''}`}
+                title="Notlar ve vurgular"
+              >
+                <StickyNote size={15} aria-hidden="true" />
+                <span className="reader-notes-btn__label">Notlar</span>
+                {annotations.length > 0 && (
+                  <span className="reader-notes-btn__count">{annotations.length}</span>
+                )}
+              </button>
             </>
           )}
         </div>
       </header>
 
       {book.kind === 'pdf' ? (
-        <PdfReader
-          key={book.id}
-          book={book}
-          viewMode={viewMode}
-          onPageCountKnown={handlePageCountKnown}
-          backHref={backHref}
-        />
+        <div className="reader-body">
+          <PdfReader
+            key={book.id}
+            book={book}
+            viewMode={viewMode}
+            onPageCountKnown={handlePageCountKnown}
+            backHref={backHref}
+            annotations={annotations}
+            onCreateAnnotation={createAnnotation}
+            onOpenAnnotation={handleOpenAnnotation}
+            jumpTarget={jumpTarget}
+          />
+          {notesOpen && (
+            <NotesPanel
+              annotations={annotations}
+              focusId={focusAnnotationId}
+              onClose={handleCloseNotes}
+              onJump={handleJumpAnnotation}
+              onUpdateAnnotation={updateAnnotation}
+              onDeleteAnnotation={deleteAnnotation}
+            />
+          )}
+        </div>
       ) : (
         <WrittenBook book={book} />
       )}

@@ -22,11 +22,17 @@ import {
   DEFAULT_LIBRARY_ID,
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PARAGRAPH_SPACING,
+  MAX_ANNOTATION_NOTE_LENGTH,
+  MAX_ANNOTATION_RECTS,
+  MAX_ANNOTATION_TEXT_LENGTH,
+  type AnnotationRect,
   type BookDetail,
   type CoverColor,
   type Library,
   type LineHeightValue,
   type ParagraphSpacingValue,
+  type PdfAnnotation,
+  isAnnotationColor,
   isCoverColor,
   isLineHeightValue,
   isParagraphSpacingValue,
@@ -186,6 +192,99 @@ function cleanParagraphSpacing(
     throw new HttpError(400, 'Paragraf aralığı 0 ile 2 arasında bir sayı olmalı.');
   }
   return value;
+}
+
+function cleanAnnotationExcerpt(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new HttpError(400, 'Vurgulamak için önce bir metin seç.');
+  }
+  const text = cleanLine(value, MAX_ANNOTATION_TEXT_LENGTH);
+  if (!text) throw new HttpError(400, 'Vurgulamak için önce bir metin seç.');
+  return text;
+}
+
+function cleanAnnotationNote(value: unknown, required: boolean): string | null {
+  if (value === undefined || value === null) {
+    if (required) throw new HttpError(400, 'Notuna bir şeyler yaz.');
+    return null;
+  }
+  if (typeof value !== 'string') {
+    throw new HttpError(400, 'Not geçerli bir metin olmalı.');
+  }
+  const note = value
+    // eslint-disable-next-line no-control-regex
+    .replace(/\r\n?/g, '\n')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .trim();
+  if (!note) {
+    if (required) throw new HttpError(400, 'Notuna bir şeyler yaz.');
+    return null;
+  }
+  if (note.length > MAX_ANNOTATION_NOTE_LENGTH) {
+    throw new HttpError(413, `Not en fazla ${MAX_ANNOTATION_NOTE_LENGTH} karakter olabilir.`);
+  }
+  return note;
+}
+
+function cleanAnnotationRects(value: unknown): AnnotationRect[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new HttpError(400, 'Vurgu alanı bulunamadı.');
+  }
+  if (value.length > MAX_ANNOTATION_RECTS) {
+    throw new HttpError(400, 'Seçim çok dağınık. Daha kısa bir bölüm seç.');
+  }
+
+  const round = (number: number) => Math.round(number * 10000) / 10000;
+
+  return value.map((item) => {
+    if (typeof item !== 'object' || item === null) {
+      throw new HttpError(400, 'Vurgu konumu geçersiz.');
+    }
+    const record = item as Record<string, unknown>;
+    const { x, y, width, height } = record;
+    const valid =
+      typeof x === 'number' &&
+      typeof y === 'number' &&
+      typeof width === 'number' &&
+      typeof height === 'number' &&
+      Number.isFinite(x) &&
+      Number.isFinite(y) &&
+      Number.isFinite(width) &&
+      Number.isFinite(height);
+
+    if (
+      !valid ||
+      x < -0.002 ||
+      y < -0.002 ||
+      width <= 0 ||
+      height <= 0 ||
+      x + width > 1.002 ||
+      y + height > 1.002
+    ) {
+      throw new HttpError(400, 'Vurgu konumu geçersiz.');
+    }
+
+    const left = Math.min(1, Math.max(0, x));
+    const top = Math.min(1, Math.max(0, y));
+    const right = Math.min(1, left + width);
+    const bottom = Math.min(1, top + height);
+    if (right - left <= 0.0005 || bottom - top <= 0.0005) {
+      throw new HttpError(400, 'Vurgu konumu geçersiz.');
+    }
+
+    return {
+      x: round(left),
+      y: round(top),
+      width: round(right - left),
+      height: round(bottom - top),
+    };
+  });
+}
+
+function annotationIdFrom(req: Request): string {
+  const value = req.params.annotationId;
+  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }
 
 const app = express();
@@ -591,6 +690,132 @@ app.put(
     }
 
     res.json({ book: toBookDetail(updated!) });
+  }),
+);
+
+
+app.post(
+  '/api/books/:id/annotations',
+  asyncRoute(async (req, res) => {
+    const book = store.get(routeIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    if (book.kind !== 'pdf') {
+      throw new HttpError(400, 'Notlar ve vurgular yalnızca PDF kitaplarda kullanılabilir.');
+    }
+
+    const body = expectObjectBody(req);
+    const { kind } = body;
+    if (kind !== 'highlight' && kind !== 'note') {
+      throw new HttpError(400, 'Geçersiz not türü.');
+    }
+
+    const page = typeof body.page === 'number' ? body.page : Number.NaN;
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      (book.pageCount != null && page > book.pageCount)
+    ) {
+      throw new HttpError(400, 'Geçersiz sayfa numarası.');
+    }
+
+    if (!isAnnotationColor(body.color)) {
+      throw new HttpError(400, 'Bu vurgu rengi bilinmiyor.');
+    }
+
+    const text = cleanAnnotationExcerpt(body.text);
+    const note = kind === 'note' ? cleanAnnotationNote(body.note, true) : null;
+    const rects = cleanAnnotationRects(body.rects);
+    const now = new Date().toISOString();
+    const annotation: PdfAnnotation = {
+      id: randomUUID(),
+      page,
+      kind,
+      color: body.color,
+      text,
+      note,
+      rects,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    store.update(book.id, (current) => {
+      current.annotations = Array.isArray(current.annotations) ? current.annotations : [];
+      current.annotations.push(annotation);
+    });
+
+    res.status(201).json({ annotation });
+  }),
+);
+
+app.patch(
+  '/api/books/:id/annotations/:annotationId',
+  asyncRoute(async (req, res) => {
+    const book = store.get(routeIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    if (book.kind !== 'pdf') {
+      throw new HttpError(400, 'Notlar ve vurgular yalnızca PDF kitaplarda kullanılabilir.');
+    }
+
+    const annotationId = annotationIdFrom(req);
+    const existing = (book.annotations ?? []).find((annotation) => annotation.id === annotationId);
+    if (!existing) throw new HttpError(404, 'Not bulunamadı.');
+
+    const body = expectObjectBody(req);
+    const changes: Partial<Pick<PdfAnnotation, 'color' | 'note'>> = {};
+
+    if ('color' in body) {
+      if (!isAnnotationColor(body.color)) {
+        throw new HttpError(400, 'Bu vurgu rengi bilinmiyor.');
+      }
+      changes.color = body.color;
+    }
+
+    if ('note' in body) {
+      if (existing.kind !== 'note') {
+        throw new HttpError(400, 'Yalnızca notların metni düzenlenebilir.');
+      }
+      changes.note = cleanAnnotationNote(body.note, true);
+    }
+
+    if (Object.keys(changes).length === 0) {
+      throw new HttpError(400, 'Güncellenecek bir alan gönderilmedi.');
+    }
+
+    let updatedAnnotation: PdfAnnotation | undefined;
+    store.update(book.id, (current) => {
+      const target = (current.annotations ?? []).find(
+        (annotation) => annotation.id === annotationId,
+      );
+      if (!target) return;
+      Object.assign(target, changes, { updatedAt: new Date().toISOString() });
+      updatedAnnotation = target;
+    });
+
+    if (!updatedAnnotation) throw new HttpError(404, 'Not bulunamadı.');
+    res.json({ annotation: updatedAnnotation });
+  }),
+);
+
+app.delete(
+  '/api/books/:id/annotations/:annotationId',
+  asyncRoute(async (req, res) => {
+    const book = store.get(routeIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    if (book.kind !== 'pdf') {
+      throw new HttpError(400, 'Notlar ve vurgular yalnızca PDF kitaplarda kullanılabilir.');
+    }
+
+    const annotationId = annotationIdFrom(req);
+    const existing = (book.annotations ?? []).find((annotation) => annotation.id === annotationId);
+    if (!existing) throw new HttpError(404, 'Not bulunamadı.');
+
+    store.update(book.id, (current) => {
+      current.annotations = (current.annotations ?? []).filter(
+        (annotation) => annotation.id !== annotationId,
+      );
+    });
+
+    res.json({ ok: true });
   }),
 );
 

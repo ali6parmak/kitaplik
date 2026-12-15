@@ -16,6 +16,8 @@ The screenshots use temporary demo data.
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book](docs/screenshots/writer.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
+| **PDF – highlight or add a note** | **PDF – all notes and highlights** |
+| ![Selecting PDF text with highlight colours and a note action](docs/screenshots/reader-annotation-toolbar.png) | ![Notes drawer listing highlights and notes for a PDF](docs/screenshots/reader-annotations.png) |
 
 **Reading a book you wrote**
 
@@ -66,6 +68,18 @@ The screenshots use temporary demo data.
   and never turns a spread page; double-click selects a word, and a plain click
   still turns the page after a very short pause (which is what makes double-click
   word selection possible).
+- Highlights and notes: select text inside a page and a floating toolbar offering
+  four highlight colours plus **Not ekle** appears. A colour click saves a
+  highlight immediately; **Not ekle** opens a small editor for note text and
+  anchor colour. Notes get a small marker on the page. Highlight and note
+  anchors are stored as page-relative rectangles, so they stay aligned when the
+  zoom or view mode changes.
+- **Notlar** in the reader top bar (with a count badge) opens a drawer grouped by
+  page. It lists every highlight and note with its selected-text excerpt and
+  full note text; clicking an entry jumps to that page and briefly flashes the
+  passage. Notes can be edited (text and colour) and any entry can be deleted
+  from the drawer. Clicking a note marker on the page opens the drawer focused on
+  that note.
 - Zoom, fit-to-width, fullscreen and reading progress that is saved
   automatically in every mode.
 - Keyboard shortcuts: `←` / `→` and `PageUp` / `PageDown` turn pages or spreads;
@@ -154,7 +168,7 @@ Everything you upload or write stays on this machine. The server stores:
 
 ```text
 data/
-├── library.json      # libraries + book metadata, written HTML, progress, spacing
+├── library.json      # libraries + book metadata, written HTML, progress, spacing, annotations
 ├── pdfs/             # uploaded PDF files
 └── covers/           # generated cover images
 ```
@@ -202,13 +216,20 @@ private.
   invisible until text is selected, keeps copy/paste working in all three view
   modes, and is rebuilt with the page when the zoom changes. Pointer movement
   during a drag, or an active text selection, suppresses spread page turning.
+- PDF annotations live on the book record in `library.json` and are managed
+  through `POST /api/books/:id/annotations`,
+  `PATCH /api/books/:id/annotations/:annotationId` and
+  `DELETE /api/books/:id/annotations/:annotationId`. Each annotation stores its
+  page, kind (`highlight` or `note`), colour, selected-text excerpt, normalized
+  page rectangles, and (for notes) the note text. The original PDF file is never
+  modified.
 - Cover art for written books is drawn in CSS from the title, author and one of
   six themes, so no image generation is needed.
 
 ### Project layout
 
 ```text
-shared/            Types, spacing defaults/ranges, cover themes and editor fonts
+shared/            Types, spacing defaults/ranges, annotation colours, cover themes and editor fonts
 server/
   index.ts         Express app, routes and validation
   store.ts         JSON-backed library store, v1 migration and serializers
@@ -217,7 +238,7 @@ server/
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, WriterPage, NotFoundPage
-  components/      LibraryNav, PdfReader, Shelf, BookItem, EditorToolbar, dialogs, ...
+  components/      LibraryNav, PdfReader, NotesPanel, NoteEditorDialog, Shelf, BookItem, EditorToolbar, dialogs, ...
   lib/             API client, PDF.js helpers, reader prefs, route helpers, formatting
   hooks/           Toast provider, document title, popover dismissal
   styles.css       All application styles and responsive rules
@@ -234,11 +255,14 @@ src/
 | `GET` | `/api/books` | List books (metadata only, including `libraryId`) |
 | `POST` | `/api/books/upload` | Upload one or more PDFs (`files` + optional `libraryId`) |
 | `POST` | `/api/books` | Create a written book (`libraryId`, `lineHeight`, …) |
-| `GET` | `/api/books/:id` | Book details, including written content and spacing |
+| `GET` | `/api/books/:id` | Book details, including written content, spacing and PDF annotations |
 | `PATCH` | `/api/books/:id` | Update title, author, cover theme, library, content, line/paragraph spacing, progress, page count |
 | `DELETE` | `/api/books/:id` | Remove a book and its files |
 | `GET` | `/api/books/:id/file` | Stream the PDF (supports range requests) |
 | `GET` / `PUT` | `/api/books/:id/cover` | Read or replace a cover image |
+| `POST` | `/api/books/:id/annotations` | Create a PDF highlight or note |
+| `PATCH` | `/api/books/:id/annotations/:annotationId` | Edit a note's text and/or colour |
+| `DELETE` | `/api/books/:id/annotations/:annotationId` | Remove a highlight or note |
 
 ## Current boundaries and ideas for the next round
 
@@ -247,9 +271,12 @@ src/
   The default **Genel** library can be renamed but not deleted.
 - PDFs with passwords are rejected with a clear message; there is no unlock
   prompt yet.
-- PDF text can be selected and copied, but viewing is still canvas-based:
-  in-document full-text search, annotations, highlighting and bookmarks are not
-  supported yet.
+- PDF text can be selected and copied, and the reader supports highlights and
+  notes. These are app-level annotations stored in `library.json`; the PDF file
+  itself is not modified. Highlights and notes can be created from a selection
+  within a single page (a selection spanning pages does not produce an
+  annotation). In-document full-text search, bookmarks, PDF export of annotations
+  and import of existing PDF annotations are not supported yet.
 - The PDF reader has no thumbnail sidebar; continuous mode lays out all pages but
   renders them lazily as they approach the viewport.
 - Writing uses a single continuous page — there is no chapter manager, page

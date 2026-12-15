@@ -1,4 +1,6 @@
 import type {
+  AnnotationInput,
+  AnnotationPatch,
   BookDetail,
   BookMeta,
   BooksResponse,
@@ -6,6 +8,7 @@ import type {
   LibrariesResponse,
   Library,
   LineHeightValue,
+  PdfAnnotation,
   UploadResult,
 } from '../../shared/types';
 
@@ -174,6 +177,33 @@ export const api = {
 
   async deleteBook(id: string): Promise<void> {
     await request<{ ok: true }>(`/api/books/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async createAnnotation(bookId: string, input: AnnotationInput): Promise<PdfAnnotation> {
+    const data = await request<{ annotation: PdfAnnotation }>(
+      `/api/books/${encodeURIComponent(bookId)}/annotations`,
+      jsonInit('POST', input),
+    );
+    return data.annotation;
+  },
+
+  async updateAnnotation(
+    bookId: string,
+    annotationId: string,
+    patch: AnnotationPatch,
+  ): Promise<PdfAnnotation> {
+    const data = await request<{ annotation: PdfAnnotation }>(
+      `/api/books/${encodeURIComponent(bookId)}/annotations/${encodeURIComponent(annotationId)}`,
+      jsonInit('PATCH', patch),
+    );
+    return data.annotation;
+  },
+
+  async deleteAnnotation(bookId: string, annotationId: string): Promise<void> {
+    await request<{ ok: true }>(
+      `/api/books/${encodeURIComponent(bookId)}/annotations/${encodeURIComponent(annotationId)}`,
+      { method: 'DELETE' },
+    );
   },
 
   async uploadCover(id: string, blob: Blob): Promise<BookDetail> {

@@ -14,6 +14,7 @@ import {
   type BookMeta,
   type CoverColor,
   type Library,
+  type PdfAnnotation,
 } from '../shared/types';
 
 export interface StoredBook {
@@ -32,6 +33,7 @@ export interface StoredBook {
   content?: string | null;
   lineHeight?: number | null;
   paragraphSpacing?: number | null;
+  annotations?: PdfAnnotation[] | null;
   originalFilename?: string | null;
 }
 
@@ -164,6 +166,10 @@ export class LibraryStore {
         !isParagraphSpacingValue(book.paragraphSpacing)
       ) {
         book.paragraphSpacing = DEFAULT_PARAGRAPH_SPACING;
+        needsPersist = true;
+      }
+      if (book.annotations !== undefined && !Array.isArray(book.annotations)) {
+        book.annotations = [];
         needsPersist = true;
       }
     }
@@ -312,5 +318,6 @@ export function toBookDetail(book: StoredBook): BookDetail {
           ? book.paragraphSpacing
           : DEFAULT_PARAGRAPH_SPACING
         : null,
+    annotations: book.kind === 'pdf' && Array.isArray(book.annotations) ? book.annotations : [],
   };
 }

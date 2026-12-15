@@ -2,8 +2,10 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -23,19 +25,102 @@ import {
   Maximize2,
   Minimize2,
   RefreshCw,
+  StickyNote,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import {
+  ANNOTATION_COLORS,
+  DEFAULT_ANNOTATION_COLOR,
+  MAX_ANNOTATION_TEXT_LENGTH,
+  getAnnotationColor,
+  type AnnotationColor,
+  type AnnotationInput,
+  type PdfAnnotation,
+} from '../../shared/types';
 import type { BookDetail } from '../../shared/types';
-import { api } from '../lib/api';
+import { api, errorMessage } from '../lib/api';
 import { describePdfError, loadPdfJs } from '../lib/pdf';
 import type { PdfViewMode } from '../lib/readerPrefs';
+import { useToast } from '../hooks/useToast';
+import { NoteEditorDialog } from './NoteEditorDialog';
+
+export interface AnnotationJumpTarget {
+  annotationId: string;
+  page: number;
+  nonce: number;
+}
 
 interface PdfReaderProps {
   book: BookDetail;
   viewMode: PdfViewMode;
   onPageCountKnown?: (pageCount: number) => void;
   backHref: string;
+  annotations: PdfAnnotation[];
+  onCreateAnnotation: (input: AnnotationInput) => Promise<PdfAnnotation>;
+  onOpenAnnotation: (annotationId: string) => void;
+  jumpTarget: AnnotationJumpTarget | null;
+}
+
+const NO_ANNOTATIONS: PdfAnnotation[] = [];
+
+interface SelectionTarget {
+  pageNumber: number;
+  text: string;
+  rects: { x: number; y: number; width: number; height: number }[];
+  toolbar: { left: number; top: number };
+}
+
+interface NoteTarget {
+  pageNumber: number;
+  text: string;
+  rects: { x: number; y: number; width: number; height: number }[];
+}
+
+function clampUnit(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function roundRect(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
+
+interface SelectionBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Merge selection fragments that sit on the same line into clean rectangles. */
+function mergeSelectionBoxes(boxes: SelectionBox[]): SelectionBox[] {
+  const merged: SelectionBox[] = [];
+  const sorted = [...boxes].sort((a, b) => a.top - b.top || a.left - b.left);
+
+  for (const box of sorted) {
+    const height = box.bottom - box.top;
+    const target = merged.find((current) => {
+      const verticalOverlap =
+        Math.min(current.bottom, box.bottom) - Math.max(current.top, box.top);
+      const horizontalGap =
+        Math.max(box.left, current.left) - Math.min(box.right, current.right);
+      return (
+        verticalOverlap > Math.min(current.bottom - current.top, height) * 0.5 &&
+        horizontalGap <= 3
+      );
+    });
+
+    if (target) {
+      target.left = Math.min(target.left, box.left);
+      target.right = Math.max(target.right, box.right);
+      target.top = Math.min(target.top, box.top);
+      target.bottom = Math.max(target.bottom, box.bottom);
+    } else {
+      merged.push({ ...box });
+    }
+  }
+
+  return merged;
 }
 
 const MIN_ZOOM = 0.5;
@@ -59,6 +144,9 @@ interface PdfPageViewProps {
   width: number;
   lazy: boolean;
   placeholderRatio?: number | null;
+  annotations: PdfAnnotation[];
+  activeAnnotationId: string | null;
+  onOpenAnnotation: (annotationId: string) => void;
 }
 
 /**
@@ -71,6 +159,9 @@ const PdfPageView = memo(function PdfPageView({
   width,
   lazy,
   placeholderRatio,
+  annotations,
+  activeAnnotationId,
+  onOpenAnnotation,
 }: PdfPageViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -219,6 +310,65 @@ const PdfPageView = memo(function PdfPageView({
         style={{ display: status === 'ready' ? 'block' : 'none' }}
       />
       <div ref={textLayerRef} className="textLayer" />
+      <div className="pdf-annotations" aria-hidden="true">
+        {annotations.map((annotation) => {
+          const color = getAnnotationColor(annotation.color).value;
+          return annotation.rects.map((rect, index) => (
+            <span
+              key={`${annotation.id}-${index}`}
+              data-annotation-id={annotation.id}
+              className={`pdf-annotation-rect pdf-annotation-rect--${annotation.kind} ${
+                activeAnnotationId === annotation.id ? 'is-flash' : ''
+              }`}
+              style={
+                {
+                  left: `${rect.x * 100}%`,
+                  top: `${rect.y * 100}%`,
+                  width: `${rect.width * 100}%`,
+                  height: `${rect.height * 100}%`,
+                  '--annotation-color': color,
+                } as CSSProperties
+              }
+            />
+          ));
+        })}
+      </div>
+      <div className="pdf-note-markers">
+        {annotations
+          .filter((annotation) => annotation.kind === 'note' && annotation.rects.length > 0)
+          .map((annotation) => {
+            const first = annotation.rects[0];
+            const color = getAnnotationColor(annotation.color).value;
+            const left = Math.min(0.98, Math.max(0.02, first.x + first.width));
+            const top = Math.min(0.98, Math.max(0.03, first.y));
+            return (
+              <button
+                key={annotation.id}
+                type="button"
+                data-annotation-id={annotation.id}
+                className={`pdf-note-marker ${
+                  activeAnnotationId === annotation.id ? 'is-flash' : ''
+                }`}
+                style={
+                  {
+                    left: `${left * 100}%`,
+                    top: `${top * 100}%`,
+                    '--annotation-color': color,
+                  } as CSSProperties
+                }
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenAnnotation(annotation.id);
+                }}
+                aria-label={`Notu aç: ${annotation.text.slice(0, 80)}`}
+                title="Notu aç"
+              >
+                <StickyNote size={11} aria-hidden="true" />
+              </button>
+            );
+          })}
+      </div>
       {status !== 'ready' &&
         (status === 'error' ? (
           <div className="pdf-page__error" role="alert">
@@ -242,7 +392,16 @@ const PdfPageView = memo(function PdfPageView({
   );
 });
 
-export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfReaderProps) {
+export function PdfReader({
+  book,
+  viewMode,
+  onPageCountKnown,
+  backHref,
+  annotations,
+  onCreateAnnotation,
+  onOpenAnnotation,
+  jumpTarget,
+}: PdfReaderProps) {
   const initialPage = Math.max(1, book.currentPage || 1);
 
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
@@ -258,13 +417,32 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
   const [stageWidth, setStageWidth] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [defaultRatio, setDefaultRatio] = useState<number | null>(null);
+  const [activeAnnotationId, setActiveAnnotationId] = useState<string | null>(null);
+  const [selectionTarget, setSelectionTarget] = useState<SelectionTarget | null>(null);
+  const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [annotationBusy, setAnnotationBusy] = useState(false);
 
+  const { notify } = useToast();
   const readerRef = useRef<HTMLDivElement>(null);
   const lastSavedPage = useRef(initialPage);
   const onPageCountKnownRef = useRef(onPageCountKnown);
   const lastModeRef = useRef<PdfViewMode | null>(null);
   const spreadPointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const spreadTurnTimerRef = useRef<number | null>(null);
+  const activeAnnotationTimerRef = useRef<number | null>(null);
+  const lastJumpNonceRef = useRef<number | null>(null);
+
+  const annotationsByPage = useMemo(() => {
+    const map = new Map<number, PdfAnnotation[]>();
+    for (const annotation of annotations) {
+      const existing = map.get(annotation.page);
+      if (existing) existing.push(annotation);
+      else map.set(annotation.page, [annotation]);
+    }
+    return map;
+  }, [annotations]);
 
   useEffect(() => {
     onPageCountKnownRef.current = onPageCountKnown;
@@ -402,6 +580,262 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
     [numPages, scrollToPageElement, viewMode],
   );
 
+  useEffect(() => {
+    if (!jumpTarget) return;
+    if (lastJumpNonceRef.current === jumpTarget.nonce) return;
+    lastJumpNonceRef.current = jumpTarget.nonce;
+
+    setSelectionTarget(null);
+    setActiveAnnotationId(jumpTarget.annotationId);
+    if (activeAnnotationTimerRef.current !== null) {
+      window.clearTimeout(activeAnnotationTimerRef.current);
+    }
+    activeAnnotationTimerRef.current = window.setTimeout(() => {
+      setActiveAnnotationId(null);
+      activeAnnotationTimerRef.current = null;
+    }, 3200);
+    jumpToPage(jumpTarget.page);
+  }, [jumpTarget, jumpToPage]);
+
+  useEffect(
+    () => () => {
+      if (activeAnnotationTimerRef.current !== null) {
+        window.clearTimeout(activeAnnotationTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  // After jumping from the notes panel, bring the highlighted passage into view.
+  useEffect(() => {
+    if (!activeAnnotationId || status !== 'ready' || !stageElement) return;
+
+    const timer = window.setTimeout(() => {
+      const elements = stageElement.querySelectorAll<HTMLElement>('[data-annotation-id]');
+      const target = Array.from(elements).find(
+        (element) => element.dataset.annotationId === activeAnnotationId,
+      );
+      target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [activeAnnotationId, page, stageElement, status, viewMode]);
+
+  useEffect(() => {
+    setSelectionTarget(null);
+  }, [page, viewMode]);
+
+  const captureSelection = useCallback(() => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+      setSelectionTarget(null);
+      return;
+    }
+
+    const text = selection.toString().replace(/\s+/g, ' ').trim();
+    if (!text) {
+      setSelectionTarget(null);
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const pageFromNode = (node: Node | null): HTMLElement | null => {
+      const element = node instanceof Element ? node : (node?.parentElement ?? null);
+      return element?.closest<HTMLElement>('.pdf-page') ?? null;
+    };
+    const startPage = pageFromNode(range.startContainer);
+    const endPage = pageFromNode(range.endContainer);
+    if (!startPage || startPage !== endPage) {
+      setSelectionTarget(null);
+      return;
+    }
+
+    const pageNumber = Number(startPage.dataset.pageNumber);
+    const pageRect = startPage.getBoundingClientRect();
+    if (!pageNumber || pageRect.width <= 0 || pageRect.height <= 0) {
+      setSelectionTarget(null);
+      return;
+    }
+
+    const boxes: SelectionBox[] = [];
+    for (const rect of Array.from(range.getClientRects())) {
+      const left = Math.max(rect.left, pageRect.left);
+      const top = Math.max(rect.top, pageRect.top);
+      const right = Math.min(rect.right, pageRect.right);
+      const bottom = Math.min(rect.bottom, pageRect.bottom);
+      if (right - left > 1 && bottom - top > 1) {
+        boxes.push({ left, top, right, bottom });
+      }
+    }
+    if (boxes.length === 0) {
+      setSelectionTarget(null);
+      return;
+    }
+
+    const rects = mergeSelectionBoxes(boxes)
+      .map((box) => {
+        const x = clampUnit((box.left - pageRect.left) / pageRect.width);
+        const right = clampUnit((box.right - pageRect.left) / pageRect.width);
+        const y = clampUnit((box.top - pageRect.top) / pageRect.height);
+        const bottom = clampUnit((box.bottom - pageRect.top) / pageRect.height);
+        return {
+          x: roundRect(x),
+          y: roundRect(y),
+          width: roundRect(Math.max(0, right - x)),
+          height: roundRect(Math.max(0, bottom - y)),
+        };
+      })
+      .filter((rect) => rect.width > 0.001 && rect.height > 0.001);
+
+    if (rects.length === 0) {
+      setSelectionTarget(null);
+      return;
+    }
+
+    const bounds = range.getBoundingClientRect();
+    const toolbarWidth = 244;
+    const center = bounds.left + bounds.width / 2;
+    const left = Math.min(
+      window.innerWidth - toolbarWidth - 12,
+      Math.max(12, center - toolbarWidth / 2),
+    );
+    const top =
+      bounds.top > 92
+        ? bounds.top - 52
+        : Math.min(window.innerHeight - 56, bounds.bottom + 12);
+
+    setSelectionTarget({
+      pageNumber,
+      text: text.slice(0, MAX_ANNOTATION_TEXT_LENGTH),
+      rects,
+      toolbar: { left, top },
+    });
+  }, []);
+
+  useEffect(() => {
+    const isUiTarget = (target: EventTarget | null) =>
+      target instanceof Element &&
+      Boolean(target.closest('.pdf-selection-toolbar, dialog'));
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (isUiTarget(event.target)) return;
+      setSelectionTarget(null);
+    };
+    const handlePointerUp = (event: PointerEvent) => {
+      if (isUiTarget(event.target)) return;
+      window.setTimeout(captureSelection, 0);
+    };
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || isUiTarget(event.target)) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const selectsWithKeyboard =
+        event.shiftKey ||
+        event.key.startsWith('Arrow') ||
+        event.key === 'Home' ||
+        event.key === 'End' ||
+        event.key === 'PageUp' ||
+        event.key === 'PageDown' ||
+        ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a');
+      if (selectsWithKeyboard) window.setTimeout(captureSelection, 0);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectionTarget(null);
+    };
+    const handleScroll = () => setSelectionTarget(null);
+
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('pointerup', handlePointerUp, true);
+    window.addEventListener('keyup', handleKeyUp, true);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleScroll, true);
+
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('pointerup', handlePointerUp, true);
+      window.removeEventListener('keyup', handleKeyUp, true);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [captureSelection]);
+
+  const openAnnotation = useCallback(
+    (annotationId: string) => {
+      setSelectionTarget(null);
+      onOpenAnnotation(annotationId);
+    },
+    [onOpenAnnotation],
+  );
+
+  const createHighlight = async (color: AnnotationColor) => {
+    if (!selectionTarget || annotationBusy) return;
+    const target = selectionTarget;
+    setAnnotationBusy(true);
+    try {
+      await onCreateAnnotation({
+        page: target.pageNumber,
+        kind: 'highlight',
+        color,
+        text: target.text,
+        rects: target.rects,
+      });
+      window.getSelection()?.removeAllRanges();
+      setSelectionTarget(null);
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    } finally {
+      setAnnotationBusy(false);
+    }
+  };
+
+  const openNoteComposer = () => {
+    if (!selectionTarget) return;
+    setNoteError(null);
+    setNoteTarget({
+      pageNumber: selectionTarget.pageNumber,
+      text: selectionTarget.text,
+      rects: selectionTarget.rects,
+    });
+    setSelectionTarget(null);
+  };
+
+  const closeNoteComposer = () => {
+    if (noteBusy) return;
+    setNoteTarget(null);
+    setNoteError(null);
+    window.getSelection()?.removeAllRanges();
+  };
+
+  const handleNoteSave = async (note: string, color: AnnotationColor) => {
+    if (!noteTarget) return;
+    setNoteBusy(true);
+    setNoteError(null);
+    try {
+      await onCreateAnnotation({
+        page: noteTarget.pageNumber,
+        kind: 'note',
+        color,
+        text: noteTarget.text,
+        note,
+        rects: noteTarget.rects,
+      });
+      window.getSelection()?.removeAllRanges();
+      setNoteTarget(null);
+      notify('Not eklendi.', 'success');
+    } catch (error) {
+      setNoteError(errorMessage(error));
+    } finally {
+      setNoteBusy(false);
+    }
+  };
+
   const goNext = useCallback(() => {
     if (viewMode === 'spread') {
       const nextStart = spreadStart + 2;
@@ -520,6 +954,7 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
       ) {
         return;
       }
+      if (target?.closest('dialog')) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
 
       // Shift + navigation keys belong to text selection, not page turning.
@@ -732,6 +1167,9 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
                   width={pageWidth}
                   lazy={false}
                   placeholderRatio={defaultRatio}
+                  annotations={annotationsByPage.get(page) ?? NO_ANNOTATIONS}
+                  activeAnnotationId={activeAnnotationId}
+                  onOpenAnnotation={openAnnotation}
                 />
               </div>
             )}
@@ -751,6 +1189,9 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
                     width={spreadPageWidth}
                     lazy={false}
                     placeholderRatio={defaultRatio}
+                    annotations={annotationsByPage.get(spreadStart) ?? NO_ANNOTATIONS}
+                    activeAnnotationId={activeAnnotationId}
+                    onOpenAnnotation={openAnnotation}
                   />
                   {spreadEnd > spreadStart && (
                     <PdfPageView
@@ -760,6 +1201,9 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
                       width={spreadPageWidth}
                       lazy={false}
                       placeholderRatio={defaultRatio}
+                      annotations={annotationsByPage.get(spreadEnd) ?? NO_ANNOTATIONS}
+                      activeAnnotationId={activeAnnotationId}
+                      onOpenAnnotation={openAnnotation}
                     />
                   )}
                 </div>
@@ -769,22 +1213,84 @@ export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfRea
             {viewMode === 'continuous' && (
               <div className="pdf-canvas-area pdf-canvas-area--scroll">
                 <div className="pdf-scroll-pages">
-                  {Array.from({ length: totalPages }, (_, index) => (
-                    <PdfPageView
-                      key={`scroll-${index + 1}`}
-                      pdfDocument={pdfDocument}
-                      pageNumber={index + 1}
-                      width={pageWidth}
-                      lazy
-                      placeholderRatio={defaultRatio}
-                    />
-                  ))}
+                  {Array.from({ length: totalPages }, (_, index) => {
+                    const pageNumber = index + 1;
+                    const pageAnnotations =
+                      annotationsByPage.get(pageNumber) ?? NO_ANNOTATIONS;
+                    const pageHasActive = pageAnnotations.some(
+                      (annotation) => annotation.id === activeAnnotationId,
+                    );
+                    return (
+                      <PdfPageView
+                        key={`scroll-${pageNumber}`}
+                        pdfDocument={pdfDocument}
+                        pageNumber={pageNumber}
+                        width={pageWidth}
+                        lazy
+                        placeholderRatio={defaultRatio}
+                        annotations={pageAnnotations}
+                        activeAnnotationId={pageHasActive ? activeAnnotationId : null}
+                        onOpenAnnotation={openAnnotation}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             )}
           </>
         )}
       </div>
+
+      {ready && selectionTarget && (
+        <div
+          className="pdf-selection-toolbar"
+          role="toolbar"
+          aria-label="Seçili metin işlemleri"
+          aria-busy={annotationBusy}
+          style={{ left: selectionTarget.toolbar.left, top: selectionTarget.toolbar.top }}
+        >
+          <div className="pdf-selection-toolbar__colors" role="group" aria-label="Vurgu rengi">
+            {ANNOTATION_COLORS.map((color) => (
+              <button
+                key={color.id}
+                type="button"
+                className="pdf-selection-color"
+                style={{ '--swatch': color.value } as CSSProperties}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => void createHighlight(color.id)}
+                disabled={annotationBusy}
+                aria-label={`${color.label} ile vurgula`}
+                title={`${color.label} ile vurgula`}
+              >
+                <span aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <span className="pdf-selection-toolbar__divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="pdf-selection-note"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={openNoteComposer}
+            disabled={annotationBusy}
+          >
+            <StickyNote size={15} aria-hidden="true" />
+            Not ekle
+          </button>
+        </div>
+      )}
+
+      <NoteEditorDialog
+        open={Boolean(noteTarget)}
+        mode="create"
+        excerpt={noteTarget?.text ?? ''}
+        initialNote=""
+        initialColor={DEFAULT_ANNOTATION_COLOR}
+        busy={noteBusy}
+        error={noteError}
+        onSave={(note, color) => void handleNoteSave(note, color)}
+        onCancel={closeNoteComposer}
+      />
 
       {ready && (
         <>

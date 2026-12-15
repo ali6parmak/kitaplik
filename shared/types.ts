@@ -50,6 +50,66 @@ export function normalizeParagraphSpacing(value: number): ParagraphSpacingValue 
   return Math.round(clamped * 100) / 100;
 }
 
+export const ANNOTATION_COLORS = [
+  { id: 'yellow', label: 'Sarı', value: '#f6d55c' },
+  { id: 'green', label: 'Yeşil', value: '#8ed49a' },
+  { id: 'blue', label: 'Mavi', value: '#8bc4f2' },
+  { id: 'pink', label: 'Pembe', value: '#f3a6c3' },
+] as const;
+
+export type AnnotationColor = (typeof ANNOTATION_COLORS)[number]['id'];
+
+export const DEFAULT_ANNOTATION_COLOR: AnnotationColor = 'yellow';
+
+export function isAnnotationColor(value: unknown): value is AnnotationColor {
+  return (
+    typeof value === 'string' && ANNOTATION_COLORS.some((color) => color.id === value)
+  );
+}
+
+export function getAnnotationColor(value: string | null | undefined) {
+  return ANNOTATION_COLORS.find((color) => color.id === value) ?? ANNOTATION_COLORS[0];
+}
+
+export type AnnotationKind = 'highlight' | 'note';
+
+export interface AnnotationRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PdfAnnotation {
+  id: string;
+  page: number;
+  kind: AnnotationKind;
+  color: AnnotationColor;
+  text: string;
+  note: string | null;
+  rects: AnnotationRect[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AnnotationInput {
+  page: number;
+  kind: AnnotationKind;
+  color: AnnotationColor;
+  text: string;
+  note?: string | null;
+  rects: AnnotationRect[];
+}
+
+export interface AnnotationPatch {
+  color?: AnnotationColor;
+  note?: string;
+}
+
+export const MAX_ANNOTATION_TEXT_LENGTH = 2000;
+export const MAX_ANNOTATION_NOTE_LENGTH = 5000;
+export const MAX_ANNOTATION_RECTS = 200;
+
 export const COVER_THEMES = [
   { id: 'zeytin', label: 'Zeytin', background: '#3d5546', ink: '#f4ead4', accent: '#d8b36a' },
   { id: 'bordo', label: 'Bordo', background: '#6b2b33', ink: '#f6e9d3', accent: '#e2b777' },
@@ -105,6 +165,7 @@ export interface BookDetail extends BookMeta {
   content: string | null;
   lineHeight: LineHeightValue | null;
   paragraphSpacing: ParagraphSpacingValue | null;
+  annotations: PdfAnnotation[];
 }
 
 export interface UploadResult {

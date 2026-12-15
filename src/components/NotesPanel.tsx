@@ -1,0 +1,273 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Highlighter, Pencil, StickyNote, Trash2, X } from 'lucide-react';
+import {
+  DEFAULT_ANNOTATION_COLOR,
+  getAnnotationColor,
+  type AnnotationColor,
+  type AnnotationPatch,
+  type PdfAnnotation,
+} from '../../shared/types';
+import { errorMessage } from '../lib/api';
+import { useToast } from '../hooks/useToast';
+import { ConfirmDialog } from './ConfirmDialog';
+import { NoteEditorDialog } from './NoteEditorDialog';
+
+interface NotesPanelProps {
+  annotations: PdfAnnotation[];
+  focusId: string | null;
+  onClose: () => void;
+  onJump: (annotation: PdfAnnotation) => void;
+  onUpdateAnnotation: (annotationId: string, patch: AnnotationPatch) => Promise<PdfAnnotation>;
+  onDeleteAnnotation: (annotationId: string) => Promise<void>;
+}
+
+interface PageGroup {
+  page: number;
+  items: PdfAnnotation[];
+}
+
+export function NotesPanel({
+  annotations,
+  focusId,
+  onClose,
+  onJump,
+  onUpdateAnnotation,
+  onDeleteAnnotation,
+}: NotesPanelProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  const { notify } = useToast();
+  const [focusedId, setFocusedId] = useState<string | null>(focusId);
+  const [editing, setEditing] = useState<PdfAnnotation | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PdfAnnotation | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  useEffect(() => {
+    setFocusedId(focusId);
+    if (!focusId) return;
+
+    const scrollTimer = window.setTimeout(() => {
+      const cards = panelRef.current?.querySelectorAll<HTMLElement>('[data-note-id]');
+      const target = Array.from(cards ?? []).find((card) => card.dataset.noteId === focusId);
+      target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 80);
+    const clearTimer = window.setTimeout(() => {
+      setFocusedId((current) => (current === focusId ? null : current));
+    }, 2800);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [focusId]);
+
+  const sorted = useMemo(
+    () =>
+      [...annotations].sort(
+        (a, b) =>
+          a.page - b.page ||
+          Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+          a.id.localeCompare(b.id),
+      ),
+    [annotations],
+  );
+
+  const groups = useMemo(() => {
+    const result: PageGroup[] = [];
+    for (const annotation of sorted) {
+      const last = result[result.length - 1];
+      if (last && last.page === annotation.page) last.items.push(annotation);
+      else result.push({ page: annotation.page, items: [annotation] });
+    }
+    return result;
+  }, [sorted]);
+
+  const noteCount = annotations.filter((annotation) => annotation.kind === 'note').length;
+  const highlightCount = annotations.length - noteCount;
+
+  const handleSaveEdit = async (note: string, color: AnnotationColor) => {
+    if (!editing) return;
+    setEditBusy(true);
+    setEditError(null);
+    try {
+      await onUpdateAnnotation(editing.id, { note, color });
+      setEditing(null);
+      notify('Not güncellendi.', 'success');
+    } catch (error) {
+      setEditError(errorMessage(error));
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    setDeleteBusy(true);
+    try {
+      await onDeleteAnnotation(target.id);
+      setPendingDelete(null);
+      notify(target.kind === 'note' ? 'Not silindi.' : 'Vurgu kaldırıldı.', 'info');
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  return (
+    <aside
+      id="reader-notes-panel"
+      ref={panelRef}
+      className="notes-panel"
+      aria-label="Notlar ve vurgular"
+    >
+      <header className="notes-panel__header">
+        <div>
+          <span className="notes-panel__eyebrow">PDF</span>
+          <h2>Notlar ve vurgular</h2>
+          <p className="notes-panel__summary">
+            {annotations.length === 0
+              ? 'Henüz kayıt yok'
+              : `${noteCount} not · ${highlightCount} vurgu`}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="notes-panel__close"
+          onClick={onClose}
+          aria-label="Notlar panelini kapat"
+          title="Kapat"
+        >
+          <X size={19} aria-hidden="true" />
+        </button>
+      </header>
+
+      <div className="notes-panel__body">
+        {annotations.length === 0 ? (
+          <div className="notes-panel__empty">
+            <span className="notes-panel__empty-icon">
+              <StickyNote size={24} aria-hidden="true" />
+            </span>
+            <h3>Henüz not ya da vurgu yok</h3>
+            <p>
+              PDF’te bir metin seç. Açılan araç çubuğundan bir renge tıklayarak
+              vurgula ya da <strong>Not ekle</strong> ile notunu yaz.
+            </p>
+          </div>
+        ) : (
+          groups.map((group) => (
+            <section className="notes-group" key={group.page}>
+              <h3 className="notes-group__title">Sayfa {group.page}</h3>
+              {group.items.map((annotation) => {
+                const color = getAnnotationColor(annotation.color);
+                const focused = focusedId === annotation.id;
+                return (
+                  <article
+                    key={annotation.id}
+                    className={`note-card note-card--${annotation.kind} ${
+                      focused ? 'is-focused' : ''
+                    }`}
+                    data-note-id={annotation.id}
+                    style={{ '--annotation-color': color.value } as CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      className="note-card__main"
+                      onClick={() => onJump(annotation)}
+                      title="Sayfaya git"
+                    >
+                      <span className="note-card__meta">
+                        <span className="note-card__kind">
+                          {annotation.kind === 'note' ? (
+                            <>
+                              <StickyNote size={12} aria-hidden="true" />
+                              Not
+                            </>
+                          ) : (
+                            <>
+                              <Highlighter size={12} aria-hidden="true" />
+                              Vurgu
+                            </>
+                          )}
+                        </span>
+                        <span className="note-card__dot" aria-hidden="true" />
+                      </span>
+                      <span className="note-card__quote">{annotation.text}</span>
+                      {annotation.kind === 'note' && annotation.note && (
+                        <span className="note-card__note">{annotation.note}</span>
+                      )}
+                    </button>
+
+                    <div className="note-card__actions">
+                      {annotation.kind === 'note' && (
+                        <button
+                          type="button"
+                          className="note-card__action"
+                          onClick={() => {
+                            setEditError(null);
+                            setEditing(annotation);
+                          }}
+                          aria-label={`${annotation.text.slice(0, 50)} notunu düzenle`}
+                          title="Notu düzenle"
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="note-card__action note-card__action--danger"
+                        onClick={() => setPendingDelete(annotation)}
+                        aria-label={`${annotation.text.slice(0, 50)} kaydını sil`}
+                        title={annotation.kind === 'note' ? 'Notu sil' : 'Vurguyu kaldır'}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+          ))
+        )}
+      </div>
+
+      <NoteEditorDialog
+        key={editing?.id ?? 'edit-closed'}
+        open={Boolean(editing)}
+        mode="edit"
+        excerpt={editing?.text ?? ''}
+        initialNote={editing?.note ?? ''}
+        initialColor={editing?.color ?? DEFAULT_ANNOTATION_COLOR}
+        busy={editBusy}
+        error={editError}
+        onSave={(note, color) => void handleSaveEdit(note, color)}
+        onCancel={() => {
+          if (!editBusy) {
+            setEditing(null);
+            setEditError(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={pendingDelete?.kind === 'note' ? 'Bu not silinsin mi?' : 'Bu vurgu kaldırılsın mı?'}
+        description={
+          pendingDelete?.kind === 'note'
+            ? 'Seçili metindeki not ve vurgu kaldırılacak. Bu işlem geri alınamaz.'
+            : 'Seçili metindeki vurgu kaldırılacak. Bu işlem geri alınamaz.'
+        }
+        confirmLabel={pendingDelete?.kind === 'note' ? 'Notu sil' : 'Vurguyu kaldır'}
+        cancelLabel="Vazgeç"
+        tone="danger"
+        busy={deleteBusy}
+        onCancel={() => {
+          if (!deleteBusy) setPendingDelete(null);
+        }}
+        onConfirm={() => void confirmDelete()}
+      />
+    </aside>
+  );
+}

@@ -2,21 +2,30 @@ import { useMemo, type CSSProperties } from 'react';
 import { useAppTheme } from '../hooks/useTheme';
 import type { ThemeEffect } from '../lib/themes';
 
-interface PetalParticle {
+interface Particle {
   style: CSSProperties;
   color: string;
 }
 
-interface RainParticle {
-  style: CSSProperties;
-  color: string;
+interface StarParticle extends Particle {
+  bright: boolean;
 }
+
+interface ShootingStarParticle {
+  style: CSSProperties;
+}
+
+type AtmosphereScene =
+  | { kind: 'petals'; particles: Particle[] }
+  | { kind: 'rain'; particles: Particle[] }
+  | { kind: 'snow'; particles: Particle[] }
+  | { kind: 'shooting-stars'; stars: StarParticle[]; shooters: ShootingStarParticle[] };
 
 function randomBetween(min: number, max: number): number {
   return min + Math.random() * (max - min);
 }
 
-function buildPetals(effect: ThemeEffect): PetalParticle[] {
+function buildPetals(effect: ThemeEffect): Particle[] {
   return Array.from({ length: effect.density }, (_, index) => {
     const size = randomBetween(8, 19);
     const duration = randomBetween(14, 27) / effect.speed;
@@ -47,7 +56,7 @@ function buildPetals(effect: ThemeEffect): PetalParticle[] {
   });
 }
 
-function buildRain(effect: ThemeEffect): RainParticle[] {
+function buildRain(effect: ThemeEffect): Particle[] {
   return Array.from({ length: effect.density }, (_, index) => {
     const length = randomBetween(70, 190);
     const width = randomBetween(0.8, 1.8);
@@ -72,21 +81,117 @@ function buildRain(effect: ThemeEffect): RainParticle[] {
   });
 }
 
+function buildSnow(effect: ThemeEffect): Particle[] {
+  return Array.from({ length: effect.density }, (_, index) => {
+    const size = randomBetween(4, 10);
+    const duration = randomBetween(10, 22) / effect.speed;
+    const delay = randomBetween(0, duration);
+    const start = randomBetween(-4, 100);
+    const drift = randomBetween(-8, 8);
+    const sway = randomBetween(1.2, 4);
+    const startRotate = randomBetween(-180, 180);
+    const spin = randomBetween(20, 130) * (Math.random() < 0.5 ? -1 : 1);
+    const opacity = effect.opacity * randomBetween(0.35, 1);
+
+    const style = {
+      left: `${start}vw`,
+      width: `${size}px`,
+      height: `${size}px`,
+      '--snow-duration': `${duration}s`,
+      '--snow-delay': `-${delay}s`,
+      '--snow-opacity': opacity,
+      '--snow-x-quarter': `${drift * 0.25 + sway}vw`,
+      '--snow-x-half': `${drift * 0.5 - sway}vw`,
+      '--snow-x-three-quarter': `${drift * 0.75 + sway}vw`,
+      '--snow-x-end': `${drift}vw`,
+      '--snow-start-rotate': `${startRotate}deg`,
+      '--snow-end-rotate': `${startRotate + spin}deg`,
+    } as unknown as CSSProperties;
+
+    return { style, color: effect.colors[index % effect.colors.length] };
+  });
+}
+
+function buildShootingStars(effect: ThemeEffect): {
+  stars: StarParticle[];
+  shooters: ShootingStarParticle[];
+} {
+  const stars = Array.from({ length: effect.density }, (_, index) => {
+    const bright = index % 7 === 0;
+    const size = bright ? randomBetween(2.6, 3.8) : randomBetween(1, 2.2);
+    const duration = randomBetween(3.2, 7) / effect.speed;
+    const delay = randomBetween(0, duration);
+    const opacity = effect.opacity * randomBetween(0.35, 1);
+
+    const style = {
+      left: `${randomBetween(0, 100)}%`,
+      top: `${randomBetween(0, 100)}%`,
+      width: `${size}px`,
+      height: `${size}px`,
+      '--star-duration': `${duration}s`,
+      '--star-delay': `-${delay}s`,
+      '--star-opacity': opacity,
+      '--star-opacity-low': opacity * 0.25,
+    } as unknown as CSSProperties;
+
+    return {
+      bright,
+      style,
+      color: effect.colors[index % effect.colors.length],
+    };
+  });
+
+  const count = Math.max(0, effect.shootingStarCount ?? 4);
+  const shooters = Array.from({ length: count }, (_, index) => {
+    const duration = randomBetween(8, 17) / effect.speed;
+    const delay = randomBetween(0, duration);
+    const color = effect.colors[(index + 1) % effect.colors.length];
+
+    const style = {
+      left: `${randomBetween(30, 96)}vw`,
+      top: `${randomBetween(2, 32)}vh`,
+      width: `${randomBetween(110, 220)}px`,
+      '--shoot-duration': `${duration}s`,
+      '--shoot-delay': `-${delay}s`,
+      '--shoot-x': `${randomBetween(-55, -25)}vw`,
+      '--shoot-y': `${randomBetween(18, 40)}vh`,
+      '--shoot-angle': `${randomBetween(140, 168)}deg`,
+      '--shoot-opacity': effect.opacity * randomBetween(0.7, 1),
+      '--shoot-color': color,
+    } as unknown as CSSProperties;
+
+    return { style };
+  });
+
+  return { stars, shooters };
+}
+
 export function ThemeAtmosphere() {
   const { theme, motionEnabled } = useAppTheme();
   const effect = theme.effect;
 
-  const particles = useMemo(() => {
+  const scene = useMemo<AtmosphereScene | null>(() => {
     if (!effect) return null;
-    return effect.type === 'petals' ? buildPetals(effect) : buildRain(effect);
+    switch (effect.type) {
+      case 'petals':
+        return { kind: 'petals', particles: buildPetals(effect) };
+      case 'rain':
+        return { kind: 'rain', particles: buildRain(effect) };
+      case 'snow':
+        return { kind: 'snow', particles: buildSnow(effect) };
+      case 'shooting-stars': {
+        const { stars, shooters } = buildShootingStars(effect);
+        return { kind: 'shooting-stars', stars, shooters };
+      }
+    }
   }, [effect]);
 
-  if (!effect || !motionEnabled || !particles) return null;
+  if (!effect || !motionEnabled || !scene) return null;
 
-  if (effect.type === 'petals') {
+  if (scene.kind === 'petals') {
     return (
       <div className="theme-atmosphere theme-atmosphere--petals" aria-hidden="true">
-        {particles.map((particle, index) => (
+        {scene.particles.map((particle, index) => (
           <span
             key={index}
             className="theme-petal"
@@ -104,14 +209,61 @@ export function ThemeAtmosphere() {
     );
   }
 
+  if (scene.kind === 'rain') {
+    return (
+      <div className="theme-atmosphere theme-atmosphere--rain" aria-hidden="true">
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-rain-streak"
+            style={{ ...particle.style, background: `linear-gradient(180deg, transparent, ${particle.color})` }}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (scene.kind === 'snow') {
+    return (
+      <div className="theme-atmosphere theme-atmosphere--snow" aria-hidden="true">
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-snowflake"
+            style={{ ...particle.style, color: particle.color }}
+          >
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M12 5.2 9.8 3.4M12 5.2l2.2-1.8M12 18.8l-2.2 1.8M12 18.8l2.2 1.8M6.8 8.9 4.7 8.7M6.8 8.9l-.9 2M17.2 15.1l2.1.2M17.2 15.1l.9-2M17.2 8.9l2.1-.2M17.2 8.9l.9 2M6.8 15.1l-2.1.2M6.8 15.1l-.9-2"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+              <circle cx="12" cy="12" r="1.25" fill="currentColor" />
+            </svg>
+          </span>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div className="theme-atmosphere theme-atmosphere--rain" aria-hidden="true">
-      {particles.map((particle, index) => (
+    <div className="theme-atmosphere theme-atmosphere--stars" aria-hidden="true">
+      {scene.stars.map((star, index) => (
         <span
-          key={index}
-          className="theme-rain-streak"
-          style={{ ...particle.style, background: `linear-gradient(180deg, transparent, ${particle.color})` }}
+          key={`star-${index}`}
+          className={`theme-star ${star.bright ? 'theme-star--bright' : ''}`}
+          style={{ ...star.style, color: star.color }}
         />
+      ))}
+      {scene.shooters.map((shooter, index) => (
+        <span key={`shooting-${index}`} className="theme-shooting-star" style={shooter.style} />
       ))}
     </div>
   );

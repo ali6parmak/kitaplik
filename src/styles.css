@@ -4969,6 +4969,24 @@ dialog.modal::backdrop {
   box-shadow: 8px 3px 0 color-mix(in srgb, var(--preview-accent) 60%, transparent);
 }
 
+.theme-option__preview--snow .theme-option__preview-accent {
+  width: 5px;
+  height: 5px;
+  background: var(--preview-paper);
+  box-shadow:
+    7px 3px 0 color-mix(in srgb, var(--preview-paper) 70%, transparent),
+    12px -2px 0 color-mix(in srgb, var(--preview-paper) 45%, transparent);
+}
+
+.theme-option__preview--shooting-stars .theme-option__preview-accent {
+  width: 2px;
+  height: 14px;
+  background: var(--preview-gold);
+  border-radius: 999px;
+  transform: rotate(35deg);
+  box-shadow: 7px -1px 0 color-mix(in srgb, var(--preview-gold) 55%, transparent);
+}
+
 .theme-option__text {
   display: flex;
   flex: 1;
@@ -5169,6 +5187,152 @@ dialog.modal::backdrop {
   }
   100% {
     translate: var(--rain-drift) 140vh;
+  }
+}
+
+.theme-snowflake {
+  position: absolute;
+  top: -10vh;
+  display: block;
+  animation:
+    themeSnowFall var(--snow-duration) linear var(--snow-delay) infinite,
+    themeSnowSpin var(--snow-duration) linear var(--snow-delay) infinite;
+  filter: drop-shadow(0 1px 2px rgba(35, 60, 78, 0.18));
+  will-change: translate, rotate, opacity;
+}
+
+.theme-snowflake svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes themeSnowFall {
+  0% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--snow-opacity);
+  }
+  25% {
+    translate: var(--snow-x-quarter) 24vh;
+  }
+  50% {
+    translate: var(--snow-x-half) 52vh;
+  }
+  75% {
+    translate: var(--snow-x-three-quarter) 80vh;
+  }
+  92% {
+    opacity: var(--snow-opacity);
+  }
+  100% {
+    translate: var(--snow-x-end) 112vh;
+    opacity: 0;
+  }
+}
+
+@keyframes themeSnowSpin {
+  from {
+    rotate: var(--snow-start-rotate);
+  }
+  to {
+    rotate: var(--snow-end-rotate);
+  }
+}
+
+.theme-star {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 5px color-mix(in srgb, currentColor 45%, transparent);
+  opacity: var(--star-opacity);
+  animation: themeStarTwinkle var(--star-duration) ease-in-out var(--star-delay) infinite alternate;
+  will-change: opacity;
+}
+
+.theme-star--bright {
+  box-shadow: 0 0 7px currentColor;
+}
+
+.theme-star--bright::before,
+.theme-star--bright::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background: currentColor;
+  border-radius: 999px;
+  opacity: 0.7;
+}
+
+.theme-star--bright::before {
+  width: 440%;
+  height: 1px;
+  transform: translate(-50%, -50%);
+}
+
+.theme-star--bright::after {
+  width: 1px;
+  height: 440%;
+  transform: translate(-50%, -50%);
+}
+
+@keyframes themeStarTwinkle {
+  from {
+    opacity: var(--star-opacity-low);
+  }
+  to {
+    opacity: var(--star-opacity);
+  }
+}
+
+.theme-shooting-star {
+  position: absolute;
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, var(--shoot-color) 72%, #fff 100%);
+  rotate: var(--shoot-angle);
+  opacity: 0;
+  filter: drop-shadow(0 0 4px var(--shoot-color));
+  animation: themeShootingStar var(--shoot-duration) ease-in var(--shoot-delay) infinite;
+  will-change: translate, opacity;
+}
+
+.theme-shooting-star::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 9px 2px var(--shoot-color);
+  opacity: 0.9;
+}
+
+@keyframes themeShootingStar {
+  0%,
+  2% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  3% {
+    opacity: var(--shoot-opacity);
+  }
+  10% {
+    translate: var(--shoot-x) var(--shoot-y);
+    opacity: var(--shoot-opacity);
+  }
+  12%,
+  100% {
+    translate: var(--shoot-x) var(--shoot-y);
+    opacity: 0;
   }
 }
 

@@ -17,8 +17,10 @@ The screenshots use temporary demo data.
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
 | **Sakura theme** | **Rain theme** |
 | ![Sakura theme](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
-| **Catppuccin Mocha theme** | **Choosing a theme** |
-| ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Theme picker with all four themes](docs/screenshots/theme-picker.png) |
+| **Catppuccin Mocha theme** | **Kış theme** |
+| ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Kış theme with falling snow](docs/screenshots/theme-winter.png) |
+| **Yıldızlı Gece theme** | **Choosing a theme** |
+| ![Yıldızlı Gece theme with stars and a shooting star](docs/screenshots/theme-starry-night.png) | ![Theme picker with all six themes](docs/screenshots/theme-picker.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
@@ -58,7 +60,7 @@ The screenshots use temporary demo data.
 
 ### Themes
 
-- Four built-in themes, selectable from the **Tema** button in the library,
+- Six built-in themes, selectable from the **Tema** button in the library,
   reader and writer top bars. The choice updates the whole app immediately and
   is remembered in this browser:
   - **Klasik** — the original warm paper, forest green and brass palette; no
@@ -71,6 +73,10 @@ The screenshots use temporary demo data.
   - **Catppuccin Mocha** — the official [Catppuccin](https://catppuccin.com/palette/)
     Mocha flavor: base, mantle and surface layers with pastel mauve, pink,
     peach, yellow and teal accents. It has no background animation.
+  - **Kış** — a pale icy-blue daytime palette with white snowflakes drifting
+    slowly across the background.
+  - **Yıldızlı Gece** — a deep midnight-navy palette with twinkling stars and
+    occasional shooting stars crossing the sky.
 - Themes with an effect expose an **Arka plan animasyonu** switch in the theme
   dialog. The preference is remembered separately from the theme. Effects are
   also turned off automatically when the system asks for reduced motion, and the
@@ -170,7 +176,7 @@ The screenshots use temporary demo data.
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
 | Writing editor | Tiptap 3 (ProseMirror) |
-| Themes | Local TS registry → CSS custom properties; CSS-animated petal/rain layers |
+| Themes | Local TS registry → CSS custom properties; CSS-animated petal, rain, snow and shooting-star layers |
 | Pagination | `tiptap-pagination-plus` |
 | PDF export | Headless Chromium via `playwright-core` |
 | Backend | Node.js, Express 5, Multer, TypeScript (run with `tsx`) |
@@ -313,11 +319,13 @@ private.
   of CSS custom-property tokens (including reader and paper palettes), a
   `colorScheme`, and an optional effect. `ThemeProvider` applies those tokens to
   the root element, remembers the selection and exposes the current theme;
-  `ThemeAtmosphere` renders the selected effect (`petals` or `rain`) behind page
-  surfaces. Adding a theme that reuses an existing effect needs only a new
-  object in `APP_THEMES`; changing colours, density, speed, opacity or particle
+  `ThemeAtmosphere` renders the selected effect (`petals`, `rain`, `snow` or
+  `shooting-stars`) behind page surfaces. Adding a theme that reuses an existing
+  effect needs only a new object in `APP_THEMES`; changing colours, density,
+  speed, opacity or particle
   colours is all data. A new kind of effect needs a renderer in
-  `ThemeAtmosphere` and a new `type` on `ThemeEffect`. PDF pages, book covers and
+  `ThemeAtmosphere` and a new `type` on `ThemeEffect` (the built-in renderers are
+  `petals`, `rain`, `snow` and `shooting-stars`). PDF pages, book covers and
   the exported print document keep their own white/paper colours regardless of
   the app theme.
 - Cover art for written books is drawn in CSS from the title, author and one of

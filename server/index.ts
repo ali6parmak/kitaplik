@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { existsSync, statSync } from 'node:fs';
 import { access, open, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import express, {
@@ -18,6 +19,7 @@ import {
   ensureDataDirs,
 } from './paths';
 import {
+  DEFAULT_BOOK_PAGE_SIZE,
   DEFAULT_COVER_COLOR,
   DEFAULT_LIBRARY_ID,
   DEFAULT_LINE_HEIGHT,
@@ -27,12 +29,14 @@ import {
   MAX_ANNOTATION_TEXT_LENGTH,
   type AnnotationRect,
   type BookDetail,
+  type BookPageSize,
   type CoverColor,
   type Library,
   type LineHeightValue,
   type ParagraphSpacingValue,
   type PdfAnnotation,
   isAnnotationColor,
+  isBookPageSize,
   isCoverColor,
   isLineHeightValue,
   isParagraphSpacingValue,
@@ -41,6 +45,7 @@ import {
 import { LibraryStore, toBookDetail, toBookMeta, type StoredBook } from './store';
 import { cleanLine, sanitizeBookContent } from './content';
 import { inspectPdf, PdfInspectionError, renderPdfCover } from './pdf-tools';
+import { ChromiumUnavailableError, renderBookPdf } from './pdf-export';
 
 const PORT = Number.parseInt(process.env.PORT ?? '', 10) || 3001;
 const HOST = process.env.HOST?.trim() || '127.0.0.1';
@@ -194,6 +199,17 @@ function cleanParagraphSpacing(
   return value;
 }
 
+function cleanBookPageSize(value: unknown, fallback?: BookPageSize): BookPageSize {
+  if (value === undefined || value === null) {
+    if (fallback !== undefined) return fallback;
+    throw new HttpError(400, 'Sayfa boyutu seçilmedi.');
+  }
+  if (!isBookPageSize(value)) {
+    throw new HttpError(400, 'Sayfa boyutu A4 veya A5 olmalı.');
+  }
+  return value;
+}
+
 function cleanAnnotationExcerpt(value: unknown): string {
   if (typeof value !== 'string') {
     throw new HttpError(400, 'Vurgulamak için önce bir metin seç.');
@@ -285,6 +301,70 @@ function cleanAnnotationRects(value: unknown): AnnotationRect[] {
 function annotationIdFrom(req: Request): string {
   const value = req.params.annotationId;
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
+}
+
+function suggestedExportFilename(title: string): string {
+  const cleaned = title
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[. ]+|[. ]+$/g, '')
+    .slice(0, 80)
+    .trim();
+  return `${cleaned || 'kitap'}.pdf`;
+}
+
+function resolveExportPath(value: unknown, title: string): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new HttpError(400, 'Dışa aktarılacak dosya yolunu yaz.');
+  }
+
+  let raw = value.trim();
+  if (raw === '~') raw = homedir();
+  else if (raw.startsWith('~/') || raw.startsWith('~\\')) {
+    raw = path.join(homedir(), raw.slice(2));
+  }
+  if (!path.isAbsolute(raw)) raw = path.join(homedir(), raw);
+
+  let resolved = path.resolve(raw);
+  let isDirectory = raw.endsWith('/') || raw.endsWith('\\');
+  if (!isDirectory) {
+    try {
+      isDirectory = existsSync(resolved) && statSync(resolved).isDirectory();
+    } catch {
+      isDirectory = false;
+    }
+  }
+
+  if (isDirectory) {
+    resolved = path.join(resolved, suggestedExportFilename(title));
+  } else {
+    const extension = path.extname(resolved);
+    if (!extension) resolved = `${resolved}.pdf`;
+    else if (extension.toLowerCase() !== '.pdf') {
+      throw new HttpError(400, 'Dışa aktarılan dosya .pdf uzantılı olmalı.');
+    }
+  }
+
+  const directory = path.dirname(resolved);
+  let directoryExists = false;
+  try {
+    directoryExists = statSync(directory).isDirectory();
+  } catch {
+    directoryExists = false;
+  }
+  if (!directoryExists) throw new HttpError(400, `Klasör bulunamadı: ${directory}`);
+  return resolved;
+}
+
+function printPageUrl(bookId: string): string {
+  const configured = process.env.KITAPLIK_APP_URL?.trim();
+  if (configured) {
+    return `${configured.replace(/\/+$/, '')}/print/${encodeURIComponent(bookId)}`;
+  }
+  const host = !HOST || HOST === '0.0.0.0' || HOST === '::' ? '127.0.0.1' : HOST;
+  const authority = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  return `http://${authority}:${PORT}/print/${encodeURIComponent(bookId)}`;
 }
 
 const app = express();
@@ -459,6 +539,7 @@ app.post(
           content: null,
           lineHeight: null,
           paragraphSpacing: null,
+          pageSize: null,
           originalFilename,
         };
 
@@ -505,6 +586,7 @@ app.post(
         body.paragraphSpacing,
         DEFAULT_PARAGRAPH_SPACING,
       ),
+      pageSize: cleanBookPageSize(body.pageSize, DEFAULT_BOOK_PAGE_SIZE),
       pageCount: null,
       currentPage: 1,
       pdfFile: null,
@@ -553,6 +635,16 @@ app.patch(
         );
       }
       changes.paragraphSpacing = cleanParagraphSpacing(body.paragraphSpacing);
+    }
+
+    if ('pageSize' in body) {
+      if (book.kind !== 'written') {
+        throw new HttpError(
+          400,
+          'Sayfa boyutu yalnızca kendi yazdığın kitaplar için kaydedilir.',
+        );
+      }
+      changes.pageSize = cleanBookPageSize(body.pageSize);
     }
 
     if ('currentPage' in body) {
@@ -816,6 +908,62 @@ app.delete(
     });
 
     res.json({ ok: true });
+  }),
+);
+
+
+let pdfExportInProgress = false;
+
+app.post(
+  '/api/books/:id/export-pdf',
+  asyncRoute(async (req, res) => {
+    if (pdfExportInProgress) {
+      throw new HttpError(
+        429,
+        'Şu anda başka bir PDF dışa aktarılıyor. Lütfen bitmesini bekle.',
+      );
+    }
+
+    const book = store.get(routeIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    if (book.kind !== 'written') {
+      throw new HttpError(
+        400,
+        'Yalnızca kendi yazdığın kitaplar PDF olarak dışa aktarılabilir.',
+      );
+    }
+
+    const body = expectObjectBody(req);
+    const outputPath = resolveExportPath(body.path, book.title);
+    const overwrite = body.overwrite === true;
+    if (!overwrite && existsSync(outputPath)) {
+      throw new HttpError(
+        409,
+        `Bu konumda zaten bir dosya var: ${outputPath}. Üzerine yazmak için onayla.`,
+      );
+    }
+
+    pdfExportInProgress = true;
+    try {
+      try {
+        await renderBookPdf({
+          url: printPageUrl(book.id),
+          outputPath,
+          pageSize: book.pageSize ?? DEFAULT_BOOK_PAGE_SIZE,
+          title: book.title,
+          author: book.author,
+        });
+      } catch (error) {
+        if (error instanceof ChromiumUnavailableError) {
+          throw new HttpError(503, error.message);
+        }
+        console.error('[kitaplik] PDF dışa aktarılamadı:', error);
+        throw new HttpError(500, 'PDF oluşturulamadı. Sunucu günlüğünü kontrol et.');
+      }
+      res.json({ path: outputPath });
+    } finally {
+      pdfExportInProgress = false;
+    }
   }),
 );
 

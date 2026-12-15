@@ -110,6 +110,59 @@ export const MAX_ANNOTATION_TEXT_LENGTH = 2000;
 export const MAX_ANNOTATION_NOTE_LENGTH = 5000;
 export const MAX_ANNOTATION_RECTS = 200;
 
+export const BOOK_PAGE_SIZES = {
+  A4: {
+    label: 'A4',
+    description: '210 × 297 mm',
+    pageWidth: 794,
+    pageHeight: 1123,
+    marginTop: 95,
+    marginBottom: 95,
+    marginLeft: 76,
+    marginRight: 76,
+  },
+  A5: {
+    label: 'A5',
+    description: '148 × 210 mm',
+    pageWidth: 559,
+    pageHeight: 794,
+    marginTop: 68,
+    marginBottom: 68,
+    marginLeft: 57,
+    marginRight: 57,
+  },
+} as const;
+
+export type BookPageSize = keyof typeof BOOK_PAGE_SIZES;
+
+export const DEFAULT_BOOK_PAGE_SIZE: BookPageSize = 'A4';
+
+export function isBookPageSize(value: unknown): value is BookPageSize {
+  return value === 'A4' || value === 'A5';
+}
+
+export const WRITER_PAGE_LAYOUT = {
+  pageGap: 34,
+  contentMarginTop: 10,
+  contentMarginBottom: 10,
+  footerLineHeight: 13,
+  gapBackground: '#f2eadc',
+} as const;
+
+/** Print margins that mirror the pagination extension's header/footer areas. */
+export function getWriterExportMargins(size: BookPageSize) {
+  const page = BOOK_PAGE_SIZES[size];
+  return {
+    top: page.marginTop + WRITER_PAGE_LAYOUT.contentMarginTop,
+    bottom:
+      page.marginBottom +
+      WRITER_PAGE_LAYOUT.contentMarginBottom +
+      WRITER_PAGE_LAYOUT.footerLineHeight,
+    left: page.marginLeft,
+    right: page.marginRight,
+  };
+}
+
 export const COVER_THEMES = [
   { id: 'zeytin', label: 'Zeytin', background: '#3d5546', ink: '#f4ead4', accent: '#d8b36a' },
   { id: 'bordo', label: 'Bordo', background: '#6b2b33', ink: '#f6e9d3', accent: '#e2b777' },
@@ -165,6 +218,7 @@ export interface BookDetail extends BookMeta {
   content: string | null;
   lineHeight: LineHeightValue | null;
   paragraphSpacing: ParagraphSpacingValue | null;
+  pageSize: BookPageSize | null;
   annotations: PdfAnnotation[];
 }
 

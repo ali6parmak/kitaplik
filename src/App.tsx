@@ -9,6 +9,7 @@ import { BrandMark } from './components/Brand';
 // library opens quickly.
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const WriterPage = lazy(() => import('./pages/WriterPage'));
+const PrintPage = lazy(() => import('./pages/PrintPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/read/:id" element={<ReaderPage />} />
           <Route path="/write" element={<WriterPage />} />
           <Route path="/write/:id" element={<WriterPage />} />
+          <Route path="/print/:id" element={<PrintPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

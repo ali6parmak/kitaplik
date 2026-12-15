@@ -13,11 +13,15 @@ The screenshots use temporary demo data.
 
 | The shelf | The writer |
 | --- | --- |
-| ![The library shelf](docs/screenshots/library.png) | ![Writing a book](docs/screenshots/writer.png) |
+| ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
 | ![Selecting PDF text with highlight colours and a note action](docs/screenshots/reader-annotation-toolbar.png) | ![Notes drawer listing highlights and notes for a PDF](docs/screenshots/reader-annotations.png) |
+
+**PDF export from the writer**
+
+![PDF export dialog with a custom destination path](docs/screenshots/writer-export.png)
 
 **Reading a book you wrote**
 
@@ -92,6 +96,22 @@ The screenshots use temporary demo data.
 - Formatting: font family, font size, text color, highlight color, bold, italic,
   underline, strikethrough, paragraph / heading / subheading, left / center /
   right alignment, bullet list, numbered list, blockquote, undo and redo.
+- Automatic pagination in the editor: content flows onto discrete A4 or A5
+  pages with page footers, instead of one long block. The **Sayfa boyutu**
+  panel stores the chosen paper size with the book, and a floating page
+  navigator shows the current and total pages and accepts a page number to jump
+  directly. On windows narrower than the paper, pages scale down to fit the
+  editor width for comfortable writing (the PDF export still uses true A4/A5).
+- **PDF export** from the **PDF** button in the top bar. If there are unsaved
+  edits the book is saved first; a dialog then asks for any destination path
+  (absolute, relative to your home folder, `~/…`, or a folder that already
+  exists). It can overwrite an existing file only when that option is checked.
+  The PDF includes a running title/author header and page numbers at the
+  bottom. Export requires local Chromium/Chrome.
+- Optional **Yazma animasyonları** toggle at the bottom of the settings panel:
+  a slow ambient desk glow, a page-reveal transition, and a small quill that
+  reacts while the editor is focused. The preference is stored in the browser;
+  it defaults to off when the system prefers reduced motion.
 - Custom spacing controls in the settings panel beside the editor, each with a
   slider and an exact number input:
   - **Satır aralığı** (line height): any value from 0.8 to 3.0, default **1.2**.
@@ -117,6 +137,8 @@ The screenshots use temporary demo data.
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
 | Writing editor | Tiptap 3 (ProseMirror) |
+| Pagination | `tiptap-pagination-plus` |
+| PDF export | Headless Chromium via `playwright-core` |
 | Backend | Node.js, Express 5, Multer, TypeScript (run with `tsx`) |
 | Data | A JSON index plus files on disk — no database or external service |
 | Fonts | Self-hosted via Fontsource (Fraunces, Manrope, Lora, Caveat, JetBrains Mono) |
@@ -131,6 +153,11 @@ are served by the same Express process.
   `pdftoppm`. On Debian/Ubuntu: `sudo apt install poppler-utils`. Without them
   the browser fallback is used for PDF covers and page counts; titles then come
   from the filename and authors stay empty.
+
+- For PDF export: a local Chromium or Google Chrome executable. `playwright-core`
+  drives it headlessly and common system locations are detected automatically;
+  if your browser lives elsewhere, set `KITAPLIK_CHROMIUM_PATH`. On
+  Debian/Ubuntu: `sudo apt install chromium`.
 
 Python is not used, so there is no virtual environment to manage.
 
@@ -151,6 +178,11 @@ npm run build
 npm start
 ```
 
+PDF export opens the app's built print page through the API server. With
+`npm run dev`, run `npm run build` once first, or set
+`KITAPLIK_APP_URL=http://localhost:5173` while developing so the exporter uses
+the Vite dev server.
+
 Open <http://localhost:3001>. The API and the built frontend are served together.
 
 Other scripts:
@@ -168,7 +200,7 @@ Everything you upload or write stays on this machine. The server stores:
 
 ```text
 data/
-├── library.json      # libraries + book metadata, written HTML, progress, spacing, annotations
+├── library.json      # libraries + book metadata, written HTML, progress, spacing, page size, annotations
 ├── pdfs/             # uploaded PDF files
 └── covers/           # generated cover images
 ```
@@ -187,6 +219,8 @@ saved with the new structure.
 | `HOST` | `127.0.0.1` | Interface to bind. Set to `0.0.0.0` to expose on your LAN. |
 | `KITAPLIK_DATA_DIR` | `<project>/data` | Where the library data lives |
 | `KITAPLIK_API_TARGET` | `http://localhost:3001` | Where the Vite dev server proxies `/api` |
+| `KITAPLIK_CHROMIUM_PATH` | auto-detected | Chromium/Chrome executable used for PDF export |
+| `KITAPLIK_APP_URL` | API server URL | Base URL the headless exporter loads the print page from |
 
 There is no login and no encryption at rest. The server binds to localhost by
 default; only expose it to a network you trust, and keep the `data/` folder
@@ -223,6 +257,18 @@ private.
   page, kind (`highlight` or `note`), colour, selected-text excerpt, normalized
   page rectangles, and (for notes) the note text. The original PDF file is never
   modified.
+- Writing uses `tiptap-pagination-plus` to measure the ProseMirror content and
+  paint page breaks, headers and footers around it. Pagination is decorative,
+  so saved HTML never contains page-break markup. The chosen paper size
+  (`A4`/`A5`) is stored on the book as `pageSize`; on narrow screens the
+  pagination frame is scaled to the available width while the PDF always uses
+  the real paper dimensions.
+- PDF export is server-side: `POST /api/books/:id/export-pdf` resolves the
+  destination path, launches headless Chromium through `playwright-core`, loads
+  the internal `/print/:id` route, and prints it with the paper size and margins
+  matching the writer frame. The file is written to a temporary name and then
+  renamed into place. A running title/author header and page numbers are added
+  with Chromium's print header/footer templates.
 - Cover art for written books is drawn in CSS from the title, author and one of
   six themes, so no image generation is needed.
 
@@ -234,13 +280,14 @@ server/
   index.ts         Express app, routes and validation
   store.ts         JSON-backed library store, v1 migration and serializers
   pdf-tools.ts     Optional Poppler wrapper (pdfinfo / pdftoppm)
+  pdf-export.ts    Headless Chromium PDF export
   content.ts       Written-content sanitization and text cleanup
   paths.ts         Data and build paths
 src/
-  pages/           LibraryPage, ReaderPage, WriterPage, NotFoundPage
-  components/      LibraryNav, PdfReader, NotesPanel, NoteEditorDialog, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, reader prefs, route helpers, formatting
-  hooks/           Toast provider, document title, popover dismissal
+  pages/           LibraryPage, ReaderPage, WriterPage, PrintPage, NotFoundPage
+  components/      LibraryNav, PdfReader, NotesPanel, NoteEditorDialog, ExportDialog, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, PDF.js helpers, reader/writer prefs, route helpers, formatting
+  hooks/           Toast provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
 ```
 
@@ -254,15 +301,16 @@ src/
 | `DELETE` | `/api/libraries/:id` | Delete an empty, non-default library |
 | `GET` | `/api/books` | List books (metadata only, including `libraryId`) |
 | `POST` | `/api/books/upload` | Upload one or more PDFs (`files` + optional `libraryId`) |
-| `POST` | `/api/books` | Create a written book (`libraryId`, `lineHeight`, …) |
-| `GET` | `/api/books/:id` | Book details, including written content, spacing and PDF annotations |
-| `PATCH` | `/api/books/:id` | Update title, author, cover theme, library, content, line/paragraph spacing, progress, page count |
+| `POST` | `/api/books` | Create a written book (`libraryId`, `lineHeight`, `pageSize`, …) |
+| `GET` | `/api/books/:id` | Book details, including written content, spacing, page size and PDF annotations |
+| `PATCH` | `/api/books/:id` | Update title, author, cover theme, library, content, line/paragraph spacing, page size, progress, page count |
 | `DELETE` | `/api/books/:id` | Remove a book and its files |
 | `GET` | `/api/books/:id/file` | Stream the PDF (supports range requests) |
 | `GET` / `PUT` | `/api/books/:id/cover` | Read or replace a cover image |
 | `POST` | `/api/books/:id/annotations` | Create a PDF highlight or note |
 | `PATCH` | `/api/books/:id/annotations/:annotationId` | Edit a note's text and/or colour |
 | `DELETE` | `/api/books/:id/annotations/:annotationId` | Remove a highlight or note |
+| `POST` | `/api/books/:id/export-pdf` | Print a written book to a PDF at a custom filesystem path |
 
 ## Current boundaries and ideas for the next round
 
@@ -279,10 +327,16 @@ src/
   and import of existing PDF annotations are not supported yet.
 - The PDF reader has no thumbnail sidebar; continuous mode lays out all pages but
   renders them lazily as they approach the viewport.
-- Writing uses a single continuous page — there is no chapter manager, page
-  layout, export to PDF/EPUB or spell checker beyond the browser's. Both line
-  spacing and paragraph spacing are whole-book settings rather than
-  per-paragraph formats.
+- Writing uses automatic pagination, but page breaks are not manual yet, and
+  there is no chapter manager, table of contents, EPUB export, or spell checker
+  beyond the browser's. Both line spacing and paragraph spacing are whole-book
+  settings rather than per-paragraph formats. On-screen pages are fit to the
+  editor width when the window is narrower than the paper, so their page count
+  can differ from the exported PDF in that case; the PDF always uses the true
+  A4/A5 sheet.
+- PDF export creates body pages with a running title/author header and page
+  numbers; it does not yet render a separate cover or title page. Export needs
+  Chromium/Chrome installed locally. There is no background export queue.
 - Saving is explicit (button or `Ctrl`/`Cmd`+`S`), with an unsaved-changes guard;
   there is no background autosave.
 - No PDF metadata editing UI for uploaded books yet (title/author come from the

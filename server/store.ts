@@ -1,17 +1,20 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import {
+  DEFAULT_BOOK_PAGE_SIZE,
   DEFAULT_COVER_COLOR,
   DEFAULT_LIBRARY_ID,
   DEFAULT_LIBRARY_NAME,
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PARAGRAPH_SPACING,
   getCoverTheme,
+  isBookPageSize,
   isCoverColor,
   isLineHeightValue,
   isParagraphSpacingValue,
   type BookDetail,
   type BookKind,
   type BookMeta,
+  type BookPageSize,
   type CoverColor,
   type Library,
   type PdfAnnotation,
@@ -33,6 +36,7 @@ export interface StoredBook {
   content?: string | null;
   lineHeight?: number | null;
   paragraphSpacing?: number | null;
+  pageSize?: BookPageSize | null;
   annotations?: PdfAnnotation[] | null;
   originalFilename?: string | null;
 }
@@ -166,6 +170,10 @@ export class LibraryStore {
         !isParagraphSpacingValue(book.paragraphSpacing)
       ) {
         book.paragraphSpacing = DEFAULT_PARAGRAPH_SPACING;
+        needsPersist = true;
+      }
+      if (book.kind === 'written' && book.pageSize != null && !isBookPageSize(book.pageSize)) {
+        book.pageSize = DEFAULT_BOOK_PAGE_SIZE;
         needsPersist = true;
       }
       if (book.annotations !== undefined && !Array.isArray(book.annotations)) {
@@ -317,6 +325,12 @@ export function toBookDetail(book: StoredBook): BookDetail {
         ? isParagraphSpacingValue(book.paragraphSpacing)
           ? book.paragraphSpacing
           : DEFAULT_PARAGRAPH_SPACING
+        : null,
+    pageSize:
+      book.kind === 'written'
+        ? isBookPageSize(book.pageSize)
+          ? book.pageSize
+          : DEFAULT_BOOK_PAGE_SIZE
         : null,
     annotations: book.kind === 'pdf' && Array.isArray(book.annotations) ? book.annotations : [],
   };

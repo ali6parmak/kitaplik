@@ -3,6 +3,7 @@ import type {
   AnnotationPatch,
   BookDetail,
   BookMeta,
+  BookPageSize,
   BooksResponse,
   CoverColor,
   LibrariesResponse,
@@ -30,6 +31,7 @@ export interface CreateBookInput {
   libraryId?: string;
   lineHeight?: LineHeightValue;
   paragraphSpacing?: number;
+  pageSize?: BookPageSize;
 }
 
 export interface UpdateBookPatch {
@@ -40,6 +42,7 @@ export interface UpdateBookPatch {
   libraryId?: string;
   lineHeight?: LineHeightValue;
   paragraphSpacing?: number;
+  pageSize?: BookPageSize;
   currentPage?: number;
   pageCount?: number;
 }
@@ -177,6 +180,16 @@ export const api = {
 
   async deleteBook(id: string): Promise<void> {
     await request<{ ok: true }>(`/api/books/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async exportBookPdf(
+    bookId: string,
+    input: { path: string; overwrite?: boolean },
+  ): Promise<{ path: string }> {
+    return request<{ path: string }>(
+      `/api/books/${encodeURIComponent(bookId)}/export-pdf`,
+      jsonInit('POST', input),
+    );
   },
 
   async createAnnotation(bookId: string, input: AnnotationInput): Promise<PdfAnnotation> {

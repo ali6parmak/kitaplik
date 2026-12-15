@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -13,18 +14,26 @@ import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-s
 import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import { Placeholder } from '@tiptap/extensions';
+import { PaginationPlus } from 'tiptap-pagination-plus';
 import {
   ArrowLeft,
   Check,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
   CircleDot,
+  Feather,
+  FileDown,
   LoaderCircle,
   PenLine,
   Save,
 } from 'lucide-react';
 import {
+  BOOK_PAGE_SIZES,
   COVER_THEMES,
+  WRITER_PAGE_LAYOUT,
+  DEFAULT_BOOK_PAGE_SIZE,
   DEFAULT_COVER_COLOR,
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PARAGRAPH_SPACING,
@@ -33,6 +42,7 @@ import {
   MIN_LINE_HEIGHT,
   MIN_PARAGRAPH_SPACING,
   type BookDetail,
+  type BookPageSize,
   type CoverColor,
   type LineHeightValue,
   type ParagraphSpacingValue,
@@ -40,12 +50,15 @@ import {
 import { api, errorMessage } from '../lib/api';
 import { countWords, formatNumber, readingMinutes } from '../lib/format';
 import { libraryHref } from '../lib/libraryRoutes';
+import { loadWriterAnimations, saveWriterAnimations } from '../lib/writerPrefs';
 import { useToast } from '../hooks/useToast';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useWriterPagination } from '../hooks/useWriterPagination';
 import { BookCover, type CoverBook } from '../components/BookCover';
 import { EditorToolbar } from '../components/EditorToolbar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SpacingControl } from '../components/SpacingControl';
+import { ExportDialog } from '../components/ExportDialog';
 
 export default function WriterPage() {
   const { id } = useParams<{ id: string }>();
@@ -140,6 +153,53 @@ export default function WriterPage() {
   );
 }
 
+interface WriterPageFrame {
+  pageWidth: number;
+  pageHeight: number;
+  marginTop: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
+  contentMarginTop: number;
+  contentMarginBottom: number;
+  fitted: boolean;
+}
+
+function getWriterPageFrame(pageSize: BookPageSize, availableWidth: number): WriterPageFrame {
+  const page = BOOK_PAGE_SIZES[pageSize];
+  const width =
+    availableWidth > 0
+      ? Math.min(page.pageWidth, Math.max(240, Math.floor(availableWidth - 8)))
+      : page.pageWidth;
+  const scale = width / page.pageWidth;
+  const scaled = (value: number) => Math.round(value * scale);
+
+  return {
+    pageWidth: width,
+    pageHeight: scaled(page.pageHeight),
+    marginTop: scaled(page.marginTop),
+    marginBottom: scaled(page.marginBottom),
+    marginLeft: scaled(page.marginLeft),
+    marginRight: scaled(page.marginRight),
+    contentMarginTop: Math.max(4, scaled(WRITER_PAGE_LAYOUT.contentMarginTop)),
+    contentMarginBottom: Math.max(4, scaled(WRITER_PAGE_LAYOUT.contentMarginBottom)),
+    fitted: width < page.pageWidth,
+  };
+}
+
+function writerFrameKey(frame: WriterPageFrame): string {
+  return [
+    frame.pageWidth,
+    frame.pageHeight,
+    frame.marginTop,
+    frame.marginBottom,
+    frame.marginLeft,
+    frame.marginRight,
+    frame.contentMarginTop,
+    frame.contentMarginBottom,
+  ].join(':');
+}
+
 function WriterWorkspace({
   initialBook,
   initialLibraryId,
@@ -150,7 +210,11 @@ function WriterWorkspace({
   const navigate = useNavigate();
   const { notify } = useToast();
   const titleRef = useRef<HTMLInputElement>(null);
+  const pagesStageRef = useRef<HTMLDivElement>(null);
   const revisionRef = useRef(0);
+  const appliedFrameRef = useRef(
+    writerFrameKey(getWriterPageFrame(initialBook?.pageSize ?? DEFAULT_BOOK_PAGE_SIZE, 0)),
+  );
 
   const [bookId, setBookId] = useState<string | null>(initialBook?.id ?? null);
   const [libraryId, setLibraryId] = useState<string | null>(
@@ -167,6 +231,9 @@ function WriterWorkspace({
   const [paragraphSpacing, setParagraphSpacing] = useState<ParagraphSpacingValue>(
     initialBook?.paragraphSpacing ?? DEFAULT_PARAGRAPH_SPACING,
   );
+  const [pageSize, setPageSize] = useState<BookPageSize>(
+    initialBook?.pageSize ?? DEFAULT_BOOK_PAGE_SIZE,
+  );
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(
@@ -174,6 +241,16 @@ function WriterWorkspace({
   );
   const [titleError, setTitleError] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportBookId, setExportBookId] = useState<string | null>(null);
+  const [animationsEnabled, setAnimationsEnabled] = useState<boolean>(() =>
+    loadWriterAnimations(),
+  );
+  const [editorFocused, setEditorFocused] = useState(false);
+  const [revealPages, setRevealPages] = useState(true);
+  const [stageWidth, setStageWidth] = useState(0);
+
+  const pageFrame = useMemo(() => getWriterPageFrame(pageSize, stageWidth), [pageSize, stageWidth]);
 
   const touch = useCallback(() => {
     revisionRef.current += 1;
@@ -195,6 +272,15 @@ function WriterWorkspace({
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight.configure({ multicolor: true }),
       Placeholder.configure({ placeholder: 'İlk cümleni buraya yaz…' }),
+      PaginationPlus.configure({
+        ...BOOK_PAGE_SIZES[initialBook?.pageSize ?? DEFAULT_BOOK_PAGE_SIZE],
+        pageGap: WRITER_PAGE_LAYOUT.pageGap,
+        contentMarginTop: WRITER_PAGE_LAYOUT.contentMarginTop,
+        contentMarginBottom: WRITER_PAGE_LAYOUT.contentMarginBottom,
+        pageBreakBackground: WRITER_PAGE_LAYOUT.gapBackground,
+        pageGapBorderColor: 'rgba(63, 45, 28, 0.12)',
+        footerRight: 'Sayfa {page}',
+      }),
     ],
     content: initialBook?.content ?? '',
     editorProps: {
@@ -205,11 +291,125 @@ function WriterWorkspace({
       },
     },
     onUpdate: () => touch(),
+    onFocus: () => setEditorFocused(true),
+    onBlur: () => setEditorFocused(false),
   });
+
+  const {
+    pageCount,
+    currentPage,
+    pageField,
+    setPageField,
+    pageInputRef,
+    jumpToPage,
+    commitPageField,
+  } = useWriterPagination(editor);
 
   useEffect(() => {
     if (!initialBook) titleRef.current?.focus();
   }, [initialBook]);
+
+  useEffect(() => {
+    if (!revealPages) return;
+    const timer = window.setTimeout(() => setRevealPages(false), 760);
+    return () => window.clearTimeout(timer);
+  }, [revealPages]);
+
+  useEffect(() => {
+    setRevealPages(true);
+  }, [pageSize]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const key = writerFrameKey(pageFrame);
+    if (appliedFrameRef.current === key) return;
+    appliedFrameRef.current = key;
+
+    editor.commands.updatePageSize({
+      pageWidth: pageFrame.pageWidth,
+      pageHeight: pageFrame.pageHeight,
+      marginTop: pageFrame.marginTop,
+      marginBottom: pageFrame.marginBottom,
+      marginLeft: pageFrame.marginLeft,
+      marginRight: pageFrame.marginRight,
+    });
+    editor.commands.updateContentMargins({
+      top: pageFrame.contentMarginTop,
+      bottom: pageFrame.contentMarginBottom,
+    });
+
+    // The pagination extension reads its storage during the next transaction,
+    // so dispatch an empty one to apply a size change immediately. Repeat after
+    // layout settles so late font metrics cannot leave a stale page count.
+    const refresh = () => {
+      try {
+        editor.view.dispatch(editor.state.tr);
+      } catch {
+        // The editor view may not be mounted yet.
+      }
+    };
+    refresh();
+    const timers = [window.setTimeout(refresh, 120), window.setTimeout(refresh, 450)];
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [editor, pageFrame]);
+
+  useEffect(() => {
+    const element = pagesStageRef.current;
+    if (!element) return;
+
+    let frame = 0;
+    const update = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setStageWidth(element.clientWidth);
+      });
+    };
+
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  // The page-break plugin measures the DOM when it receives a transaction.
+  // Fonts and layout can settle after the editor is created, so nudge it once
+  // more when webfonts are ready to ensure a loaded book paginates correctly.
+  useEffect(() => {
+    if (!editor) return;
+    let cancelled = false;
+    const timers: number[] = [];
+    const refresh = () => {
+      if (cancelled) return;
+      try {
+        editor.view.dispatch(editor.state.tr);
+      } catch {
+        // The editor view may not be mounted yet.
+      }
+    };
+    const schedule = () => {
+      requestAnimationFrame(refresh);
+      timers.push(window.setTimeout(refresh, 150));
+      timers.push(window.setTimeout(refresh, 500));
+    };
+
+    if (document.fonts?.status === 'loaded') {
+      schedule();
+    } else if (document.fonts) {
+      document.fonts.ready.then(schedule).catch(schedule);
+      timers.push(window.setTimeout(refresh, 900));
+    } else {
+      schedule();
+    }
+
+    return () => {
+      cancelled = true;
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [editor]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -221,15 +421,15 @@ function WriterWorkspace({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [dirty]);
 
-  const save = useCallback(async () => {
-    if (!editor || saving) return;
+  const save = useCallback(async (): Promise<BookDetail | null> => {
+    if (!editor || saving) return null;
 
     const nextTitle = title.trim();
     if (!nextTitle) {
       setTitleError(true);
       titleRef.current?.focus();
       notify('Kitabına bir isim vermeden rafa koyamayız.', 'error');
-      return;
+      return null;
     }
 
     const savedRevision = revisionRef.current;
@@ -239,6 +439,8 @@ function WriterWorkspace({
       const content = editor.getHTML();
       const nextAuthor = author.trim();
 
+      let savedBook: BookDetail;
+
       if (bookId) {
         const updated = await api.updateBook(bookId, {
           title: nextTitle,
@@ -247,9 +449,11 @@ function WriterWorkspace({
           coverColor,
           lineHeight,
           paragraphSpacing,
+          pageSize,
         });
         setSavedAt(new Date(updated.updatedAt));
         if (revisionRef.current === savedRevision) setDirty(false);
+        savedBook = updated;
         notify('Kitabın kaydedildi.', 'success');
       } else {
         const created = await api.createBook({
@@ -259,20 +463,24 @@ function WriterWorkspace({
           coverColor,
           lineHeight,
           paragraphSpacing,
+          pageSize,
           libraryId: libraryId ?? undefined,
         });
         setBookId(created.id);
         setLibraryId(created.libraryId);
         setSavedAt(new Date(created.updatedAt));
         if (revisionRef.current === savedRevision) setDirty(false);
+        savedBook = created;
         window.history.replaceState(window.history.state, '', `/write/${created.id}`);
         notify('Kitabın rafa eklendi.', 'success');
       }
 
       setTitleError(false);
       document.title = `${nextTitle} — Kitaplık`;
+      return savedBook;
     } catch (error) {
       notify(errorMessage(error), 'error');
+      return null;
     } finally {
       setSaving(false);
     }
@@ -284,10 +492,30 @@ function WriterWorkspace({
     libraryId,
     lineHeight,
     notify,
+    pageSize,
     paragraphSpacing,
     saving,
     title,
   ]);
+
+  const openExport = async () => {
+    if (!editor || saving) return;
+    let targetId = bookId;
+    if (!targetId || dirty) {
+      const saved = await save();
+      if (!saved) return;
+      targetId = saved.id;
+    }
+    setExportBookId(targetId);
+    setExportOpen(true);
+  };
+
+  const handleToggleAnimations = () => {
+    const next = !animationsEnabled;
+    setAnimationsEnabled(next);
+    saveWriterAnimations(next);
+    if (next) setRevealPages(true);
+  };
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -326,7 +554,7 @@ function WriterWorkspace({
         : 'draft';
 
   return (
-    <div className="writer-page">
+    <div className={`writer-page ${animationsEnabled ? 'writer-page--animated' : ''}`}>
       <header className="writer-top">
         <div className="writer-top__inner">
           <div className="writer-top__left">
@@ -370,6 +598,17 @@ function WriterWorkspace({
 
             <button
               type="button"
+              className="btn btn--soft writer-export"
+              onClick={() => void openExport()}
+              disabled={saving || !editor}
+              title="PDF olarak dışa aktar"
+            >
+              <FileDown size={15} aria-hidden="true" />
+              <span>PDF</span>
+            </button>
+
+            <button
+              type="button"
               className="btn btn--primary writer-save"
               onClick={() => void save()}
               disabled={saving || !editor}
@@ -393,7 +632,7 @@ function WriterWorkspace({
             <div className="editor-toolbar editor-toolbar--loading" aria-hidden="true" />
           )}
 
-          <div className="writer-paper">
+          <div className="writer-book-head">
             <input
               ref={titleRef}
               className={`writer-title ${titleError ? 'has-error' : ''}`}
@@ -451,7 +690,14 @@ function WriterWorkspace({
               <circle cx="22" cy="7" r="1.2" fill="currentColor" />
               <circle cx="34" cy="7" r="1.2" fill="currentColor" />
             </svg>
+          </div>
 
+          <div
+            ref={pagesStageRef}
+            className={`writer-pages-stage ${
+              animationsEnabled && revealPages ? 'is-revealing' : ''
+            }`}
+          >
             {editor ? (
               <div
                 className="writer-editor-wrap"
@@ -468,6 +714,63 @@ function WriterWorkspace({
               <div className="writer-editor-loading" aria-hidden="true" />
             )}
           </div>
+
+          {editor && pageCount > 1 && (
+            <div className="writer-page-nav" role="group" aria-label="Sayfa gezgini">
+              <span
+                className={`writer-page-nav__quill ${editorFocused ? 'is-writing' : ''}`}
+                aria-hidden="true"
+              >
+                <Feather size={15} />
+              </span>
+              <button
+                type="button"
+                className="writer-page-nav__btn"
+                onClick={() => jumpToPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                aria-label="Önceki sayfa"
+                title="Önceki sayfa"
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <label className="writer-page-nav__field">
+                <span className="sr-only">Sayfa numarası</span>
+                <input
+                  ref={pageInputRef}
+                  type="text"
+                  inputMode="numeric"
+                  value={pageField}
+                  onChange={(event) =>
+                    setPageField(event.target.value.replace(/[^\d]/g, '').slice(0, 5))
+                  }
+                  onFocus={(event) => event.currentTarget.select()}
+                  onBlur={commitPageField}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      commitPageField();
+                      event.currentTarget.blur();
+                    } else if (event.key === 'Escape') {
+                      setPageField(String(currentPage));
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  aria-label={`Sayfa numarası, toplam ${pageCount}`}
+                />
+              </label>
+              <span className="writer-page-nav__total">/ {pageCount}</span>
+              <button
+                type="button"
+                className="writer-page-nav__btn"
+                onClick={() => jumpToPage(currentPage + 1)}
+                disabled={currentPage >= pageCount}
+                aria-label="Sonraki sayfa"
+                title="Sonraki sayfa"
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
           {editor && <EditorFooter editor={editor} />}
         </main>
@@ -519,6 +822,53 @@ function WriterWorkspace({
             </div>
           </div>
 
+          <div className="page-size-settings">
+            <div className="page-size-settings__head">
+              <h2>Sayfa boyutu</h2>
+              <span className="page-size-settings__count">{pageCount} sayfa</span>
+            </div>
+            <div className="page-size-options" role="group" aria-label="Sayfa boyutu">
+              {(Object.keys(BOOK_PAGE_SIZES) as BookPageSize[]).map((size) => {
+                const option = BOOK_PAGE_SIZES[size];
+                const active = pageSize === size;
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    className={`page-size-option ${active ? 'is-active' : ''}`}
+                    onClick={() => {
+                      if (active) return;
+                      setPageSize(size);
+                      touch();
+                    }}
+                    aria-pressed={active}
+                    title={`${option.label} · ${option.description}`}
+                  >
+                    <span
+                      className="page-size-option__sheet"
+                      style={{
+                        width: size === 'A4' ? 28 : 22,
+                        aspectRatio: `${option.pageWidth} / ${option.pageHeight}`,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="page-size-option__text">
+                      <strong>{option.label}</strong>
+                      <small>{option.description}</small>
+                    </span>
+                    {active && <Check size={15} aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+            {pageFrame.fitted && (
+              <p className="page-size-settings__note">
+                Sayfalar ekrana sığdırıldı. PDF gerçek{' '}
+                {BOOK_PAGE_SIZES[pageSize].label} boyutunda dışa aktarılır.
+              </p>
+            )}
+          </div>
+
           <div className="spacing-settings">
             <SpacingControl
               label="Satır aralığı"
@@ -548,8 +898,36 @@ function WriterWorkspace({
               }}
             />
           </div>
+
+          <div className="writer-effects">
+            <div className="writer-effects__copy">
+              <strong>Yazma animasyonları</strong>
+              <small>Sayfa ve mürekkep efektleri</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={animationsEnabled}
+              aria-label="Yazma animasyonlarını aç veya kapat"
+              className={`writer-effects__switch ${animationsEnabled ? 'is-on' : ''}`}
+              onClick={handleToggleAnimations}
+            >
+              <span aria-hidden="true" />
+            </button>
+          </div>
         </aside>
       </div>
+
+      <ExportDialog
+        open={exportOpen}
+        bookId={exportBookId}
+        title={title}
+        pageSize={pageSize}
+        onClose={() => {
+          setExportOpen(false);
+          setExportBookId(null);
+        }}
+      />
 
       <ConfirmDialog
         open={exitOpen}

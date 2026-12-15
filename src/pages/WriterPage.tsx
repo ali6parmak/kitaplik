@@ -27,10 +27,15 @@ import {
   COVER_THEMES,
   DEFAULT_COVER_COLOR,
   DEFAULT_LINE_HEIGHT,
-  LINE_HEIGHT_OPTIONS,
+  DEFAULT_PARAGRAPH_SPACING,
+  MAX_LINE_HEIGHT,
+  MAX_PARAGRAPH_SPACING,
+  MIN_LINE_HEIGHT,
+  MIN_PARAGRAPH_SPACING,
   type BookDetail,
   type CoverColor,
   type LineHeightValue,
+  type ParagraphSpacingValue,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import { countWords, formatNumber, readingMinutes } from '../lib/format';
@@ -40,6 +45,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { BookCover, type CoverBook } from '../components/BookCover';
 import { EditorToolbar } from '../components/EditorToolbar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { SpacingControl } from '../components/SpacingControl';
 
 export default function WriterPage() {
   const { id } = useParams<{ id: string }>();
@@ -158,6 +164,9 @@ function WriterWorkspace({
   const [lineHeight, setLineHeight] = useState<LineHeightValue>(
     initialBook?.lineHeight ?? DEFAULT_LINE_HEIGHT,
   );
+  const [paragraphSpacing, setParagraphSpacing] = useState<ParagraphSpacingValue>(
+    initialBook?.paragraphSpacing ?? DEFAULT_PARAGRAPH_SPACING,
+  );
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(
@@ -237,6 +246,7 @@ function WriterWorkspace({
           content,
           coverColor,
           lineHeight,
+          paragraphSpacing,
         });
         setSavedAt(new Date(updated.updatedAt));
         if (revisionRef.current === savedRevision) setDirty(false);
@@ -248,6 +258,7 @@ function WriterWorkspace({
           content,
           coverColor,
           lineHeight,
+          paragraphSpacing,
           libraryId: libraryId ?? undefined,
         });
         setBookId(created.id);
@@ -265,7 +276,18 @@ function WriterWorkspace({
     } finally {
       setSaving(false);
     }
-  }, [author, bookId, coverColor, editor, libraryId, lineHeight, notify, saving, title]);
+  }, [
+    author,
+    bookId,
+    coverColor,
+    editor,
+    libraryId,
+    lineHeight,
+    notify,
+    paragraphSpacing,
+    saving,
+    title,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -431,7 +453,15 @@ function WriterWorkspace({
             </svg>
 
             {editor ? (
-              <div className="writer-editor-wrap" style={{ lineHeight }}>
+              <div
+                className="writer-editor-wrap"
+                style={
+                  {
+                    lineHeight,
+                    '--paragraph-gap': `${paragraphSpacing}em`,
+                  } as CSSProperties
+                }
+              >
                 <EditorContent editor={editor} />
               </div>
             ) : (
@@ -489,39 +519,34 @@ function WriterWorkspace({
             </div>
           </div>
 
-          <div className="line-height-settings">
-            <h2>Satır aralığı</h2>
-            <div className="line-height-options" role="group" aria-label="Satır aralığı">
-              {LINE_HEIGHT_OPTIONS.map((option) => {
-                const active = lineHeight === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`line-height-option ${active ? 'is-active' : ''}`}
-                    aria-pressed={active}
-                    title={`${option.label} (${option.value})`}
-                    onClick={() => {
-                      if (active) return;
-                      setLineHeight(option.value);
-                      touch();
-                    }}
-                  >
-                    <span
-                      className="line-height-option__preview"
-                      style={{ '--lh': option.value } as CSSProperties}
-                      aria-hidden="true"
-                    >
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <span className="line-height-option__label">{option.label}</span>
-                    {active && <Check size={14} aria-hidden="true" />}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="spacing-settings">
+            <SpacingControl
+              label="Satır aralığı"
+              value={lineHeight}
+              min={MIN_LINE_HEIGHT}
+              max={MAX_LINE_HEIGHT}
+              step={0.01}
+              defaultValue={DEFAULT_LINE_HEIGHT}
+              onChange={(value) => {
+                if (value === lineHeight) return;
+                setLineHeight(value);
+                touch();
+              }}
+            />
+            <SpacingControl
+              label="Paragraf aralığı"
+              value={paragraphSpacing}
+              min={MIN_PARAGRAPH_SPACING}
+              max={MAX_PARAGRAPH_SPACING}
+              step={0.01}
+              defaultValue={DEFAULT_PARAGRAPH_SPACING}
+              unit="em"
+              onChange={(value) => {
+                if (value === paragraphSpacing) return;
+                setParagraphSpacing(value);
+                touch();
+              }}
+            />
           </div>
         </aside>
       </div>

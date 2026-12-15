@@ -4,9 +4,11 @@ import {
   DEFAULT_LIBRARY_ID,
   DEFAULT_LIBRARY_NAME,
   DEFAULT_LINE_HEIGHT,
+  DEFAULT_PARAGRAPH_SPACING,
   getCoverTheme,
   isCoverColor,
   isLineHeightValue,
+  isParagraphSpacingValue,
   type BookDetail,
   type BookKind,
   type BookMeta,
@@ -29,6 +31,7 @@ export interface StoredBook {
   currentPage?: number;
   content?: string | null;
   lineHeight?: number | null;
+  paragraphSpacing?: number | null;
   originalFilename?: string | null;
 }
 
@@ -153,6 +156,14 @@ export class LibraryStore {
       }
       if (book.kind === 'written' && book.lineHeight != null && !isLineHeightValue(book.lineHeight)) {
         book.lineHeight = DEFAULT_LINE_HEIGHT;
+        needsPersist = true;
+      }
+      if (
+        book.kind === 'written' &&
+        book.paragraphSpacing != null &&
+        !isParagraphSpacingValue(book.paragraphSpacing)
+      ) {
+        book.paragraphSpacing = DEFAULT_PARAGRAPH_SPACING;
         needsPersist = true;
       }
     }
@@ -294,6 +305,12 @@ export function toBookDetail(book: StoredBook): BookDetail {
         ? isLineHeightValue(book.lineHeight)
           ? book.lineHeight
           : DEFAULT_LINE_HEIGHT
+        : null,
+    paragraphSpacing:
+      book.kind === 'written'
+        ? isParagraphSpacingValue(book.paragraphSpacing)
+          ? book.paragraphSpacing
+          : DEFAULT_PARAGRAPH_SPACING
         : null,
   };
 }

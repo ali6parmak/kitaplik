@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { Link, useParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import {
@@ -10,7 +16,11 @@ import {
   Pencil,
   Rows3,
 } from 'lucide-react';
-import { DEFAULT_LINE_HEIGHT, type BookDetail } from '../../shared/types';
+import {
+  DEFAULT_LINE_HEIGHT,
+  DEFAULT_PARAGRAPH_SPACING,
+  type BookDetail,
+} from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import {
   countWordsInHtml,
@@ -222,7 +232,12 @@ function WrittenBook({ book }: { book: BookDetail }) {
         ) : (
           <div
             className="prose reader-prose"
-            style={{ lineHeight: book.lineHeight ?? DEFAULT_LINE_HEIGHT }}
+            style={
+              {
+                lineHeight: book.lineHeight ?? DEFAULT_LINE_HEIGHT,
+                '--paragraph-gap': `${book.paragraphSpacing ?? DEFAULT_PARAGRAPH_SPACING}em`,
+              } as CSSProperties
+            }
             // Stored HTML is sanitized on the server and again here.
             dangerouslySetInnerHTML={{ __html: html }}
           />

@@ -10,22 +10,44 @@ export interface Library {
   updatedAt: string;
 }
 
-export const LINE_HEIGHT_OPTIONS = [
-  { value: 1.2, label: 'Çok sıkı' },
-  { value: 1.35, label: 'Sıkı' },
-  { value: 1.5, label: 'Normal' },
-  { value: 1.65, label: 'Rahat' },
-  { value: 1.85, label: 'Geniş' },
-] as const;
+export const MIN_LINE_HEIGHT = 0.8;
+export const MAX_LINE_HEIGHT = 3;
+export const DEFAULT_LINE_HEIGHT = 1.2;
 
-export type LineHeightValue = (typeof LINE_HEIGHT_OPTIONS)[number]['value'];
-
-export const DEFAULT_LINE_HEIGHT: LineHeightValue = 1.2;
+export type LineHeightValue = number;
 
 export function isLineHeightValue(value: unknown): value is LineHeightValue {
   return (
-    typeof value === 'number' && LINE_HEIGHT_OPTIONS.some((option) => option.value === value)
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= MIN_LINE_HEIGHT &&
+    value <= MAX_LINE_HEIGHT
   );
+}
+
+export function normalizeLineHeight(value: number): LineHeightValue {
+  const clamped = Math.min(MAX_LINE_HEIGHT, Math.max(MIN_LINE_HEIGHT, value));
+  return Math.round(clamped * 100) / 100;
+}
+
+export const MIN_PARAGRAPH_SPACING = 0;
+export const MAX_PARAGRAPH_SPACING = 2;
+export const DEFAULT_PARAGRAPH_SPACING = 0.65;
+
+export type ParagraphSpacingValue = number;
+
+export function isParagraphSpacingValue(value: unknown): value is ParagraphSpacingValue {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= MIN_PARAGRAPH_SPACING &&
+    value <= MAX_PARAGRAPH_SPACING
+  );
+}
+
+export function normalizeParagraphSpacing(value: number): ParagraphSpacingValue {
+  const clamped = Math.min(MAX_PARAGRAPH_SPACING, Math.max(MIN_PARAGRAPH_SPACING, value));
+  return Math.round(clamped * 100) / 100;
 }
 
 export const COVER_THEMES = [
@@ -82,6 +104,7 @@ export interface BookMeta {
 export interface BookDetail extends BookMeta {
   content: string | null;
   lineHeight: LineHeightValue | null;
+  paragraphSpacing: ParagraphSpacingValue | null;
 }
 
 export interface UploadResult {

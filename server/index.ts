@@ -21,12 +21,15 @@ import {
   DEFAULT_COVER_COLOR,
   DEFAULT_LIBRARY_ID,
   DEFAULT_LINE_HEIGHT,
+  DEFAULT_PARAGRAPH_SPACING,
   type BookDetail,
   type CoverColor,
   type Library,
   type LineHeightValue,
+  type ParagraphSpacingValue,
   isCoverColor,
   isLineHeightValue,
+  isParagraphSpacingValue,
   type UploadResult,
 } from '../shared/types';
 import { LibraryStore, toBookDetail, toBookMeta, type StoredBook } from './store';
@@ -166,7 +169,21 @@ function cleanLineHeight(value: unknown, fallback?: LineHeightValue): LineHeight
     throw new HttpError(400, 'Satır aralığı seçilmedi.');
   }
   if (!isLineHeightValue(value)) {
-    throw new HttpError(400, 'Bu satır aralığı seçeneği bilinmiyor.');
+    throw new HttpError(400, 'Satır aralığı 0.8 ile 3 arasında bir sayı olmalı.');
+  }
+  return value;
+}
+
+function cleanParagraphSpacing(
+  value: unknown,
+  fallback?: ParagraphSpacingValue,
+): ParagraphSpacingValue {
+  if (value === undefined || value === null) {
+    if (fallback !== undefined) return fallback;
+    throw new HttpError(400, 'Paragraf aralığı seçilmedi.');
+  }
+  if (!isParagraphSpacingValue(value)) {
+    throw new HttpError(400, 'Paragraf aralığı 0 ile 2 arasında bir sayı olmalı.');
   }
   return value;
 }
@@ -342,6 +359,7 @@ app.post(
           currentPage: 1,
           content: null,
           lineHeight: null,
+          paragraphSpacing: null,
           originalFilename,
         };
 
@@ -384,6 +402,10 @@ app.post(
       updatedAt: now,
       content: cleanWrittenContent(body.content ?? ''),
       lineHeight: cleanLineHeight(body.lineHeight, DEFAULT_LINE_HEIGHT),
+      paragraphSpacing: cleanParagraphSpacing(
+        body.paragraphSpacing,
+        DEFAULT_PARAGRAPH_SPACING,
+      ),
       pageCount: null,
       currentPage: 1,
       pdfFile: null,
@@ -422,6 +444,16 @@ app.patch(
         throw new HttpError(400, 'Satır aralığı yalnızca kendi yazdığın kitaplar için kaydedilir.');
       }
       changes.lineHeight = cleanLineHeight(body.lineHeight);
+    }
+
+    if ('paragraphSpacing' in body) {
+      if (book.kind !== 'written') {
+        throw new HttpError(
+          400,
+          'Paragraf aralığı yalnızca kendi yazdığın kitaplar için kaydedilir.',
+        );
+      }
+      changes.paragraphSpacing = cleanParagraphSpacing(body.paragraphSpacing);
     }
 
     if ('currentPage' in body) {

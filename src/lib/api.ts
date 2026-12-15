@@ -26,6 +26,7 @@ export interface CreateBookInput {
   coverColor: CoverColor;
   libraryId?: string;
   lineHeight?: LineHeightValue;
+  paragraphSpacing?: number;
 }
 
 export interface UpdateBookPatch {
@@ -35,6 +36,7 @@ export interface UpdateBookPatch {
   coverColor?: CoverColor;
   libraryId?: string;
   lineHeight?: LineHeightValue;
+  paragraphSpacing?: number;
   currentPage?: number;
   pageCount?: number;
 }

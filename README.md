@@ -78,11 +78,13 @@ The screenshots use temporary demo data.
 - Formatting: font family, font size, text color, highlight color, bold, italic,
   underline, strikethrough, paragraph / heading / subheading, left / center /
   right alignment, bullet list, numbered list, blockquote, undo and redo.
-- Line spacing options in the settings panel beside the editor: **Çok sıkı**
-  (1.2, the default), **Sıkı** (1.35), **Normal** (1.5), **Rahat** (1.65) and
-  **Geniş** (1.85). The choice is saved per book and used in the reading view as
-  well; it applies to the book's body text as a whole. Paragraph gaps were also
-  tightened (to 0.65em) so freshly typed text is compact rather than airy.
+- Custom spacing controls in the settings panel beside the editor, each with a
+  slider and an exact number input:
+  - **Satır aralığı** (line height): any value from 0.8 to 3.0, default **1.2**.
+  - **Paragraf aralığı**: any value from 0 to 2em, default **0.65em**.
+  Drag the slider or type a number (comma or dot decimals both work) to see the
+  change live. A reset button returns each value to its default. Both settings
+  are saved per book and used in the reading view as well.
 - Pick from six cloth-bound cover themes; the cover preview updates as you type
   the title and author.
 - Save with the **Rafa Koy / Kaydet** button or `Ctrl`/`Cmd` + `S`. After the
@@ -152,7 +154,7 @@ Everything you upload or write stays on this machine. The server stores:
 
 ```text
 data/
-├── library.json      # libraries + book metadata, written HTML, progress, line spacing
+├── library.json      # libraries + book metadata, written HTML, progress, spacing
 ├── pdfs/             # uploaded PDF files
 └── covers/           # generated cover images
 ```
@@ -193,8 +195,9 @@ private.
   is derived from the page count.
 - Written books are stored as sanitized HTML. The server strips scripts and
   unknown tags/styles with `sanitize-html`, and the reading view sanitizes the
-  HTML again with DOMPurify before rendering. Line spacing is stored as a number
-  on the book and applied in both the editor and the reading view.
+  HTML again with DOMPurify before rendering. Line spacing and paragraph spacing
+  are stored as numbers on the book and applied in both the editor and the
+  reading view.
 - Each PDF page renders a PDF.js `TextLayer` above its canvas. This layer is
   invisible until text is selected, keeps copy/paste working in all three view
   modes, and is rebuilt with the page when the zoom changes. Pointer movement
@@ -205,7 +208,7 @@ private.
 ### Project layout
 
 ```text
-shared/            Types, line-spacing options, cover themes and editor fonts
+shared/            Types, spacing defaults/ranges, cover themes and editor fonts
 server/
   index.ts         Express app, routes and validation
   store.ts         JSON-backed library store, v1 migration and serializers
@@ -231,8 +234,8 @@ src/
 | `GET` | `/api/books` | List books (metadata only, including `libraryId`) |
 | `POST` | `/api/books/upload` | Upload one or more PDFs (`files` + optional `libraryId`) |
 | `POST` | `/api/books` | Create a written book (`libraryId`, `lineHeight`, …) |
-| `GET` | `/api/books/:id` | Book details, including written content and line spacing |
-| `PATCH` | `/api/books/:id` | Update title, author, cover theme, library, content, line spacing, progress, page count |
+| `GET` | `/api/books/:id` | Book details, including written content and spacing |
+| `PATCH` | `/api/books/:id` | Update title, author, cover theme, library, content, line/paragraph spacing, progress, page count |
 | `DELETE` | `/api/books/:id` | Remove a book and its files |
 | `GET` | `/api/books/:id/file` | Stream the PDF (supports range requests) |
 | `GET` / `PUT` | `/api/books/:id/cover` | Read or replace a cover image |
@@ -250,9 +253,9 @@ src/
 - The PDF reader has no thumbnail sidebar; continuous mode lays out all pages but
   renders them lazily as they approach the viewport.
 - Writing uses a single continuous page — there is no chapter manager, page
-  layout, export to PDF/EPUB or spell checker beyond the browser's. Line spacing
-  is a whole-book setting rather than a per-paragraph format; the paragraph gap
-  itself is fixed.
+  layout, export to PDF/EPUB or spell checker beyond the browser's. Both line
+  spacing and paragraph spacing are whole-book settings rather than
+  per-paragraph formats.
 - Saving is explicit (button or `Ctrl`/`Cmd`+`S`), with an unsaved-changes guard;
   there is no background autosave.
 - No PDF metadata editing UI for uploaded books yet (title/author come from the

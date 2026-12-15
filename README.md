@@ -17,14 +17,12 @@ The screenshots use temporary demo data.
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
 | **Sakura theme** | **Rain theme** |
 | ![Sakura theme](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
+| **Catppuccin Mocha theme** | **Choosing a theme** |
+| ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Theme picker with all four themes](docs/screenshots/theme-picker.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
 | ![Selecting PDF text with highlight colours and a note action](docs/screenshots/reader-annotation-toolbar.png) | ![Notes drawer listing highlights and notes for a PDF](docs/screenshots/reader-annotations.png) |
-
-**Choosing a theme**
-
-![Theme picker with the three built-in themes and the background animation switch](docs/screenshots/theme-picker.png)
 
 **PDF export from the writer**
 
@@ -60,7 +58,7 @@ The screenshots use temporary demo data.
 
 ### Themes
 
-- Three built-in themes, selectable from the **Tema** button in the library,
+- Four built-in themes, selectable from the **Tema** button in the library,
   reader and writer top bars. The choice updates the whole app immediately and
   is remembered in this browser:
   - **Klasik** — the original warm paper, forest green and brass palette; no
@@ -70,6 +68,9 @@ The screenshots use temporary demo data.
     Second*.
   - **Yağmur** — a darker storm-blue palette with fine rain streaks behind the
     interface.
+  - **Catppuccin Mocha** — the official [Catppuccin](https://catppuccin.com/palette/)
+    Mocha flavor: base, mantle and surface layers with pastel mauve, pink,
+    peach, yellow and teal accents. It has no background animation.
 - Themes with an effect expose an **Arka plan animasyonu** switch in the theme
   dialog. The preference is remembered separately from the theme. Effects are
   also turned off automatically when the system asks for reduced motion, and the

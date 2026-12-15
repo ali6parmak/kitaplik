@@ -4158,17 +4158,9 @@ dialog.modal::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+/* Only the completely empty editor gets the prompt; blank lines added with
+   Enter should stay blank (Tiptap marks the empty document separately). */
 .writer-editor p.is-editor-empty::before {
-
-  content: attr(data-placeholder);
-  float: left;
-  height: 0;
-  color: var(--ink-faint);
-  font-style: italic;
-  pointer-events: none;
-}
-
-.writer-editor p.is-empty::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;

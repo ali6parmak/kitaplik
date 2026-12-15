@@ -19,9 +19,14 @@ import {
 } from './paths';
 import {
   DEFAULT_COVER_COLOR,
+  DEFAULT_LIBRARY_ID,
+  DEFAULT_LINE_HEIGHT,
   type BookDetail,
   type CoverColor,
+  type Library,
+  type LineHeightValue,
   isCoverColor,
+  isLineHeightValue,
   type UploadResult,
 } from '../shared/types';
 import { LibraryStore, toBookDetail, toBookMeta, type StoredBook } from './store';
@@ -92,7 +97,7 @@ function safeName(name: string): string {
   return path.basename(name);
 }
 
-function bookIdFrom(req: Request): string {
+function routeIdFrom(req: Request): string {
   const value = req.params.id;
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }
@@ -138,6 +143,34 @@ function imageExtension(buffer: Buffer): 'jpg' | 'png' | 'webp' | null {
 ensureDataDirs();
 const store = new LibraryStore(DATA_FILE);
 
+function cleanLibraryName(value: unknown): string {
+  if (typeof value !== 'string') throw new HttpError(400, 'Kütüphaneye bir ad ver.');
+  const name = cleanLine(value, 60);
+  if (!name) throw new HttpError(400, 'Kütüphaneye bir ad ver.');
+  return name;
+}
+
+function resolveLibraryId(value: unknown, useDefaultWhenMissing: boolean): string {
+  if (value === undefined || value === null || value === '') {
+    if (useDefaultWhenMissing) return DEFAULT_LIBRARY_ID;
+    throw new HttpError(400, 'Kütüphane seçilmedi.');
+  }
+  if (typeof value !== 'string') throw new HttpError(400, 'Kütüphane kimliği geçersiz.');
+  if (!store.getLibrary(value)) throw new HttpError(400, 'Kütüphane bulunamadı.');
+  return value;
+}
+
+function cleanLineHeight(value: unknown, fallback?: LineHeightValue): LineHeightValue {
+  if (value === undefined || value === null) {
+    if (fallback !== undefined) return fallback;
+    throw new HttpError(400, 'Satır aralığı seçilmedi.');
+  }
+  if (!isLineHeightValue(value)) {
+    throw new HttpError(400, 'Bu satır aralığı seçeneği bilinmiyor.');
+  }
+  return value;
+}
+
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '4mb' }));
@@ -167,6 +200,75 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, name: 'kitaplik' });
 });
 
+app.get('/api/libraries', (_req, res) => {
+  res.json({ libraries: store.listLibraries() });
+});
+
+app.post(
+  '/api/libraries',
+  asyncRoute(async (req, res) => {
+    const body = expectObjectBody(req);
+    const name = cleanLibraryName(body.name);
+    if (store.findLibraryByName(name)) {
+      throw new HttpError(409, `“${name}” adında bir kütüphane zaten var.`);
+    }
+
+    const now = new Date().toISOString();
+    const library: Library = {
+      id: randomUUID(),
+      name,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    store.addLibrary(library);
+    res.status(201).json({ library });
+  }),
+);
+
+app.patch(
+  '/api/libraries/:id',
+  asyncRoute(async (req, res) => {
+    const library = store.getLibrary(routeIdFrom(req));
+    if (!library) throw new HttpError(404, 'Kütüphane bulunamadı.');
+
+    const body = expectObjectBody(req);
+    const name = cleanLibraryName(body.name);
+    if (store.findLibraryByName(name, library.id)) {
+      throw new HttpError(409, `“${name}” adında bir kütüphane zaten var.`);
+    }
+
+    const updated = store.updateLibrary(library.id, (current) => {
+      current.name = name;
+      current.updatedAt = new Date().toISOString();
+    });
+
+    res.json({ library: updated! });
+  }),
+);
+
+app.delete(
+  '/api/libraries/:id',
+  asyncRoute(async (req, res) => {
+    const library = store.getLibrary(routeIdFrom(req));
+    if (!library) throw new HttpError(404, 'Kütüphane bulunamadı.');
+    if (library.id === DEFAULT_LIBRARY_ID) {
+      throw new HttpError(400, 'Genel kütüphane silinemez.');
+    }
+
+    const count = store.countBooksInLibrary(library.id);
+    if (count > 0) {
+      throw new HttpError(
+        409,
+        `“${library.name}” kütüphanesinde ${count} kitap var. Önce onları başka bir kütüphaneye taşı.`,
+      );
+    }
+
+    store.removeLibrary(library.id);
+    res.json({ ok: true });
+  }),
+);
+
 app.get('/api/books', (_req, res) => {
   res.json({ books: store.list().map(toBookMeta) });
 });
@@ -174,7 +276,7 @@ app.get('/api/books', (_req, res) => {
 app.get(
   '/api/books/:id',
   asyncRoute(async (req, res) => {
-    const book = store.get(bookIdFrom(req));
+    const book = store.get(routeIdFrom(req));
     if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
     res.json({ book: toBookDetail(book) });
   }),
@@ -186,6 +288,21 @@ app.post(
   asyncRoute(async (req, res) => {
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
     if (files.length === 0) throw new HttpError(400, 'Yüklenecek bir PDF seç');
+
+    const uploadBody: Record<string, unknown> =
+      typeof req.body === 'object' && req.body !== null
+        ? (req.body as Record<string, unknown>)
+        : {};
+
+    let libraryId: string;
+    try {
+      libraryId = resolveLibraryId(uploadBody.libraryId, true);
+    } catch (error) {
+      await Promise.all(
+        files.map((file) => rm(file.path, { force: true }).catch(() => undefined)),
+      );
+      throw error;
+    }
 
     const created: BookDetail[] = [];
     const errors: UploadResult['errors'] = [];
@@ -213,6 +330,7 @@ app.post(
         const book: StoredBook = {
           id,
           kind: 'pdf',
+          libraryId,
           title: cleanLine(metadata.title ?? '', 180) || fallbackTitle,
           author: cleanLine(metadata.author ?? '', 120),
           coverColor: DEFAULT_COVER_COLOR,
@@ -223,6 +341,7 @@ app.post(
           pageCount: metadata.pageCount,
           currentPage: 1,
           content: null,
+          lineHeight: null,
           originalFilename,
         };
 
@@ -257,12 +376,14 @@ app.post(
     const book: StoredBook = {
       id: randomUUID(),
       kind: 'written',
+      libraryId: resolveLibraryId(body.libraryId, true),
       title: cleanTitle(body.title),
       author: cleanAuthor(body.author),
       coverColor: cleanCoverColor(body.coverColor),
       createdAt: now,
       updatedAt: now,
       content: cleanWrittenContent(body.content ?? ''),
+      lineHeight: cleanLineHeight(body.lineHeight, DEFAULT_LINE_HEIGHT),
       pageCount: null,
       currentPage: 1,
       pdfFile: null,
@@ -278,7 +399,7 @@ app.post(
 app.patch(
   '/api/books/:id',
   asyncRoute(async (req, res) => {
-    const book = store.get(bookIdFrom(req));
+    const book = store.get(routeIdFrom(req));
     if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
     const body = expectObjectBody(req);
 
@@ -287,12 +408,20 @@ app.patch(
     if ('title' in body) changes.title = cleanTitle(body.title);
     if ('author' in body) changes.author = cleanAuthor(body.author);
     if ('coverColor' in body) changes.coverColor = cleanCoverColor(body.coverColor);
+    if ('libraryId' in body) changes.libraryId = resolveLibraryId(body.libraryId, false);
 
     if ('content' in body) {
       if (book.kind !== 'written') {
         throw new HttpError(400, 'Yalnızca kendi yazdığın kitapların metni düzenlenebilir.');
       }
       changes.content = cleanWrittenContent(body.content);
+    }
+
+    if ('lineHeight' in body) {
+      if (book.kind !== 'written') {
+        throw new HttpError(400, 'Satır aralığı yalnızca kendi yazdığın kitaplar için kaydedilir.');
+      }
+      changes.lineHeight = cleanLineHeight(body.lineHeight);
     }
 
     if ('currentPage' in body) {
@@ -339,7 +468,7 @@ app.patch(
 app.delete(
   '/api/books/:id',
   asyncRoute(async (req, res) => {
-    const removed = store.remove(bookIdFrom(req));
+    const removed = store.remove(routeIdFrom(req));
     if (!removed) throw new HttpError(404, 'Kitap bulunamadı.');
 
     const filesToRemove = [removed.pdfFile, removed.coverFile].filter(
@@ -360,7 +489,7 @@ app.delete(
 app.get(
   '/api/books/:id/file',
   asyncRoute(async (req, res) => {
-    const book = store.get(bookIdFrom(req));
+    const book = store.get(routeIdFrom(req));
     if (!book || book.kind !== 'pdf' || !book.pdfFile) {
       throw new HttpError(404, 'PDF dosyası bulunamadı.');
     }
@@ -384,7 +513,7 @@ app.get(
 app.get(
   '/api/books/:id/cover',
   asyncRoute(async (req, res) => {
-    const book = store.get(bookIdFrom(req));
+    const book = store.get(routeIdFrom(req));
     if (!book?.coverFile) throw new HttpError(404, 'Kapak bulunamadı.');
 
     const filePath = path.join(COVER_DIR, safeName(book.coverFile));
@@ -403,7 +532,7 @@ app.put(
   '/api/books/:id/cover',
   express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '6mb' }),
   asyncRoute(async (req, res) => {
-    const book = store.get(bookIdFrom(req));
+    const book = store.get(routeIdFrom(req));
     if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
 
     const body: unknown = req.body;

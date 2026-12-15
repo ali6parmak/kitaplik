@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react';
 import { Link } from 'react-router-dom';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import {
@@ -16,15 +23,19 @@ import {
 import type { BookDetail } from '../../shared/types';
 import { api } from '../lib/api';
 import { describePdfError, loadPdfJs } from '../lib/pdf';
+import type { PdfViewMode } from '../lib/readerPrefs';
 
 interface PdfReaderProps {
   book: BookDetail;
+  viewMode: PdfViewMode;
   onPageCountKnown?: (pageCount: number) => void;
+  backHref: string;
 }
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.25;
+const SPREAD_GAP = 10;
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -32,7 +43,152 @@ function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
 }
 
-export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
+function toSpreadStart(page: number): number {
+  return page % 2 === 0 ? page - 1 : page;
+}
+
+interface PdfPageViewProps {
+  pdfDocument: PDFDocumentProxy;
+  pageNumber: number;
+  width: number;
+  lazy: boolean;
+  placeholderRatio?: number | null;
+}
+
+/**
+ * One PDF page. In continuous mode it only renders when it approaches the
+ * viewport, so long PDFs stay light while still forming one long strip.
+ */
+const PdfPageView = memo(function PdfPageView({
+  pdfDocument,
+  pageNumber,
+  width,
+  lazy,
+  placeholderRatio,
+}: PdfPageViewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [shouldRender, setShouldRender] = useState(!lazy);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [ratio, setRatio] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!lazy) {
+      setShouldRender(true);
+      return;
+    }
+    if (shouldRender) return;
+
+    const element = containerRef.current;
+    if (!element) return;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setShouldRender(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldRender(true);
+          observer.disconnect();
+        }
+      },
+      { root: null, rootMargin: '1000px 0px', threshold: 0.01 },
+    );
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [lazy, shouldRender]);
+
+  useEffect(() => {
+    if (!shouldRender) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let cancelled = false;
+    let renderTask: RenderTask | undefined;
+    setStatus('loading');
+    setErrorText(null);
+
+    void (async () => {
+      try {
+        const page = await pdfDocument.getPage(pageNumber);
+        if (cancelled) return;
+
+        const baseViewport = page.getViewport({ scale: 1 });
+        setRatio(baseViewport.width / baseViewport.height);
+
+        const cssScale = width / baseViewport.width;
+        const deviceScale = Math.min(window.devicePixelRatio || 1, 2);
+        const cssViewport = page.getViewport({ scale: cssScale });
+        const pixelViewport = page.getViewport({ scale: cssScale * deviceScale });
+
+        canvas.width = Math.max(1, Math.floor(pixelViewport.width));
+        canvas.height = Math.max(1, Math.floor(pixelViewport.height));
+        canvas.style.width = `${Math.round(cssViewport.width)}px`;
+        canvas.style.height = `${Math.round(cssViewport.height)}px`;
+
+        renderTask = page.render({ canvas, viewport: pixelViewport });
+        await renderTask.promise;
+        if (!cancelled) setStatus('ready');
+      } catch (error) {
+        if (cancelled) return;
+        if ((error as { name?: string }).name === 'RenderingCancelledException') return;
+        console.error('[kitaplik] Sayfa çizilemedi:', pageNumber, error);
+        setErrorText('Bu sayfa görüntülenemedi.');
+        setStatus('error');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      renderTask?.cancel();
+    };
+  }, [pdfDocument, pageNumber, width, shouldRender, attempt]);
+
+  const displayRatio = ratio ?? placeholderRatio ?? 2 / 3;
+
+  return (
+    <div
+      ref={containerRef}
+      className={`pdf-page ${status === 'ready' ? 'is-ready' : ''}`}
+      data-page-number={pageNumber}
+      style={{ width, height: Math.round(width / displayRatio) }}
+    >
+      <canvas
+        ref={canvasRef}
+        className="pdf-page__canvas"
+        role="img"
+        aria-label={`Sayfa ${pageNumber}`}
+        style={{ display: status === 'ready' ? 'block' : 'none' }}
+      />
+      {status !== 'ready' &&
+        (status === 'error' ? (
+          <div className="pdf-page__error" role="alert">
+            <CircleAlert size={22} aria-hidden="true" />
+            <span>{errorText ?? 'Bu sayfa görüntülenemedi.'}</span>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setAttempt((current) => current + 1);
+              }}
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              Tekrar dene
+            </button>
+          </div>
+        ) : (
+          <div className="pdf-page__placeholder" aria-hidden="true" />
+        ))}
+    </div>
+  );
+});
+
+export function PdfReader({ book, viewMode, onPageCountKnown, backHref }: PdfReaderProps) {
   const initialPage = Math.max(1, book.currentPage || 1);
 
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
@@ -43,16 +199,16 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
   const [status, setStatus] = useState<Status>('loading');
   const [loadProgress, setLoadProgress] = useState(0);
   const [errorText, setErrorText] = useState('');
-  const [rendering, setRendering] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const [stageWidth, setStageWidth] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [defaultRatio, setDefaultRatio] = useState<number | null>(null);
 
   const readerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const lastSavedPage = useRef(initialPage);
   const onPageCountKnownRef = useRef(onPageCountKnown);
+  const lastModeRef = useRef<PdfViewMode | null>(null);
 
   useEffect(() => {
     onPageCountKnownRef.current = onPageCountKnown;
@@ -67,6 +223,8 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
     setLoadProgress(0);
     setErrorText('');
     setPdfDocument(null);
+    setDefaultRatio(null);
+    lastModeRef.current = null;
 
     void (async () => {
       try {
@@ -107,12 +265,10 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
       cancelled = true;
       if (loadingTask) void loadingTask.destroy();
     };
-    // Page count updates from the parent must not restart the document, so the
-    // initial pageCount is intentionally read once; only a different book or a
-    // user-requested retry reloads it.
+    // Page count updates from the parent must not restart the document.
   }, [book.id, book.fileUrl, reloadKey]);
 
-  // Track the width available to the page so it can be fitted to the screen.
+  // Track the width available to the pages.
   useEffect(() => {
     if (!stageElement) return;
 
@@ -124,74 +280,177 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
     return () => observer.disconnect();
   }, [stageElement]);
 
-  // Render the current page onto the canvas.
+  // The first page gives a good placeholder ratio for pages that have not been
+  // measured yet (most PDFs use the same paper size throughout).
   useEffect(() => {
-    if (!pdfDocument || status !== 'ready' || stageWidth <= 0) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!pdfDocument) {
+      setDefaultRatio(null);
+      return;
+    }
 
     let cancelled = false;
-    let renderTask: RenderTask | undefined;
-
-    setRendering(true);
-
-    void (async () => {
-      try {
-        const pdfPage = await pdfDocument.getPage(page);
+    void pdfDocument
+      .getPage(1)
+      .then((firstPage) => {
         if (cancelled) return;
-
-        const baseViewport = pdfPage.getViewport({ scale: 1 });
-        const horizontalRoom = stageWidth >= 760 ? 128 : 32;
-        const fitWidth = Math.max(
-          220,
-          Math.min(980, stageWidth - horizontalRoom),
-        );
-        const cssScale = (fitWidth / baseViewport.width) * zoom;
-        const deviceScale = Math.min(window.devicePixelRatio || 1, 2);
-
-        const viewport = pdfPage.getViewport({ scale: cssScale * deviceScale });
-        const cssViewport = pdfPage.getViewport({ scale: cssScale });
-
-        canvas.width = Math.max(1, Math.floor(viewport.width));
-        canvas.height = Math.max(1, Math.floor(viewport.height));
-        canvas.style.width = `${Math.floor(cssViewport.width)}px`;
-        canvas.style.height = `${Math.floor(cssViewport.height)}px`;
-
-        renderTask = pdfPage.render({ canvas, viewport });
-        await renderTask.promise;
-        if (!cancelled) setRendering(false);
-      } catch (error) {
-        if (cancelled) return;
-        if ((error as { name?: string }).name === 'RenderingCancelledException') return;
-        console.error('[kitaplik] Sayfa çizilemedi:', error);
-        setRendering(false);
-      }
-    })();
+        const base = firstPage.getViewport({ scale: 1 });
+        setDefaultRatio(base.width / base.height);
+      })
+      .catch(() => undefined);
 
     return () => {
       cancelled = true;
-      renderTask?.cancel();
     };
-  }, [pdfDocument, page, zoom, stageWidth, status]);
+  }, [pdfDocument]);
 
-  // Start each new page from its top edge.
+  const ready = status === 'ready' && pdfDocument !== null;
+  const totalPages = numPages || book.pageCount || 0;
+  const spreadStart = toSpreadStart(page);
+  const spreadEnd = Math.min(totalPages, spreadStart + 1);
+  const canPrev = viewMode === 'spread' ? spreadStart > 1 : page > 1;
+  const canNext =
+    viewMode === 'spread' ? spreadStart + 2 <= totalPages : page < totalPages;
+
+  const horizontalRoom = stageWidth >= 760 ? 148 : 32;
+  const fitWidth = Math.max(160, Math.min(980, Math.max(0, stageWidth - horizontalRoom)));
+  const pageWidth = Math.max(120, Math.round(fitWidth * zoom));
+  const spreadAvailable = Math.min(1240, Math.max(0, stageWidth - horizontalRoom));
+  const spreadPageWidth = Math.max(
+    120,
+    Math.floor(((spreadAvailable - SPREAD_GAP) / 2) * zoom),
+  );
+
+  const scrollToPageElement = useCallback(
+    (pageNumber: number) => {
+      if (!stageElement) return;
+      const element = stageElement.querySelector<HTMLElement>(
+        `[data-page-number="${pageNumber}"]`,
+      );
+      if (!element) return;
+
+      const stageRect = stageElement.getBoundingClientRect();
+      const elementRect = element.getBoundingClientRect();
+      const top = stageElement.scrollTop + elementRect.top - stageRect.top - 8;
+      stageElement.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+    },
+    [stageElement],
+  );
+
+  const jumpToPage = useCallback(
+    (target: number) => {
+      const highest = numPages || 1;
+      const next = Math.min(highest, Math.max(1, target));
+      setPage(next);
+      if (viewMode === 'continuous') scrollToPageElement(next);
+    },
+    [numPages, scrollToPageElement, viewMode],
+  );
+
+  const goNext = useCallback(() => {
+    if (viewMode === 'spread') {
+      const nextStart = spreadStart + 2;
+      if (nextStart <= totalPages) setPage(nextStart);
+      return;
+    }
+    jumpToPage(page + 1);
+  }, [jumpToPage, page, spreadStart, totalPages, viewMode]);
+
+  const goPrev = useCallback(() => {
+    if (viewMode === 'spread') {
+      if (spreadStart > 1) setPage(spreadStart - 2);
+      return;
+    }
+    jumpToPage(page - 1);
+  }, [jumpToPage, page, spreadStart, viewMode]);
+
+  // Two-page spreads always start on an odd page.
   useEffect(() => {
-    stageElement?.scrollTo({ top: 0, behavior: 'auto' });
-  }, [page, stageElement]);
+    if (viewMode === 'spread' && page % 2 === 0) setPage(page - 1);
+  }, [page, viewMode]);
 
-  // Save reading progress as pages are turned.
+  // When the view mode changes (or the document finishes loading), position the
+  // view on the current page.
+  useEffect(() => {
+    if (status !== 'ready' || !stageElement || stageWidth <= 0) return;
+    if (lastModeRef.current === viewMode) return;
+    lastModeRef.current = viewMode;
+
+    if (viewMode === 'continuous') {
+      scrollToPageElement(page);
+    } else {
+      stageElement.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [page, scrollToPageElement, stageElement, stageWidth, status, viewMode]);
+
+  // Single and spread pages start at the top when a new page is shown.
+  useEffect(() => {
+    if (viewMode === 'continuous' || status !== 'ready' || !stageElement) return;
+    stageElement.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [page, stageElement, status, viewMode]);
+
+  // While scrolling through the continuous strip, keep the page indicator and
+  // saved reading position in sync with the page crossing the reading line.
+  useEffect(() => {
+    if (viewMode !== 'continuous' || status !== 'ready' || !stageElement || stageWidth <= 0) {
+      return;
+    }
+
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const pages = stageElement.querySelectorAll<HTMLElement>('[data-page-number]');
+      if (pages.length === 0) return;
+
+      const stageRect = stageElement.getBoundingClientRect();
+      const anchor = stageRect.top + stageElement.clientHeight * 0.35;
+      let low = 0;
+      let high = pages.length - 1;
+      let found = 0;
+
+      while (low <= high) {
+        const middle = (low + high) >> 1;
+        const rect = pages[middle].getBoundingClientRect();
+        if (rect.top <= anchor) {
+          found = middle;
+          low = middle + 1;
+        } else {
+          high = middle - 1;
+        }
+      }
+
+      const nextPage = Number(pages[found].dataset.pageNumber) || 1;
+      setPage((current) => (current === nextPage ? current : nextPage));
+    };
+
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    update();
+    stageElement.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      stageElement.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [numPages, stageElement, stageWidth, status, viewMode]);
+
+  // Save reading progress as pages change.
   useEffect(() => {
     if (status !== 'ready') return;
-    setPageField(String(page));
+    if (viewMode !== 'spread') setPageField(String(page));
+
+    // During a mode switch to spread an even page is immediately normalised to
+    // the spread start; wait for that canonical page.
+    if (viewMode === 'spread' && page % 2 === 0) return;
     if (page === lastSavedPage.current) return;
 
     lastSavedPage.current = page;
     void api.updateBook(book.id, { currentPage: page }).catch((error) => {
       console.warn('[kitaplik] Okuma ilerlemesi kaydedilemedi:', error);
     });
-  }, [page, status, book.id]);
+  }, [book.id, page, status, viewMode]);
 
-  // Keyboard shortcuts: arrows/PageUp/PageDown, +/-, 0 to fit.
+  // Keyboard shortcuts adapt to the current view mode.
   useEffect(() => {
     if (status !== 'ready') return;
 
@@ -207,27 +466,83 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
       }
       if (event.altKey || event.ctrlKey || event.metaKey) return;
 
-      if (event.key === 'ArrowRight' || event.key === 'PageDown') {
-        event.preventDefault();
-        setPage((current) => Math.min(numPages, current + 1));
-      } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-        event.preventDefault();
-        setPage((current) => Math.max(1, current - 1));
-      } else if (event.key === '+' || event.key === '=') {
+      if (event.key === '+' || event.key === '=') {
         event.preventDefault();
         setZoom((current) => clampZoom(current + ZOOM_STEP));
-      } else if (event.key === '-' || event.key === '_') {
+        return;
+      }
+      if (event.key === '-' || event.key === '_') {
         event.preventDefault();
         setZoom((current) => clampZoom(current - ZOOM_STEP));
-      } else if (event.key === '0') {
+        return;
+      }
+      if (event.key === '0') {
         event.preventDefault();
         setZoom(1);
+        return;
+      }
+
+      if (viewMode === 'continuous') {
+        if (event.key === ' ') {
+          const tag = target?.tagName;
+          const interactive = tag === 'BUTTON' || tag === 'A' || tag === 'SELECT';
+          if (interactive) return;
+          event.preventDefault();
+          const direction = event.shiftKey ? -1 : 1;
+          stageElement?.scrollBy({
+            top: direction * (stageElement?.clientHeight ?? 0) * 0.85,
+            behavior: 'auto',
+          });
+          return;
+        }
+
+        const scrollKeys: Record<string, number> = {
+          ArrowDown: 1,
+          ArrowUp: -1,
+          PageDown: 1,
+          PageUp: -1,
+        };
+        const direction = scrollKeys[event.key];
+        if (direction !== undefined) {
+          event.preventDefault();
+          const isArrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+          stageElement?.scrollBy({
+            top: direction * (isArrow ? 90 : (stageElement?.clientHeight ?? 0) * 0.85),
+            behavior: 'auto',
+          });
+          return;
+        }
+
+        if (event.key === 'Home') {
+          event.preventDefault();
+          jumpToPage(1);
+          return;
+        }
+        if (event.key === 'End') {
+          event.preventDefault();
+          jumpToPage(numPages);
+        }
+        return;
+      }
+
+      if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+        event.preventDefault();
+        goNext();
+      } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        event.preventDefault();
+        goPrev();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        jumpToPage(1);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        jumpToPage(numPages);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [numPages, status]);
+  }, [goNext, goPrev, jumpToPage, numPages, stageElement, status, viewMode]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -237,20 +552,12 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
-  const goToPage = useCallback(
-    (target: number) => {
-      const highest = numPages || 1;
-      setPage(Math.min(highest, Math.max(1, target)));
-    },
-    [numPages],
-  );
-
   const commitPageField = () => {
     const parsed = Number.parseInt(pageField, 10);
     if (Number.isInteger(parsed)) {
-      const next = Math.min(numPages || 1, Math.max(1, parsed));
-      setPage(next);
+      const next = Math.min(totalPages || 1, Math.max(1, parsed));
       setPageField(String(next));
+      jumpToPage(next);
     } else {
       setPageField(String(page));
     }
@@ -275,21 +582,92 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
     setReloadKey((key) => key + 1);
   };
 
-  const ready = status === 'ready';
-  const totalPages = numPages || book.pageCount || 0;
+  const handleSpreadClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (viewMode !== 'spread') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
+
+    // On the very first spread every click turns forward; when there is no
+    // next spread, the last page still turns back cleanly.
+    if (!canPrev) {
+      if (canNext) goNext();
+      return;
+    }
+    if (!canNext) {
+      if (spreadEnd === spreadStart || ratio < 0.5) goPrev();
+      return;
+    }
+    if (ratio < 0.5) goPrev();
+    else goNext();
+  };
+
   const progressBarWidth = Math.max(6, Math.round(loadProgress * 100));
 
   return (
-    <div className="pdf-reader" ref={readerRef}>
+    <div className={`pdf-reader pdf-reader--${viewMode}`} ref={readerRef}>
       <div className="pdf-stage" ref={setStageElement}>
-        <div className="pdf-canvas-area">
-          <canvas
-            ref={canvasRef}
-            className="pdf-canvas"
-            role="img"
-            aria-label={`${book.title} — sayfa ${page}${totalPages ? ` / ${totalPages}` : ''}`}
-          />
-        </div>
+        {status === 'ready' && pdfDocument && stageWidth > 0 && (
+          <>
+            {viewMode === 'single' && (
+              <div className="pdf-canvas-area">
+                <PdfPageView
+                  key={`single-${page}`}
+                  pdfDocument={pdfDocument}
+                  pageNumber={page}
+                  width={pageWidth}
+                  lazy={false}
+                  placeholderRatio={defaultRatio}
+                />
+              </div>
+            )}
+
+            {viewMode === 'spread' && (
+              <div className="pdf-canvas-area pdf-canvas-area--spread">
+                <div
+                  className="pdf-spread"
+                  onClick={handleSpreadClick}
+                  title="Sayfaya tıkla: sağ yarı ileri, sol yarı geri"
+                >
+                  <PdfPageView
+                    key={`spread-${spreadStart}`}
+                    pdfDocument={pdfDocument}
+                    pageNumber={spreadStart}
+                    width={spreadPageWidth}
+                    lazy={false}
+                    placeholderRatio={defaultRatio}
+                  />
+                  {spreadEnd > spreadStart && (
+                    <PdfPageView
+                      key={`spread-${spreadEnd}`}
+                      pdfDocument={pdfDocument}
+                      pageNumber={spreadEnd}
+                      width={spreadPageWidth}
+                      lazy={false}
+                      placeholderRatio={defaultRatio}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+
+            {viewMode === 'continuous' && (
+              <div className="pdf-canvas-area pdf-canvas-area--scroll">
+                <div className="pdf-scroll-pages">
+                  {Array.from({ length: totalPages }, (_, index) => (
+                    <PdfPageView
+                      key={`scroll-${index + 1}`}
+                      pdfDocument={pdfDocument}
+                      pageNumber={index + 1}
+                      width={pageWidth}
+                      lazy
+                      placeholderRatio={defaultRatio}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {ready && (
@@ -297,8 +675,8 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
           <button
             type="button"
             className="pdf-side pdf-side--prev"
-            onClick={() => goToPage(page - 1)}
-            disabled={page <= 1}
+            onClick={goPrev}
+            disabled={!canPrev}
             aria-label="Önceki sayfa"
           >
             <ChevronLeft size={26} />
@@ -306,60 +684,66 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
           <button
             type="button"
             className="pdf-side pdf-side--next"
-            onClick={() => goToPage(page + 1)}
-            disabled={page >= totalPages}
+            onClick={goNext}
+            disabled={!canNext}
             aria-label="Sonraki sayfa"
           >
             <ChevronRight size={26} />
           </button>
 
-          {rendering && (
-            <div className="pdf-rendering" role="status">
-              <LoaderCircle size={14} className="spin" aria-hidden="true" />
-              Sayfa hazırlanıyor…
-            </div>
-          )}
-
           <div className="pdf-controls" role="group" aria-label="Sayfa ve yakınlaştırma">
             <button
               type="button"
               className="pdf-control"
-              onClick={() => goToPage(page - 1)}
-              disabled={page <= 1}
+              onClick={goPrev}
+              disabled={!canPrev}
               aria-label="Önceki sayfa"
             >
               <ChevronLeft size={20} />
             </button>
 
-            <label className="pdf-page-input">
-              <span className="sr-only">Sayfa numarası</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={pageField}
-                onChange={(event) => setPageField(event.target.value.replace(/[^\d]/g, ''))}
-                onFocus={(event) => event.currentTarget.select()}
-                onBlur={commitPageField}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    commitPageField();
-                    event.currentTarget.blur();
-                  } else if (event.key === 'Escape') {
-                    setPageField(String(page));
-                    event.currentTarget.blur();
-                  }
-                }}
-                aria-label={`Sayfa numarası, toplam ${totalPages}`}
-              />
-              <span>/ {totalPages}</span>
-            </label>
+            {viewMode === 'spread' ? (
+              <span
+                className="pdf-page-range"
+                aria-label={`Sayfalar ${spreadStart}${spreadEnd > spreadStart ? `–${spreadEnd}` : ''}, toplam ${totalPages}`}
+              >
+                <strong>
+                  {spreadStart}
+                  {spreadEnd > spreadStart ? `–${spreadEnd}` : ''}
+                </strong>
+                <span>/ {totalPages}</span>
+              </span>
+            ) : (
+              <label className="pdf-page-input">
+                <span className="sr-only">Sayfa numarası</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={pageField}
+                  onChange={(event) => setPageField(event.target.value.replace(/[^\d]/g, ''))}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onBlur={commitPageField}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      commitPageField();
+                      event.currentTarget.blur();
+                    } else if (event.key === 'Escape') {
+                      setPageField(String(page));
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  aria-label={`Sayfa numarası, toplam ${totalPages}`}
+                />
+                <span>/ {totalPages}</span>
+              </label>
+            )}
 
             <button
               type="button"
               className="pdf-control"
-              onClick={() => goToPage(page + 1)}
-              disabled={page >= totalPages}
+              onClick={goNext}
+              disabled={!canNext}
               aria-label="Sonraki sayfa"
             >
               <ChevronRight size={20} />
@@ -439,7 +823,7 @@ export function PdfReader({ book, onPageCountKnown }: PdfReaderProps) {
                 <RefreshCw size={16} aria-hidden="true" />
                 Tekrar dene
               </button>
-              <Link to="/" className="reader-btn reader-btn--ghost">
+              <Link to={backHref} className="reader-btn reader-btn--ghost">
                 <ArrowLeft size={16} aria-hidden="true" />
                 Kitaplığa dön
               </Link>

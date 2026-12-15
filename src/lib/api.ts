@@ -3,6 +3,9 @@ import type {
   BookMeta,
   BooksResponse,
   CoverColor,
+  LibrariesResponse,
+  Library,
+  LineHeightValue,
   UploadResult,
 } from '../../shared/types';
 
@@ -21,6 +24,8 @@ export interface CreateBookInput {
   author: string;
   content: string;
   coverColor: CoverColor;
+  libraryId?: string;
+  lineHeight?: LineHeightValue;
 }
 
 export interface UpdateBookPatch {
@@ -28,6 +33,8 @@ export interface UpdateBookPatch {
   author?: string;
   content?: string;
   coverColor?: CoverColor;
+  libraryId?: string;
+  lineHeight?: LineHeightValue;
   currentPage?: number;
   pageCount?: number;
 }
@@ -73,10 +80,12 @@ function jsonInit(method: string, body: unknown): RequestInit {
 
 export function uploadPdfs(
   files: File[],
+  libraryId: string,
   onProgress?: (fraction: number) => void,
 ): Promise<UploadResult> {
   return new Promise((resolve, reject) => {
     const formData = new FormData();
+    formData.append('libraryId', libraryId);
     for (const file of files) formData.append('files', file, file.name);
 
     const xhr = new XMLHttpRequest();
@@ -114,6 +123,33 @@ export const api = {
   async listBooks(): Promise<BookMeta[]> {
     const data = await request<BooksResponse>('/api/books');
     return data.books;
+  },
+
+  async listLibraries(): Promise<Library[]> {
+    const data = await request<LibrariesResponse>('/api/libraries');
+    return data.libraries;
+  },
+
+  async createLibrary(name: string): Promise<Library> {
+    const data = await request<{ library: Library }>(
+      '/api/libraries',
+      jsonInit('POST', { name }),
+    );
+    return data.library;
+  },
+
+  async renameLibrary(id: string, name: string): Promise<Library> {
+    const data = await request<{ library: Library }>(
+      `/api/libraries/${encodeURIComponent(id)}`,
+      jsonInit('PATCH', { name }),
+    );
+    return data.library;
+  },
+
+  async deleteLibrary(id: string): Promise<void> {
+    await request<{ ok: true }>(`/api/libraries/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
   },
 
   async getBook(id: string): Promise<BookDetail> {

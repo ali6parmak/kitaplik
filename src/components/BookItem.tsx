@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
-import { BookOpen, Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { BookOpen, Ellipsis, FolderInput, Pencil, Trash2 } from 'lucide-react';
 import type { BookMeta } from '../../shared/types';
 import { readingProgressPercent } from '../lib/format';
 import { useDismiss } from '../hooks/useDismiss';
@@ -10,10 +10,20 @@ interface BookItemProps {
   index: number;
   onOpen: (book: BookMeta) => void;
   onEdit: (book: BookMeta) => void;
+  onMove: (book: BookMeta) => void;
   onDelete: (book: BookMeta) => void;
+  canMove: boolean;
 }
 
-export function BookItem({ book, index, onOpen, onEdit, onDelete }: BookItemProps) {
+export function BookItem({
+  book,
+  index,
+  onOpen,
+  onEdit,
+  onMove,
+  onDelete,
+  canMove,
+}: BookItemProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -100,6 +110,21 @@ export function BookItem({ book, index, onOpen, onEdit, onDelete }: BookItemProp
                 Düzenle
               </button>
             )}
+            {canMove && (
+              <button
+                type="button"
+                role="menuitem"
+                className="book-menu__item"
+                onClick={() => {
+                  closeMenu();
+                  onMove(book);
+                }}
+              >
+                <FolderInput size={15} aria-hidden="true" />
+                Taşı
+              </button>
+            )}
+            <span className="book-menu__divider" role="separator" />
             <button
               type="button"
               role="menuitem"

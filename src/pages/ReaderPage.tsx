@@ -3,11 +3,14 @@ import { Link, useParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import {
   ArrowLeft,
+  BookOpen,
   CircleAlert,
+  File,
   LoaderCircle,
   Pencil,
+  Rows3,
 } from 'lucide-react';
-import type { BookDetail } from '../../shared/types';
+import { DEFAULT_LINE_HEIGHT, type BookDetail } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import {
   countWordsInHtml,
@@ -16,15 +19,28 @@ import {
   readingMinutes,
 } from '../lib/format';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { libraryHref } from '../lib/libraryRoutes';
 import { PdfReader } from '../components/PdfReader';
+import {
+  loadPdfViewMode,
+  savePdfViewMode,
+  type PdfViewMode,
+} from '../lib/readerPrefs';
 
 type Status = 'loading' | 'ready' | 'error';
+
+const PDF_VIEW_OPTIONS = [
+  { mode: 'single', label: 'Tek sayfa', short: 'Tek', Icon: File },
+  { mode: 'continuous', label: 'Kesintisiz kaydırma', short: 'Kaydır', Icon: Rows3 },
+  { mode: 'spread', label: 'Çift sayfa', short: 'Çift', Icon: BookOpen },
+] as const;
 
 export default function ReaderPage() {
   const { id } = useParams<{ id: string }>();
   const [book, setBook] = useState<BookDetail | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
+  const [viewMode, setViewMode] = useState<PdfViewMode>(() => loadPdfViewMode());
 
   useDocumentTitle(book ? `${book.title} — Kitaplık` : 'Kitap — Kitaplık');
 
@@ -51,6 +67,11 @@ export default function ReaderPage() {
   useEffect(() => {
     void loadBook();
   }, [loadBook]);
+
+  const changeViewMode = (mode: PdfViewMode) => {
+    setViewMode(mode);
+    savePdfViewMode(mode);
+  };
 
   const handlePageCountKnown = useCallback(
     (pageCount: number) => {
@@ -98,10 +119,12 @@ export default function ReaderPage() {
     );
   }
 
+  const backHref = libraryHref(book.libraryId);
+
   return (
     <div className={`reader reader--${book.kind}`}>
       <header className="reader-top">
-        <Link to="/" className="reader-top__back">
+        <Link to={backHref} className="reader-top__back">
           <ArrowLeft size={18} aria-hidden="true" />
           <span>Kitaplık</span>
         </Link>
@@ -118,15 +141,42 @@ export default function ReaderPage() {
               Düzenle
             </Link>
           ) : (
-            <span className="reader-chip">
-              PDF{book.pageCount ? ` · ${book.pageCount} sayfa` : ''}
-            </span>
+            <>
+              <div className="reader-mode-switch" role="group" aria-label="Görüntüleme biçimi">
+                {PDF_VIEW_OPTIONS.map(({ mode, label, short, Icon }) => {
+                  const active = viewMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={`reader-mode ${active ? 'is-active' : ''}`}
+                      aria-pressed={active}
+                      aria-label={label}
+                      title={label}
+                      onClick={() => changeViewMode(mode)}
+                    >
+                      <Icon size={15} aria-hidden="true" />
+                      <span>{short}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="reader-chip">
+                PDF{book.pageCount ? ` · ${book.pageCount} sayfa` : ''}
+              </span>
+            </>
           )}
         </div>
       </header>
 
       {book.kind === 'pdf' ? (
-        <PdfReader key={book.id} book={book} onPageCountKnown={handlePageCountKnown} />
+        <PdfReader
+          key={book.id}
+          book={book}
+          viewMode={viewMode}
+          onPageCountKnown={handlePageCountKnown}
+          backHref={backHref}
+        />
       ) : (
         <WrittenBook book={book} />
       )}
@@ -172,6 +222,7 @@ function WrittenBook({ book }: { book: BookDetail }) {
         ) : (
           <div
             className="prose reader-prose"
+            style={{ lineHeight: book.lineHeight ?? DEFAULT_LINE_HEIGHT }}
             // Stored HTML is sanitized on the server and again here.
             dangerouslySetInnerHTML={{ __html: html }}
           />

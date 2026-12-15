@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
@@ -26,11 +26,15 @@ import {
 import {
   COVER_THEMES,
   DEFAULT_COVER_COLOR,
+  DEFAULT_LINE_HEIGHT,
+  LINE_HEIGHT_OPTIONS,
   type BookDetail,
   type CoverColor,
+  type LineHeightValue,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import { countWords, formatNumber, readingMinutes } from '../lib/format';
+import { libraryHref } from '../lib/libraryRoutes';
 import { useToast } from '../hooks/useToast';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { BookCover, type CoverBook } from '../components/BookCover';
@@ -39,6 +43,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 
 export default function WriterPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const initialLibraryId = searchParams.get('library');
+  const gateLibraryHref = libraryHref(initialLibraryId);
   const [initialBook, setInitialBook] = useState<BookDetail | null | undefined>(
     id ? undefined : null,
   );
@@ -104,7 +111,7 @@ export default function WriterPage() {
           <h1>Bu kitap düzenlenemedi</h1>
           <p>{loadError}</p>
           <div className="writer-gate__actions">
-            <Link to="/" className="btn btn--primary">
+            <Link to={gateLibraryHref} className="btn btn--primary">
               <ArrowLeft size={16} aria-hidden="true" />
               Kitaplığa dön
             </Link>
@@ -118,20 +125,38 @@ export default function WriterPage() {
     );
   }
 
-  return <WriterWorkspace key={initialBook?.id ?? 'new'} initialBook={initialBook} />;
+  return (
+    <WriterWorkspace
+      key={initialBook?.id ?? 'new'}
+      initialBook={initialBook}
+      initialLibraryId={initialLibraryId}
+    />
+  );
 }
 
-function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
+function WriterWorkspace({
+  initialBook,
+  initialLibraryId,
+}: {
+  initialBook: BookDetail | null;
+  initialLibraryId: string | null;
+}) {
   const navigate = useNavigate();
   const { notify } = useToast();
   const titleRef = useRef<HTMLInputElement>(null);
   const revisionRef = useRef(0);
 
   const [bookId, setBookId] = useState<string | null>(initialBook?.id ?? null);
+  const [libraryId, setLibraryId] = useState<string | null>(
+    initialBook?.libraryId ?? initialLibraryId,
+  );
   const [title, setTitle] = useState(initialBook?.title ?? '');
   const [author, setAuthor] = useState(initialBook?.author ?? '');
   const [coverColor, setCoverColor] = useState<CoverColor>(
     initialBook?.coverColor ?? DEFAULT_COVER_COLOR,
+  );
+  const [lineHeight, setLineHeight] = useState<LineHeightValue>(
+    initialBook?.lineHeight ?? DEFAULT_LINE_HEIGHT,
   );
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -165,7 +190,7 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
     content: initialBook?.content ?? '',
     editorProps: {
       attributes: {
-        class: 'writer-editor',
+        class: 'prose writer-editor',
         spellcheck: 'true',
         'aria-label': 'Kitap metni',
       },
@@ -211,6 +236,7 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
           author: nextAuthor,
           content,
           coverColor,
+          lineHeight,
         });
         setSavedAt(new Date(updated.updatedAt));
         if (revisionRef.current === savedRevision) setDirty(false);
@@ -221,8 +247,11 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
           author: nextAuthor,
           content,
           coverColor,
+          lineHeight,
+          libraryId: libraryId ?? undefined,
         });
         setBookId(created.id);
+        setLibraryId(created.libraryId);
         setSavedAt(new Date(created.updatedAt));
         if (revisionRef.current === savedRevision) setDirty(false);
         window.history.replaceState(window.history.state, '', `/write/${created.id}`);
@@ -236,7 +265,7 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
     } finally {
       setSaving(false);
     }
-  }, [author, bookId, coverColor, editor, notify, saving, title]);
+  }, [author, bookId, coverColor, editor, libraryId, lineHeight, notify, saving, title]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -255,6 +284,8 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
       setExitOpen(true);
     }
   };
+
+  const backHref = libraryHref(libraryId);
 
   const previewBook: CoverBook = {
     kind: 'written',
@@ -277,7 +308,7 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
       <header className="writer-top">
         <div className="writer-top__inner">
           <div className="writer-top__left">
-            <Link to="/" className="writer-back" onClick={handleBackClick}>
+            <Link to={backHref} className="writer-back" onClick={handleBackClick}>
               <ArrowLeft size={18} aria-hidden="true" />
               <span>Kitaplık</span>
             </Link>
@@ -400,7 +431,9 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
             </svg>
 
             {editor ? (
-              <EditorContent editor={editor} />
+              <div className="writer-editor-wrap" style={{ lineHeight }}>
+                <EditorContent editor={editor} />
+              </div>
             ) : (
               <div className="writer-editor-loading" aria-hidden="true" />
             )}
@@ -409,7 +442,7 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
           {editor && <EditorFooter editor={editor} />}
         </main>
 
-        <aside className="writer-aside" aria-label="Kapak ayarları">
+        <aside className="writer-aside" aria-label="Kitap ayarları">
           <div className="cover-preview">
             <p className="aside-label">Kapak</p>
             <div className="cover-preview__book">
@@ -456,12 +489,39 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
             </div>
           </div>
 
-          <div className="writer-tip">
-            <strong>Yazarken</strong>
-            <p>
-              Metnin bir bölümünü seç; yazı tipini, puntosunu ve rengini araç
-              çubuğundan değiştir.
-            </p>
+          <div className="line-height-settings">
+            <h2>Satır aralığı</h2>
+            <div className="line-height-options" role="group" aria-label="Satır aralığı">
+              {LINE_HEIGHT_OPTIONS.map((option) => {
+                const active = lineHeight === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`line-height-option ${active ? 'is-active' : ''}`}
+                    aria-pressed={active}
+                    title={`${option.label} (${option.value})`}
+                    onClick={() => {
+                      if (active) return;
+                      setLineHeight(option.value);
+                      touch();
+                    }}
+                  >
+                    <span
+                      className="line-height-option__preview"
+                      style={{ '--lh': option.value } as CSSProperties}
+                      aria-hidden="true"
+                    >
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="line-height-option__label">{option.label}</span>
+                    {active && <Check size={14} aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </aside>
       </div>
@@ -477,7 +537,7 @@ function WriterWorkspace({ initialBook }: { initialBook: BookDetail | null }) {
         onConfirm={() => {
           setExitOpen(false);
           setDirty(false);
-          navigate('/');
+          navigate(backHref);
         }}
       />
     </div>

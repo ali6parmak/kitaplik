@@ -6,7 +6,9 @@ interface ShelfProps {
   books: BookMeta[];
   onOpen: (book: BookMeta) => void;
   onEdit: (book: BookMeta) => void;
+  onMove: (book: BookMeta) => void;
   onDelete: (book: BookMeta) => void;
+  canMove: boolean;
 }
 
 function columnsForWidth(width: number): number {
@@ -25,7 +27,7 @@ function chunk<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
-export function Shelf({ books, onOpen, onEdit, onDelete }: ShelfProps) {
+export function Shelf({ books, onOpen, onEdit, onMove, onDelete, canMove }: ShelfProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(4);
 
@@ -58,7 +60,9 @@ export function Shelf({ books, onOpen, onEdit, onDelete }: ShelfProps) {
                 index={rowIndex * columns + index}
                 onOpen={onOpen}
                 onEdit={onEdit}
+                onMove={onMove}
                 onDelete={onDelete}
+                canMove={canMove}
               />
             ))}
           </div>

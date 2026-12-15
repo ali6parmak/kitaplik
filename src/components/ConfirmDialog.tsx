@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 
 interface ConfirmDialogProps {
@@ -25,6 +25,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -46,10 +47,10 @@ export function ConfirmDialog({
         if (!busy) onCancel();
       }}
       onClick={handleBackdropClick}
-      aria-labelledby="confirm-dialog-title"
+      aria-labelledby={titleId}
     >
       <div className="modal__card">
-        <h2 id="confirm-dialog-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <p>{description}</p>
         <div className="modal__actions">
           <button type="button" className="btn btn--soft" onClick={onCancel} disabled={busy} autoFocus>

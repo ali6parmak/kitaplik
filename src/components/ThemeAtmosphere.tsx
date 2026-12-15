@@ -19,7 +19,9 @@ type AtmosphereScene =
   | { kind: 'petals'; particles: Particle[] }
   | { kind: 'rain'; particles: Particle[] }
   | { kind: 'snow'; particles: Particle[] }
-  | { kind: 'shooting-stars'; stars: StarParticle[]; shooters: ShootingStarParticle[] };
+  | { kind: 'shooting-stars'; stars: StarParticle[]; shooters: ShootingStarParticle[] }
+  | { kind: 'leaves'; particles: Particle[] }
+  | { kind: 'dandelions'; particles: Particle[] };
 
 function randomBetween(min: number, max: number): number {
   return min + Math.random() * (max - min);
@@ -83,7 +85,7 @@ function buildRain(effect: ThemeEffect): Particle[] {
 
 function buildSnow(effect: ThemeEffect): Particle[] {
   return Array.from({ length: effect.density }, (_, index) => {
-    const size = randomBetween(4, 10);
+    const size = randomBetween(5.5, 13);
     const duration = randomBetween(10, 22) / effect.speed;
     const delay = randomBetween(0, duration);
     const start = randomBetween(-4, 100);
@@ -106,6 +108,68 @@ function buildSnow(effect: ThemeEffect): Particle[] {
       '--snow-x-end': `${drift}vw`,
       '--snow-start-rotate': `${startRotate}deg`,
       '--snow-end-rotate': `${startRotate + spin}deg`,
+    } as unknown as CSSProperties;
+
+    return { style, color: effect.colors[index % effect.colors.length] };
+  });
+}
+
+function buildLeaves(effect: ThemeEffect): Particle[] {
+  return Array.from({ length: effect.density }, (_, index) => {
+    const size = randomBetween(11, 24);
+    const duration = randomBetween(12, 26) / effect.speed;
+    const delay = randomBetween(0, duration);
+    const start = randomBetween(-4, 100);
+    const drift = randomBetween(-12, 12);
+    const sway = randomBetween(2, 5);
+    const startRotate = randomBetween(-170, 170);
+    const spin = randomBetween(140, 360) * (Math.random() < 0.5 ? -1 : 1);
+    const opacity = effect.opacity * randomBetween(0.45, 1);
+
+    const style = {
+      left: `${start}vw`,
+      width: `${size}px`,
+      height: `${size}px`,
+      '--leaf-duration': `${duration}s`,
+      '--leaf-delay': `-${delay}s`,
+      '--leaf-opacity': opacity,
+      '--leaf-x-quarter': `${drift * 0.25 + sway}vw`,
+      '--leaf-x-half': `${drift * 0.5 - sway}vw`,
+      '--leaf-x-three-quarter': `${drift * 0.75 + sway}vw`,
+      '--leaf-x-end': `${drift}vw`,
+      '--leaf-start-rotate': `${startRotate}deg`,
+      '--leaf-end-rotate': `${startRotate + spin}deg`,
+    } as unknown as CSSProperties;
+
+    return { style, color: effect.colors[index % effect.colors.length] };
+  });
+}
+
+function buildDandelions(effect: ThemeEffect): Particle[] {
+  return Array.from({ length: effect.density }, (_, index) => {
+    const size = randomBetween(14, 30);
+    const duration = randomBetween(18, 38) / effect.speed;
+    const delay = randomBetween(0, duration);
+    const start = randomBetween(-5, 105);
+    const drift = randomBetween(-18, 18);
+    const sway = randomBetween(3, 8);
+    const startRotate = randomBetween(-80, 80);
+    const spin = randomBetween(60, 220) * (Math.random() < 0.5 ? -1 : 1);
+    const opacity = effect.opacity * randomBetween(0.45, 1);
+
+    const style = {
+      left: `${start}vw`,
+      width: `${size}px`,
+      height: `${size}px`,
+      '--dandelion-duration': `${duration}s`,
+      '--dandelion-delay': `-${delay}s`,
+      '--dandelion-opacity': opacity,
+      '--dandelion-x-quarter': `${drift * 0.25 + sway}vw`,
+      '--dandelion-x-half': `${drift * 0.5 - sway}vw`,
+      '--dandelion-x-three-quarter': `${drift * 0.75 + sway}vw`,
+      '--dandelion-x-end': `${drift}vw`,
+      '--dandelion-start-rotate': `${startRotate}deg`,
+      '--dandelion-end-rotate': `${startRotate + spin}deg`,
     } as unknown as CSSProperties;
 
     return { style, color: effect.colors[index % effect.colors.length] };
@@ -183,6 +247,10 @@ export function ThemeAtmosphere() {
         const { stars, shooters } = buildShootingStars(effect);
         return { kind: 'shooting-stars', stars, shooters };
       }
+      case 'leaves':
+        return { kind: 'leaves', particles: buildLeaves(effect) };
+      case 'dandelions':
+        return { kind: 'dandelions', particles: buildDandelions(effect) };
     }
   }, [effect]);
 
@@ -246,6 +314,70 @@ export function ThemeAtmosphere() {
                 strokeLinecap="round"
               />
               <circle cx="12" cy="12" r="1.25" fill="currentColor" />
+            </svg>
+          </span>
+        ))}
+      </div>
+    );
+  }
+
+  if (scene.kind === 'leaves') {
+    return (
+      <div className="theme-atmosphere theme-atmosphere--leaves" aria-hidden="true">
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-leaf"
+            style={{ ...particle.style, color: particle.color }}
+          >
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"
+                fill="currentColor"
+              />
+              <path
+                d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M11.2 20 18.2 9.2"
+                stroke="currentColor"
+                strokeWidth="0.8"
+                strokeLinecap="round"
+                strokeOpacity="0.45"
+              />
+            </svg>
+          </span>
+        ))}
+      </div>
+    );
+  }
+
+  if (scene.kind === 'dandelions') {
+    return (
+      <div className="theme-atmosphere theme-atmosphere--dandelions" aria-hidden="true">
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-dandelion"
+            style={{ ...particle.style, color: particle.color }}
+          >
+            <svg viewBox="0 0 32 32" fill="none">
+              <g stroke="currentColor" strokeWidth="1.1" strokeLinecap="round">
+                <path d="M16 21 5.5 12.5M16 21 10 7.5M16 21V3.5M16 21l6-13.5M16 21l10.5-8.5M16 21l-13-2.5M16 21l13-2.5M16 21v9.5" />
+              </g>
+              <g fill="currentColor">
+                <circle cx="5.5" cy="12.5" r="1" />
+                <circle cx="10" cy="7.5" r="1" />
+                <circle cx="16" cy="3.5" r="1" />
+                <circle cx="22" cy="7.6" r="1" />
+                <circle cx="26.5" cy="12.5" r="1" />
+                <circle cx="3" cy="18.5" r="0.9" />
+                <circle cx="29" cy="18.5" r="0.9" />
+                <ellipse cx="16" cy="29.8" rx="1.4" ry="2" opacity="0.75" />
+              </g>
             </svg>
           </span>
         ))}

@@ -4844,8 +4844,8 @@ dialog.modal::backdrop {
   border-color: var(--line-strong);
 }
 
-.theme-dialog-modal {
-  width: min(520px, calc(100vw - 32px));
+dialog.modal.theme-dialog-modal {
+  width: min(680px, calc(100vw - 32px));
 }
 
 .theme-dialog {
@@ -4867,8 +4867,8 @@ dialog.modal::backdrop {
 }
 
 .theme-options {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 18px;
 }
@@ -4985,6 +4985,23 @@ dialog.modal::backdrop {
   border-radius: 999px;
   transform: rotate(35deg);
   box-shadow: 7px -1px 0 color-mix(in srgb, var(--preview-gold) 55%, transparent);
+}
+
+.theme-option__preview--leaves .theme-option__preview-accent {
+  width: 12px;
+  height: 8px;
+  background: var(--preview-accent);
+  border-radius: 100% 0 100% 0;
+  transform: rotate(-25deg);
+}
+
+.theme-option__preview--dandelions .theme-option__preview-accent {
+  width: 5px;
+  height: 5px;
+  background: var(--preview-paper);
+  box-shadow:
+    6px -2px 0 color-mix(in srgb, var(--preview-paper) 70%, transparent),
+    10px 4px 0 color-mix(in srgb, var(--preview-paper) 45%, transparent);
 }
 
 .theme-option__text {
@@ -5197,7 +5214,7 @@ dialog.modal::backdrop {
   animation:
     themeSnowFall var(--snow-duration) linear var(--snow-delay) infinite,
     themeSnowSpin var(--snow-duration) linear var(--snow-delay) infinite;
-  filter: drop-shadow(0 1px 2px rgba(35, 60, 78, 0.18));
+  filter: drop-shadow(0 1.5px 3px rgba(31, 63, 88, 0.32));
   will-change: translate, rotate, opacity;
 }
 
@@ -5239,6 +5256,110 @@ dialog.modal::backdrop {
   }
   to {
     rotate: var(--snow-end-rotate);
+  }
+}
+
+.theme-leaf {
+  position: absolute;
+  top: -12vh;
+  display: block;
+  animation:
+    themeLeafFall var(--leaf-duration) linear var(--leaf-delay) infinite,
+    themeLeafSpin var(--leaf-duration) linear var(--leaf-delay) infinite;
+  filter: drop-shadow(0 3px 3px rgba(80, 42, 16, 0.18));
+  will-change: translate, rotate, opacity;
+}
+
+.theme-leaf svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes themeLeafFall {
+  0% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--leaf-opacity);
+  }
+  25% {
+    translate: var(--leaf-x-quarter) 24vh;
+  }
+  50% {
+    translate: var(--leaf-x-half) 53vh;
+  }
+  75% {
+    translate: var(--leaf-x-three-quarter) 82vh;
+  }
+  92% {
+    opacity: var(--leaf-opacity);
+  }
+  100% {
+    translate: var(--leaf-x-end) 116vh;
+    opacity: 0;
+  }
+}
+
+@keyframes themeLeafSpin {
+  from {
+    rotate: var(--leaf-start-rotate);
+  }
+  to {
+    rotate: var(--leaf-end-rotate);
+  }
+}
+
+.theme-dandelion {
+  position: absolute;
+  top: 105vh;
+  display: block;
+  animation:
+    themeDandelionRise var(--dandelion-duration) linear var(--dandelion-delay) infinite,
+    themeDandelionSpin var(--dandelion-duration) linear var(--dandelion-delay) infinite;
+  filter: drop-shadow(0 2px 3px rgba(21, 67, 61, 0.3));
+  will-change: translate, rotate, opacity;
+}
+
+.theme-dandelion svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes themeDandelionRise {
+  0% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--dandelion-opacity);
+  }
+  25% {
+    translate: var(--dandelion-x-quarter) -30vh;
+  }
+  50% {
+    translate: var(--dandelion-x-half) -58vh;
+  }
+  75% {
+    translate: var(--dandelion-x-three-quarter) -86vh;
+  }
+  92% {
+    opacity: var(--dandelion-opacity);
+  }
+  100% {
+    translate: var(--dandelion-x-end) -120vh;
+    opacity: 0;
+  }
+}
+
+@keyframes themeDandelionSpin {
+  from {
+    rotate: var(--dandelion-start-rotate);
+  }
+  to {
+    rotate: var(--dandelion-end-rotate);
   }
 }
 
@@ -5677,6 +5798,9 @@ dialog.modal::backdrop {
   }
   .theme-dialog {
     padding: 22px 18px 18px;
+  }
+  .theme-options {
+    grid-template-columns: 1fr;
   }
   .theme-option__preview {
     width: 64px;

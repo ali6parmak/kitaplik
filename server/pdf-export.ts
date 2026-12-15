@@ -1,6 +1,4 @@
 import { existsSync } from 'node:fs';
-import { rename, rm } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
 import { chromium, type Browser } from 'playwright-core';
 import { getWriterExportMargins, type BookPageSize } from '../shared/types';
 
@@ -75,7 +73,6 @@ function findChromiumExecutable(): string | null {
 
 interface RenderBookPdfOptions {
   url: string;
-  outputPath: string;
   pageSize: BookPageSize;
   title: string;
   author: string;
@@ -100,20 +97,19 @@ function footerTemplate(sideMargin: { left: number; right: number }): string {
 
 /**
  * Print a written book with headless Chromium using the same fonts and
- * typography as the app. Returns the absolute path that was written.
+ * typography as the app. Returns the PDF bytes so the browser can offer its
+ * native save dialog without the server needing write access outside the app.
  */
 export async function renderBookPdf({
   url,
-  outputPath,
   pageSize,
   title,
   author,
-}: RenderBookPdfOptions): Promise<void> {
+}: RenderBookPdfOptions): Promise<Buffer> {
   const executablePath = findChromiumExecutable();
   if (!executablePath) throw new ChromiumUnavailableError();
 
   const margins = getWriterExportMargins(pageSize);
-  const temporaryPath = `${outputPath}.${randomUUID()}.tmp`;
   let browser: Browser | undefined;
 
   try {
@@ -132,8 +128,7 @@ export async function renderBookPdf({
     await page.waitForSelector('.print-prose', { state: 'attached', timeout: 30_000 });
     await page.evaluate('document.fonts.ready.then(() => undefined)');
 
-    await page.pdf({
-      path: temporaryPath,
+    const pdf = await page.pdf({
       format: pageSize,
       printBackground: true,
       displayHeaderFooter: true,
@@ -148,17 +143,7 @@ export async function renderBookPdf({
     });
 
     await context.close();
-
-    try {
-      await rename(temporaryPath, outputPath);
-    } catch {
-      // Windows refuses to rename over an existing file.
-      await rm(outputPath, { force: true });
-      await rename(temporaryPath, outputPath);
-    }
-  } catch (error) {
-    await rm(temporaryPath, { force: true }).catch(() => undefined);
-    throw error;
+    return pdf;
   } finally {
     await browser?.close().catch(() => undefined);
   }

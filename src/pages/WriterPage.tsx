@@ -23,7 +23,6 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDot,
-  Feather,
   FileDown,
   LoaderCircle,
   PenLine,
@@ -50,7 +49,6 @@ import {
 import { api, errorMessage } from '../lib/api';
 import { countWords, formatNumber, readingMinutes } from '../lib/format';
 import { libraryHref } from '../lib/libraryRoutes';
-import { loadWriterAnimations, saveWriterAnimations } from '../lib/writerPrefs';
 import { useToast } from '../hooks/useToast';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useWriterPagination } from '../hooks/useWriterPagination';
@@ -243,11 +241,6 @@ function WriterWorkspace({
   const [exitOpen, setExitOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportBookId, setExportBookId] = useState<string | null>(null);
-  const [animationsEnabled, setAnimationsEnabled] = useState<boolean>(() =>
-    loadWriterAnimations(),
-  );
-  const [editorFocused, setEditorFocused] = useState(false);
-  const [revealPages, setRevealPages] = useState(true);
   const [stageWidth, setStageWidth] = useState(0);
 
   const pageFrame = useMemo(() => getWriterPageFrame(pageSize, stageWidth), [pageSize, stageWidth]);
@@ -291,8 +284,6 @@ function WriterWorkspace({
       },
     },
     onUpdate: () => touch(),
-    onFocus: () => setEditorFocused(true),
-    onBlur: () => setEditorFocused(false),
   });
 
   const {
@@ -308,16 +299,6 @@ function WriterWorkspace({
   useEffect(() => {
     if (!initialBook) titleRef.current?.focus();
   }, [initialBook]);
-
-  useEffect(() => {
-    if (!revealPages) return;
-    const timer = window.setTimeout(() => setRevealPages(false), 760);
-    return () => window.clearTimeout(timer);
-  }, [revealPages]);
-
-  useEffect(() => {
-    setRevealPages(true);
-  }, [pageSize]);
 
   useEffect(() => {
     if (!editor) return;
@@ -510,13 +491,6 @@ function WriterWorkspace({
     setExportOpen(true);
   };
 
-  const handleToggleAnimations = () => {
-    const next = !animationsEnabled;
-    setAnimationsEnabled(next);
-    saveWriterAnimations(next);
-    if (next) setRevealPages(true);
-  };
-
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -554,7 +528,7 @@ function WriterWorkspace({
         : 'draft';
 
   return (
-    <div className={`writer-page ${animationsEnabled ? 'writer-page--animated' : ''}`}>
+    <div className="writer-page">
       <header className="writer-top">
         <div className="writer-top__inner">
           <div className="writer-top__left">
@@ -692,12 +666,7 @@ function WriterWorkspace({
             </svg>
           </div>
 
-          <div
-            ref={pagesStageRef}
-            className={`writer-pages-stage ${
-              animationsEnabled && revealPages ? 'is-revealing' : ''
-            }`}
-          >
+          <div ref={pagesStageRef} className="writer-pages-stage">
             {editor ? (
               <div
                 className="writer-editor-wrap"
@@ -717,12 +686,6 @@ function WriterWorkspace({
 
           {editor && pageCount > 1 && (
             <div className="writer-page-nav" role="group" aria-label="Sayfa gezgini">
-              <span
-                className={`writer-page-nav__quill ${editorFocused ? 'is-writing' : ''}`}
-                aria-hidden="true"
-              >
-                <Feather size={15} />
-              </span>
               <button
                 type="button"
                 className="writer-page-nav__btn"
@@ -897,23 +860,6 @@ function WriterWorkspace({
                 touch();
               }}
             />
-          </div>
-
-          <div className="writer-effects">
-            <div className="writer-effects__copy">
-              <strong>Yazma animasyonları</strong>
-              <small>Sayfa ve mürekkep efektleri</small>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={animationsEnabled}
-              aria-label="Yazma animasyonlarını aç veya kapat"
-              className={`writer-effects__switch ${animationsEnabled ? 'is-on' : ''}`}
-              onClick={handleToggleAnimations}
-            >
-              <span aria-hidden="true" />
-            </button>
           </div>
         </aside>
       </div>

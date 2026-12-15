@@ -182,14 +182,14 @@ export const api = {
     await request<{ ok: true }>(`/api/books/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
-  async exportBookPdf(
-    bookId: string,
-    input: { path: string; overwrite?: boolean },
-  ): Promise<{ path: string }> {
-    return request<{ path: string }>(
-      `/api/books/${encodeURIComponent(bookId)}/export-pdf`,
-      jsonInit('POST', input),
-    );
+  async exportBookPdf(bookId: string): Promise<Blob> {
+    const response = await fetch(`/api/books/${encodeURIComponent(bookId)}/export-pdf`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      throw new ApiError(await readError(response), response.status || 500);
+    }
+    return response.blob();
   },
 
   async createAnnotation(bookId: string, input: AnnotationInput): Promise<PdfAnnotation> {

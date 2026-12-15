@@ -3362,6 +3362,26 @@ dialog.modal::backdrop {
   font-weight: 750;
 }
 
+.modal__card .export-dialog__filename {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.export-dialog__filename code {
+  padding: 2px 6px;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 650;
+  background: rgba(63, 45, 28, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
 .export-dialog .field {
   margin-top: 16px;
 }
@@ -3498,30 +3518,7 @@ dialog.modal::backdrop {
 
 .writer-page {
   --writer-top-h: 68px;
-  position: relative;
   min-height: 100dvh;
-  isolation: isolate;
-}
-
-.writer-page--animated::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(closest-side at 30% 28%, rgba(255, 247, 228, 0.9), transparent 68%),
-    radial-gradient(closest-side at 74% 70%, rgba(206, 172, 114, 0.16), transparent 70%);
-  animation: deskDrift 24s ease-in-out infinite alternate;
-}
-
-@keyframes deskDrift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(1.8%, -1.2%, 0) scale(1.04);
-  }
 }
 
 .writer-top {
@@ -4061,50 +4058,6 @@ dialog.modal::backdrop {
   -webkit-backdrop-filter: blur(14px);
 }
 
-.writer-page-nav__quill {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 30px;
-  color: var(--gold);
-  transform-origin: 30% 80%;
-}
-
-.writer-page--animated .writer-page-nav__quill.is-writing {
-  animation: quillScribble 1.8s ease-in-out infinite;
-}
-
-@keyframes quillScribble {
-  0%,
-  100% {
-    transform: rotate(-5deg) translateY(0);
-  }
-  25% {
-    transform: rotate(4deg) translateY(-1px);
-  }
-  50% {
-    transform: rotate(-3deg) translateY(0);
-  }
-  75% {
-    transform: rotate(3deg) translateY(-1px);
-  }
-}
-
-@keyframes pageReveal {
-  from {
-    opacity: 0.72;
-    transform: translateY(9px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.writer-page--animated .writer-pages-stage.is-revealing .writer-editor-wrap {
-  animation: pageReveal 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
 .writer-page-nav__btn {
   display: grid;
   place-items: center;
@@ -4404,72 +4357,6 @@ dialog.modal::backdrop {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.writer-effects {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-}
-
-.writer-effects__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.writer-effects__copy strong {
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.writer-effects__copy small {
-  color: var(--ink-faint);
-  font-family: var(--font-ui);
-  font-size: 0.62rem;
-  font-weight: 550;
-}
-
-.writer-effects__switch {
-  position: relative;
-  flex: none;
-  width: 38px;
-  height: 22px;
-  padding: 0;
-  background: rgba(63, 45, 28, 0.16);
-  border: 0;
-  border-radius: 999px;
-  transition: background-color 0.2s ease;
-}
-
-.writer-effects__switch > span {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  background: #fffdf8;
-  border-radius: 50%;
-  box-shadow: 0 1px 3px rgba(50, 34, 18, 0.25);
-  transition: transform 0.2s ease;
-}
-
-.writer-effects__switch.is-on {
-  background: var(--forest);
-}
-
-.writer-effects__switch.is-on > span {
-  transform: translateX(16px);
-}
-
-.writer-effects__switch:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
 }
 
 .page-size-options {
@@ -5197,13 +5084,5 @@ dialog.modal::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .writer-page--animated::before,
-  .writer-page--animated .writer-pages-stage.is-revealing .writer-editor-wrap,
-  .writer-page--animated .writer-page-nav__quill.is-writing {
-    animation: none;
   }
 }

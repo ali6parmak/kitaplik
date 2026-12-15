@@ -11,15 +11,63 @@ interface ExportDialogProps {
   onClose: () => void;
 }
 
-function suggestedPath(title: string): string {
-  const filename =
+interface SavePickerWritable {
+  write(data: Blob): Promise<void>;
+  close(): Promise<void>;
+}
+
+interface SavePickerHandle {
+  name: string;
+  createWritable(): Promise<SavePickerWritable>;
+}
+
+type SavePicker = (options: {
+  suggestedName?: string;
+  types?: { description?: string; accept: Record<string, string[]> }[];
+}) => Promise<SavePickerHandle>;
+
+interface ExportResult {
+  name: string;
+  mode: 'saved' | 'downloaded';
+}
+
+function suggestedFilename(title: string): string {
+  const base =
     title
       .trim()
       .replace(/[\\/:*?"<>|]+/g, ' ')
       .replace(/\s+/g, ' ')
       .slice(0, 80)
       .trim() || 'kitap';
-  return `~/${filename}.pdf`;
+  return `${base}.pdf`;
+}
+
+function getSavePicker(): SavePicker | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const host = window as unknown as { showSaveFilePicker?: SavePicker };
+  return typeof host.showSaveFilePicker === 'function'
+    ? host.showSaveFilePicker.bind(host)
+    : undefined;
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+function isAbortError(error: unknown): boolean {
+  return (error as { name?: string } | null)?.name === 'AbortError';
+}
+
+function isSecurityError(error: unknown): boolean {
+  return (error as { name?: string } | null)?.name === 'SecurityError';
 }
 
 export function ExportDialog({
@@ -30,36 +78,28 @@ export function ExportDialog({
   onClose,
 }: ExportDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const pathInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
-  const pathId = useId();
   const errorId = useId();
 
-  const [path, setPath] = useState('');
-  const [overwrite, setOverwrite] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [exportedPath, setExportedPath] = useState<string | null>(null);
+  const [result, setResult] = useState<ExportResult | null>(null);
+
+  const filePickerAvailable = Boolean(getSavePicker());
+  const filename = suggestedFilename(title);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open) {
-      setPath(suggestedPath(title));
-      setOverwrite(false);
       setBusy(false);
       setError(null);
-      setLocalError(null);
-      setExportedPath(null);
+      setResult(null);
       if (!dialog.open) dialog.showModal();
-      requestAnimationFrame(() => pathInputRef.current?.focus());
     } else if (dialog.open) {
       dialog.close();
     }
-      // Only reset the form when the dialog opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const handleBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
@@ -68,22 +108,47 @@ export function ExportDialog({
 
   const submit = async () => {
     if (!bookId || busy) return;
-    const targetPath = path.trim();
-    if (!targetPath) {
-      setLocalError('Kaydetmek istediğin dosya yolunu yaz.');
-      pathInputRef.current?.focus();
-      return;
+
+    // Ask for the destination first: the File System Access API needs the
+    // original click as its user gesture, before we start the slow PDF render.
+    let handle: SavePickerHandle | undefined;
+    const picker = getSavePicker();
+    if (picker) {
+      try {
+        handle = await picker({
+          suggestedName: filename,
+          types: [
+            {
+              description: 'PDF belgesi',
+              accept: { 'application/pdf': ['.pdf'] },
+            },
+          ],
+        });
+      } catch (pickerError) {
+        if (isAbortError(pickerError)) return;
+        if (!isSecurityError(pickerError)) {
+          setError(errorMessage(pickerError));
+          return;
+        }
+        // Embedded/restricted contexts can block the picker; fall back to a
+        // regular browser download below.
+        handle = undefined;
+      }
     }
 
     setBusy(true);
     setError(null);
-    setLocalError(null);
     try {
-      const result = await api.exportBookPdf(bookId, {
-        path: targetPath,
-        overwrite,
-      });
-      setExportedPath(result.path);
+      const blob = await api.exportBookPdf(bookId);
+      if (handle) {
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        setResult({ name: handle.name, mode: 'saved' });
+      } else {
+        downloadBlob(blob, filename);
+        setResult({ name: filename, mode: 'downloaded' });
+      }
     } catch (exportError) {
       setError(errorMessage(exportError));
     } finally {
@@ -92,7 +157,6 @@ export function ExportDialog({
   };
 
   const size = BOOK_PAGE_SIZES[pageSize];
-  const shownError = localError ?? error;
 
   return (
     <dialog
@@ -112,16 +176,20 @@ export function ExportDialog({
           void submit();
         }}
       >
-        {exportedPath ? (
+        {result ? (
           <>
             <span className="export-dialog__success" aria-hidden="true">
               <CircleCheck size={26} />
             </span>
-            <h2 id={titleId}>PDF kaydedildi</h2>
+            <h2 id={titleId}>
+              {result.mode === 'saved' ? 'PDF kaydedildi' : 'PDF indirildi'}
+            </h2>
             <p className="export-dialog__lead">
-              Kitabın dışa aktarıldı ve seçtiğin konuma yazıldı.
+              {result.mode === 'saved'
+                ? 'PDF seçtiğin konuma kaydedildi.'
+                : 'PDF tarayıcının indirme klasörüne kaydedildi.'}
             </p>
-            <code className="export-dialog__saved-path">{exportedPath}</code>
+            <code className="export-dialog__saved-path">{result.name}</code>
             <div className="modal__actions">
               <button type="button" className="btn btn--primary" onClick={onClose}>
                 Kapat
@@ -132,8 +200,8 @@ export function ExportDialog({
           <>
             <h2 id={titleId}>PDF olarak dışa aktar</h2>
             <p className="export-dialog__lead">
-              <strong>{title.trim() || 'Kitabın'}</strong> kayıtlı hâliyle,
-              seçtiğin sayfa boyutunda bir PDF dosyasına yazılacak.
+              <strong>{title.trim() || 'Kitabın'}</strong> kayıtlı hâliyle,{' '}
+              {size.label} boyutunda bir PDF dosyasına yazılacak.
             </p>
 
             <div className="export-dialog__meta">
@@ -143,44 +211,18 @@ export function ExportDialog({
               <span>PDF</span>
             </div>
 
-            <label className="field" htmlFor={pathId}>
-              <span className="field__label">Kaydedilecek dosya yolu</span>
-              <input
-                ref={pathInputRef}
-                id={pathId}
-                className={`text-input export-dialog__path ${shownError ? 'has-error' : ''}`}
-                value={path}
-                onChange={(event) => {
-                  setPath(event.target.value);
-                  if (localError) setLocalError(null);
-                  if (error) setError(null);
-                }}
-                placeholder="~/Kitap.pdf"
-                spellCheck={false}
-                autoComplete="off"
-                disabled={busy}
-                aria-invalid={Boolean(shownError)}
-                aria-describedby={shownError ? errorId : undefined}
-              />
-            </label>
+            <p className="export-dialog__filename">
+              Önerilen dosya adı: <code>{filename}</code>
+            </p>
             <p className="export-dialog__hint">
-              <code>~</code> ev klasörünü ifade eder; tam bir yol da yazabilirsin.
-              Bir klasör yazarsan dosya otomatik adlandırılır.
+              {filePickerAvailable
+                ? 'Kaydet’e bastığında tarayıcının dosya kaydetme penceresi açılır; dosyanı istediğin klasöre kaydedebilirsin.'
+                : 'Bu tarayıcı dosya konumu seçmeyi desteklemiyor; PDF tarayıcının indirme klasörüne kaydedilir.'}
             </p>
 
-            <label className="export-dialog__overwrite">
-              <input
-                type="checkbox"
-                checked={overwrite}
-                onChange={(event) => setOverwrite(event.target.checked)}
-                disabled={busy}
-              />
-              <span>Dosya zaten varsa üzerine yaz</span>
-            </label>
-
-            {shownError && (
+            {error && (
               <div className="field-error export-dialog__error" id={errorId} role="alert">
-                {shownError}
+                {error}
               </div>
             )}
 
@@ -188,13 +230,17 @@ export function ExportDialog({
               <button type="button" className="btn btn--soft" onClick={onClose} disabled={busy}>
                 Vazgeç
               </button>
-              <button type="submit" className="btn btn--primary" disabled={busy}>
+              <button type="submit" className="btn btn--primary" disabled={busy || !bookId}>
                 {busy ? (
                   <LoaderCircle size={16} className="spin" aria-hidden="true" />
                 ) : (
                   <FileDown size={16} aria-hidden="true" />
                 )}
-                {busy ? 'Dışa aktarılıyor…' : 'PDF oluştur'}
+                {busy
+                  ? 'Hazırlanıyor…'
+                  : filePickerAvailable
+                    ? 'Kaydet…'
+                    : 'PDF indir'}
               </button>
             </div>
           </>

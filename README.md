@@ -21,7 +21,7 @@ The screenshots use temporary demo data.
 
 **PDF export from the writer**
 
-![PDF export dialog with a custom destination path](docs/screenshots/writer-export.png)
+![PDF export dialog; the native save picker opens after pressing Kaydet](docs/screenshots/writer-export.png)
 
 **Reading a book you wrote**
 
@@ -103,15 +103,12 @@ The screenshots use temporary demo data.
   directly. On windows narrower than the paper, pages scale down to fit the
   editor width for comfortable writing (the PDF export still uses true A4/A5).
 - **PDF export** from the **PDF** button in the top bar. If there are unsaved
-  edits the book is saved first; a dialog then asks for any destination path
-  (absolute, relative to your home folder, `~/…`, or a folder that already
-  exists). It can overwrite an existing file only when that option is checked.
-  The PDF includes a running title/author header and page numbers at the
-  bottom. Export requires local Chromium/Chrome.
-- Optional **Yazma animasyonları** toggle at the bottom of the settings panel:
-  a slow ambient desk glow, a page-reveal transition, and a small quill that
-  reacts while the editor is focused. The preference is stored in the browser;
-  it defaults to off when the system prefers reduced motion.
+  edits the book is saved first; **Kaydet…** then opens the browser's native
+  file save dialog so you can pick any folder and filename. In Chromium-based
+  browsers this uses the File System Access API; in browsers without that API
+  the PDF falls back to a normal browser download. Exported PDFs include a
+  running title/author header and page numbers at the bottom, with the true
+  A4/A5 page geometry. Export requires local Chromium/Chrome for rendering.
 - Custom spacing controls in the settings panel beside the editor, each with a
   slider and an exact number input:
   - **Satır aralığı** (line height): any value from 0.8 to 3.0, default **1.2**.
@@ -263,12 +260,14 @@ private.
   (`A4`/`A5`) is stored on the book as `pageSize`; on narrow screens the
   pagination frame is scaled to the available width while the PDF always uses
   the real paper dimensions.
-- PDF export is server-side: `POST /api/books/:id/export-pdf` resolves the
-  destination path, launches headless Chromium through `playwright-core`, loads
-  the internal `/print/:id` route, and prints it with the paper size and margins
-  matching the writer frame. The file is written to a temporary name and then
-  renamed into place. A running title/author header and page numbers are added
-  with Chromium's print header/footer templates.
+- PDF export is server-side: `POST /api/books/:id/export-pdf` launches headless
+  Chromium through `playwright-core`, loads the internal `/print/:id` route,
+  and prints it with the paper size and margins matching the writer frame,
+  returning the PDF as bytes. A running title/author header and page numbers
+  are added with Chromium's print header/footer templates. The browser then
+  writes those bytes through the native save picker, or downloads them when the
+  File System Access API is unavailable. The server never needs write access to
+  the user's chosen folder.
 - Cover art for written books is drawn in CSS from the title, author and one of
   six themes, so no image generation is needed.
 
@@ -286,7 +285,7 @@ server/
 src/
   pages/           LibraryPage, ReaderPage, WriterPage, PrintPage, NotFoundPage
   components/      LibraryNav, PdfReader, NotesPanel, NoteEditorDialog, ExportDialog, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, reader/writer prefs, route helpers, formatting
+  lib/             API client, PDF.js helpers, reader prefs, route helpers, formatting
   hooks/           Toast provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
 ```
@@ -310,7 +309,7 @@ src/
 | `POST` | `/api/books/:id/annotations` | Create a PDF highlight or note |
 | `PATCH` | `/api/books/:id/annotations/:annotationId` | Edit a note's text and/or colour |
 | `DELETE` | `/api/books/:id/annotations/:annotationId` | Remove a highlight or note |
-| `POST` | `/api/books/:id/export-pdf` | Print a written book to a PDF at a custom filesystem path |
+| `POST` | `/api/books/:id/export-pdf` | Render a written book and return the PDF bytes |
 
 ## Current boundaries and ideas for the next round
 
@@ -336,7 +335,9 @@ src/
   A4/A5 sheet.
 - PDF export creates body pages with a running title/author header and page
   numbers; it does not yet render a separate cover or title page. Export needs
-  Chromium/Chrome installed locally. There is no background export queue.
+  Chromium/Chrome installed locally. Choosing a custom folder in the save UI
+  requires a browser with the File System Access API (Chromium-based); other
+  browsers fall back to a normal download. There is no background export queue.
 - Saving is explicit (button or `Ctrl`/`Cmd`+`S`), with an unsaved-changes guard;
   there is no background autosave.
 - No PDF metadata editing UI for uploaded books yet (title/author come from the

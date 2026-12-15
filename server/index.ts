@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { access, open, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import express, {
@@ -312,49 +311,6 @@ function suggestedExportFilename(title: string): string {
     .slice(0, 80)
     .trim();
   return `${cleaned || 'kitap'}.pdf`;
-}
-
-function resolveExportPath(value: unknown, title: string): string {
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new HttpError(400, 'Dışa aktarılacak dosya yolunu yaz.');
-  }
-
-  let raw = value.trim();
-  if (raw === '~') raw = homedir();
-  else if (raw.startsWith('~/') || raw.startsWith('~\\')) {
-    raw = path.join(homedir(), raw.slice(2));
-  }
-  if (!path.isAbsolute(raw)) raw = path.join(homedir(), raw);
-
-  let resolved = path.resolve(raw);
-  let isDirectory = raw.endsWith('/') || raw.endsWith('\\');
-  if (!isDirectory) {
-    try {
-      isDirectory = existsSync(resolved) && statSync(resolved).isDirectory();
-    } catch {
-      isDirectory = false;
-    }
-  }
-
-  if (isDirectory) {
-    resolved = path.join(resolved, suggestedExportFilename(title));
-  } else {
-    const extension = path.extname(resolved);
-    if (!extension) resolved = `${resolved}.pdf`;
-    else if (extension.toLowerCase() !== '.pdf') {
-      throw new HttpError(400, 'Dışa aktarılan dosya .pdf uzantılı olmalı.');
-    }
-  }
-
-  const directory = path.dirname(resolved);
-  let directoryExists = false;
-  try {
-    directoryExists = statSync(directory).isDirectory();
-  } catch {
-    directoryExists = false;
-  }
-  if (!directoryExists) throw new HttpError(400, `Klasör bulunamadı: ${directory}`);
-  return resolved;
 }
 
 function printPageUrl(bookId: string): string {
@@ -933,22 +889,12 @@ app.post(
       );
     }
 
-    const body = expectObjectBody(req);
-    const outputPath = resolveExportPath(body.path, book.title);
-    const overwrite = body.overwrite === true;
-    if (!overwrite && existsSync(outputPath)) {
-      throw new HttpError(
-        409,
-        `Bu konumda zaten bir dosya var: ${outputPath}. Üzerine yazmak için onayla.`,
-      );
-    }
-
     pdfExportInProgress = true;
     try {
+      let pdf: Buffer;
       try {
-        await renderBookPdf({
+        pdf = await renderBookPdf({
           url: printPageUrl(book.id),
-          outputPath,
           pageSize: book.pageSize ?? DEFAULT_BOOK_PAGE_SIZE,
           title: book.title,
           author: book.author,
@@ -960,7 +906,15 @@ app.post(
         console.error('[kitaplik] PDF dışa aktarılamadı:', error);
         throw new HttpError(500, 'PDF oluşturulamadı. Sunucu günlüğünü kontrol et.');
       }
-      res.json({ path: outputPath });
+
+      const filename = suggestedExportFilename(book.title);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="kitap.pdf"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      );
+      res.setHeader('Content-Length', String(pdf.length));
+      res.send(pdf);
     } finally {
       pdfExportInProgress = false;
     }

@@ -57,6 +57,7 @@ import { EditorToolbar } from '../components/EditorToolbar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SpacingControl } from '../components/SpacingControl';
 import { ExportDialog } from '../components/ExportDialog';
+import { ThemePicker } from '../components/ThemePicker';
 
 export default function WriterPage() {
   const { id } = useParams<{ id: string }>();
@@ -270,8 +271,8 @@ function WriterWorkspace({
         pageGap: WRITER_PAGE_LAYOUT.pageGap,
         contentMarginTop: WRITER_PAGE_LAYOUT.contentMarginTop,
         contentMarginBottom: WRITER_PAGE_LAYOUT.contentMarginBottom,
-        pageBreakBackground: WRITER_PAGE_LAYOUT.gapBackground,
-        pageGapBorderColor: 'rgba(63, 45, 28, 0.12)',
+        pageBreakBackground: 'var(--page-gap-background)',
+        pageGapBorderColor: 'var(--line)',
         footerRight: 'Sayfa {page}',
       }),
     ],
@@ -532,7 +533,12 @@ function WriterWorkspace({
       <header className="writer-top">
         <div className="writer-top__inner">
           <div className="writer-top__left">
-            <Link to={backHref} className="writer-back" onClick={handleBackClick}>
+            <Link
+              to={backHref}
+              className="writer-back"
+              aria-label="Kitaplığa dön"
+              onClick={handleBackClick}
+            >
               <ArrowLeft size={18} aria-hidden="true" />
               <span>Kitaplık</span>
             </Link>
@@ -543,6 +549,7 @@ function WriterWorkspace({
           </div>
 
           <div className="writer-top__right">
+            <ThemePicker variant="writer" />
             <span className={`save-state save-state--${savingState}`} aria-live="polite">
               {savingState === 'saving' && (
                 <>

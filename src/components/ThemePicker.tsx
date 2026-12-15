@@ -1,0 +1,165 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
+import { Check, Palette } from 'lucide-react';
+import { useAppTheme } from '../hooks/useTheme';
+
+interface ThemePickerProps {
+  variant: 'library' | 'reader' | 'writer';
+}
+
+export function ThemePicker({ variant }: ThemePickerProps) {
+  const {
+    theme,
+    themes,
+    setThemeId,
+    motionEnabled,
+    setMotionEnabled,
+    prefersReducedMotion,
+  } = useAppTheme();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
+
+  const handleBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.target === dialogRef.current) setOpen(false);
+  };
+
+  const triggerClassName =
+    variant === 'library'
+      ? 'btn btn--soft theme-trigger theme-trigger--library'
+      : `theme-trigger theme-trigger--${variant}`;
+
+  return (
+    <>
+      <button
+        type="button"
+        className={triggerClassName}
+        aria-label="Temayı değiştir"
+        aria-haspopup="dialog"
+        title={`Tema: ${theme.name}`}
+        onClick={() => setOpen(true)}
+      >
+        <Palette size={16} aria-hidden="true" />
+        {variant === 'library' && (
+          <span className="btn-label btn-label--long">Tema</span>
+        )}
+      </button>
+
+      <dialog
+        ref={dialogRef}
+        className="modal theme-dialog-modal"
+        aria-labelledby={titleId}
+        onCancel={(event) => {
+          event.preventDefault();
+          setOpen(false);
+        }}
+        onClick={handleBackdropClick}
+      >
+        <div className="modal__card theme-dialog">
+          <h2 id={titleId}>Tema</h2>
+          <p className="theme-dialog__lead">
+            Kitaplığının havasını seç. Renkler ve arka plan tüm uygulamada birlikte
+            değişir; seçimin bu tarayıcıda hatırlanır.
+          </p>
+
+          <div
+            className="theme-options"
+            role="radiogroup"
+            aria-label="Tema seçenekleri"
+          >
+            {themes.map((option) => {
+              const active = option.id === theme.id;
+              const previewStyle = {
+                '--preview-bg': option.tokens['--bg'],
+                '--preview-paper': option.tokens['--paper'],
+                '--preview-ink': option.tokens['--ink'],
+                '--preview-accent': option.tokens['--forest'],
+                '--preview-gold': option.tokens['--gold'],
+              } as unknown as CSSProperties;
+
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`theme-option ${active ? 'is-active' : ''}`}
+                  onClick={() => setThemeId(option.id)}
+                >
+                  <span
+                    className={`theme-option__preview theme-option__preview--${option.effect?.type ?? 'plain'}`}
+                    style={previewStyle}
+                    aria-hidden="true"
+                  >
+                    <span className="theme-option__preview-page" />
+                    <span className="theme-option__preview-accent" />
+                  </span>
+                  <span className="theme-option__text">
+                    <strong>{option.name}</strong>
+                    <small>{option.tagline}</small>
+                  </span>
+                  <span className="theme-option__check" aria-hidden="true">
+                    {active && <Check size={16} />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="theme-motion">
+            {theme.effect ? (
+              <>
+                <div className="theme-motion__copy">
+                  <strong>{theme.effect.label}</strong>
+                  <small>{theme.effect.description}</small>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={motionEnabled}
+                  aria-label={`${theme.effect.label} animasyonunu aç veya kapat`}
+                  className={`theme-motion__switch ${motionEnabled ? 'is-on' : ''}`}
+                  disabled={prefersReducedMotion}
+                  onClick={() => setMotionEnabled(!motionEnabled)}
+                >
+                  <span aria-hidden="true" />
+                </button>
+              </>
+            ) : (
+              <p className="theme-dialog__note">Bu temada hareketli arka plan yok.</p>
+            )}
+          </div>
+
+          {theme.effect && prefersReducedMotion && (
+            <p className="theme-dialog__note">
+              Sistem ayarlarında hareket azaltma açık olduğu için buradaki arka plan
+              animasyonu kapalı kalır.
+            </p>
+          )}
+
+          <div className="modal__actions">
+            <button type="button" className="btn btn--primary" onClick={() => setOpen(false)}>
+              Tamam
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}

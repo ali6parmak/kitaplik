@@ -43,6 +43,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LibraryNav } from '../components/LibraryNav';
 import { LibraryDialog } from '../components/LibraryDialog';
 import { MoveBookDialog } from '../components/MoveBookDialog';
+import { ThemePicker } from '../components/ThemePicker';
 
 type Filter = 'all' | 'pdf' | 'written';
 type LoadStatus = 'loading' | 'ready' | 'error';
@@ -471,6 +472,7 @@ export default function LibraryPage() {
         <div className="site-header__inner container">
           <Brand to={libraryHref(activeLibraryId)} />
           <div className="site-header__actions">
+            <ThemePicker variant="library" />
             <button
               type="button"
               className="btn btn--soft site-header__upload"

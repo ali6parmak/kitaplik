@@ -2,7 +2,8 @@
 
 A private, local-first library web app. Group your reading into separate
 libraries, upload PDFs, see them on a real bookshelf, read them in a page or
-scroll view — or write your own books in a calm, book-like editor.
+scroll view — or write your own books in a calm, book-like editor. Dress the
+whole app in a theme that fits your mood.
 
 The interface copy is Turkish (`Kitaplık` means "library"), while the code and
 this document are in English.
@@ -14,10 +15,16 @@ The screenshots use temporary demo data.
 | The shelf | The writer |
 | --- | --- |
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
+| **Sakura theme** | **Rain theme** |
+| ![Sakura theme](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
 | ![Selecting PDF text with highlight colours and a note action](docs/screenshots/reader-annotation-toolbar.png) | ![Notes drawer listing highlights and notes for a PDF](docs/screenshots/reader-annotations.png) |
+
+**Choosing a theme**
+
+![Theme picker with the three built-in themes and the background animation switch](docs/screenshots/theme-picker.png)
 
 **PDF export from the writer**
 
@@ -48,7 +55,29 @@ The screenshots use temporary demo data.
   point for every PDF.
 - Delete a book with confirmation, including its files and reading progress.
 - Empty, loading and error states, plus a responsive layout for phones, tablets
-  and desktops. The header keeps short **Yükle / Yaz** buttons on small screens.
+  and desktops. The header keeps short **Yükle / Yaz** buttons on small screens
+  and collapses to icons on the narrowest phones.
+
+### Themes
+
+- Three built-in themes, selectable from the **Tema** button in the library,
+  reader and writer top bars. The choice updates the whole app immediately and
+  is remembered in this browser:
+  - **Klasik** — the original warm paper, forest green and brass palette; no
+    background animation.
+  - **Sakura** — a soft pink and plum palette with slow-falling sakura petals. Its
+    tagline, *“Saniyede beş santimetre”*, is a small nod to *5 Centimeters per
+    Second*.
+  - **Yağmur** — a darker storm-blue palette with fine rain streaks behind the
+    interface.
+- Themes with an effect expose an **Arka plan animasyonu** switch in the theme
+  dialog. The preference is remembered separately from the theme. Effects are
+  also turned off automatically when the system asks for reduced motion, and the
+  switch is disabled in that case.
+- Palettes, reader colours, surfaces, shadows and effect settings all live in
+  `src/lib/themes.ts`. A new theme is one object in `APP_THEMES`; the picker,
+  persistence and background layer pick it up automatically. See **How it
+  works** below for the extension points.
 
 ### PDF uploads and reading
 
@@ -140,6 +169,7 @@ The screenshots use temporary demo data.
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
 | Writing editor | Tiptap 3 (ProseMirror) |
+| Themes | Local TS registry → CSS custom properties; CSS-animated petal/rain layers |
 | Pagination | `tiptap-pagination-plus` |
 | PDF export | Headless Chromium via `playwright-core` |
 | Backend | Node.js, Express 5, Multer, TypeScript (run with `tsx`) |
@@ -225,6 +255,10 @@ saved with the new structure.
 | `KITAPLIK_CHROMIUM_PATH` | auto-detected | Chromium/Chrome executable used for PDF export |
 | `KITAPLIK_APP_URL` | API server URL | Base URL the headless exporter loads the print page from |
 
+Appearance preferences are browser-local and stored in `localStorage` under
+`kitaplik.theme` and `kitaplik.themeMotion`; they are not part of
+`library.json`.
+
 There is no login and no encryption at rest. The server binds to localhost by
 default; only expose it to a network you trust, and keep the `data/` folder
 private.
@@ -274,8 +308,19 @@ private.
   writes those bytes through the native save picker, or downloads them when the
   File System Access API is unavailable. The server never needs write access to
   the user's chosen folder.
+- App themes are defined in `src/lib/themes.ts`. Each theme supplies the full set
+  of CSS custom-property tokens (including reader and paper palettes), a
+  `colorScheme`, and an optional effect. `ThemeProvider` applies those tokens to
+  the root element, remembers the selection and exposes the current theme;
+  `ThemeAtmosphere` renders the selected effect (`petals` or `rain`) behind page
+  surfaces. Adding a theme that reuses an existing effect needs only a new
+  object in `APP_THEMES`; changing colours, density, speed, opacity or particle
+  colours is all data. A new kind of effect needs a renderer in
+  `ThemeAtmosphere` and a new `type` on `ThemeEffect`. PDF pages, book covers and
+  the exported print document keep their own white/paper colours regardless of
+  the app theme.
 - Cover art for written books is drawn in CSS from the title, author and one of
-  six themes, so no image generation is needed.
+  six cover themes, so no image generation is needed.
 
 ### Project layout
 
@@ -290,9 +335,9 @@ server/
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, PdfReader, NotesPanel, NoteEditorDialog, ExportDialog, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, reader prefs, route helpers, formatting
-  hooks/           Toast provider, document title, popover dismissal, writer pagination
+  components/      LibraryNav, PdfReader, NotesPanel, NoteEditorDialog, ExportDialog, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, PDF.js helpers, themes, reader prefs, route helpers, formatting
+  hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
 ```
 
@@ -348,3 +393,6 @@ src/
   there is no background autosave.
 - No PDF metadata editing UI for uploaded books yet (title/author come from the
   PDF or filename).
+- Theme choice is a local browser preference rather than part of a synced
+  profile; creating a brand-new custom theme still means editing
+  `src/lib/themes.ts` (the built-in themes are code, not user data).

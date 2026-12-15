@@ -4,7 +4,7 @@
 
 :root {
   --bg: #f1e9db;
-  --surface: #fbf7ee;
+  --surface: #fffbf4;
   --paper: #fffdf8;
   --ink: #2c2218;
   --ink-soft: #635446;
@@ -27,6 +27,31 @@
   --shadow-sm: 0 2px 6px rgba(50, 34, 18, 0.08);
   --shadow-md: 0 14px 34px -12px rgba(50, 34, 18, 0.28);
   --shadow-lg: 0 30px 70px -20px rgba(50, 34, 18, 0.42);
+  --on-primary: #f7f0e0;
+  --on-danger: #fff7ee;
+  --overlay-ink: #f7f0e0;
+  --on-gold: #2b2016;
+  --success: #4d6b50;
+  --warning: #98682c;
+  --background-glow-one: rgba(255, 250, 238, 0.92);
+  --background-glow-two: rgba(189, 149, 88, 0.12);
+  --background-start: #f3ecdf;
+  --background-end: #eee4d5;
+  --header-background: rgba(244, 237, 225, 0.86);
+  --surface-soft: rgba(255, 252, 245, 0.64);
+  --page-gap-background: #f2eadc;
+  --page-upper-glow: rgba(255, 255, 255, 0.55);
+  --page-corner-tint: rgba(224, 206, 177, 0.22);
+  --scrim: rgba(24, 33, 27, 0.55);
+  --reader-background: #1b1510;
+  --reader-stage-background: #1d1712;
+  --reader-stage-glow: rgba(93, 66, 42, 0.45);
+  --reader-ink: #f4ead4;
+  --reader-ink-strong: #fff7e9;
+  --reader-top-background: rgba(20, 16, 12, 0.9);
+  --reader-panel-background: #241b14;
+  --reader-control-background: rgba(24, 18, 13, 0.95);
+  --reader-elevated-background: rgba(36, 28, 21, 0.82);
   --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
   --font-ui: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
   --font-serif: 'Lora', Georgia, serif;
@@ -60,15 +85,23 @@ body {
   text-rendering: optimizeLegibility;
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 620px at 82% -8%, rgba(255, 250, 238, 0.92), transparent 62%),
-    radial-gradient(900px 520px at -12% 28%, rgba(189, 149, 88, 0.12), transparent 65%),
-    linear-gradient(180deg, #f3ecdf 0%, #eee4d5 100%);
+    radial-gradient(1100px 620px at 82% -8%, var(--background-glow-one), transparent 62%),
+    radial-gradient(900px 520px at -12% 28%, var(--background-glow-two), transparent 65%),
+    linear-gradient(180deg, var(--background-start) 0%, var(--background-end) 100%);
   background-attachment: fixed;
 }
 
 body,
 #root {
   min-height: 100vh;
+}
+
+body[data-surface='reader'] {
+  color: var(--reader-ink);
+  background-color: var(--reader-background);
+  background-image:
+    radial-gradient(1200px 600px at 50% -10%, var(--reader-stage-glow), transparent 65%),
+    linear-gradient(180deg, var(--reader-stage-background) 0%, var(--reader-background) 100%);
 }
 
 button,
@@ -93,7 +126,7 @@ svg {
 }
 
 ::selection {
-  background: rgba(189, 149, 88, 0.35);
+  background: color-mix(in srgb, var(--gold) 35%, transparent);
 }
 
 :focus-visible {
@@ -134,7 +167,7 @@ svg {
   font-size: 0.82rem;
   font-weight: 650;
   letter-spacing: 0.02em;
-  background-color: var(--bg);
+  background-color: transparent;
 }
 
 @keyframes spin {
@@ -242,7 +275,7 @@ svg {
 
 .btn--primary {
   background: var(--forest);
-  color: #f7f0e0;
+  color: var(--on-primary);
   box-shadow: 0 8px 18px -8px rgba(20, 45, 34, 0.7);
 }
 
@@ -252,20 +285,20 @@ svg {
 }
 
 .btn--soft {
-  background: rgba(255, 253, 248, 0.78);
+  background: var(--surface-soft);
   border-color: var(--line-strong);
   color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
 
 .btn--soft:hover:not(:disabled) {
-  background: #fffcf5;
-  border-color: rgba(63, 45, 28, 0.34);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--ink) 34%, transparent);
 }
 
 .btn--danger {
   background: var(--danger);
-  color: #fff7ee;
+  color: var(--on-danger);
   box-shadow: 0 8px 18px -8px rgba(132, 41, 29, 0.65);
 }
 
@@ -286,7 +319,7 @@ svg {
   display: inline-grid;
   place-items: center;
   flex: none;
-  color: #f4ead4;
+  color: var(--on-primary);
   background: var(--forest);
   border-radius: 11px;
   box-shadow:
@@ -358,8 +391,8 @@ svg {
   position: sticky;
   top: 0;
   z-index: 60;
-  background: rgba(243, 236, 223, 0.82);
-  border-bottom: 1px solid rgba(63, 45, 28, 0.09);
+  background: var(--header-background);
+  border-bottom: 1px solid var(--line);
   backdrop-filter: blur(16px) saturate(1.15);
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
 }
@@ -426,7 +459,7 @@ svg {
   font-family: var(--font-ui);
   font-size: 0.75rem;
   font-weight: 700;
-  background: rgba(255, 252, 245, 0.58);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 999px;
   transition:
@@ -437,8 +470,8 @@ svg {
 
 .library-new-btn:hover {
   color: var(--forest-deep);
-  background: #fffcf5;
-  border-color: rgba(32, 58, 48, 0.35);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--forest) 35%, transparent);
 }
 
 .library-tabs {
@@ -456,7 +489,7 @@ svg {
   height: 46px;
   padding: 4px;
   color: var(--ink-soft);
-  background: rgba(255, 252, 245, 0.62);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 15px;
   box-shadow: var(--shadow-sm);
@@ -468,12 +501,12 @@ svg {
 }
 
 .library-chip:hover {
-  background: rgba(255, 252, 245, 0.92);
-  border-color: rgba(63, 45, 28, 0.24);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
 }
 
 .library-chip.is-active {
-  color: #f7f0df;
+  color: var(--on-primary);
   background: var(--forest);
   border-color: transparent;
   box-shadow: 0 12px 24px -12px rgba(20, 45, 34, 0.65);
@@ -522,12 +555,12 @@ svg {
   font-size: 0.69rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-  background: rgba(63, 45, 28, 0.08);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   border-radius: 999px;
 }
 
 .library-chip.is-active .library-chip__count {
-  color: #2b2016;
+  color: var(--on-gold);
   background: var(--gold-soft);
 }
 
@@ -543,7 +576,7 @@ svg {
   width: 32px;
   height: 34px;
   padding: 0;
-  color: rgba(247, 240, 223, 0.86);
+  color: color-mix(in srgb, var(--on-primary) 86%, transparent);
   background: transparent;
   border: 0;
   border-radius: 10px;
@@ -554,8 +587,8 @@ svg {
 
 .library-chip__menu-btn:hover,
 .library-chip__menu-btn[aria-expanded='true'] {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  color: var(--on-primary);
+  background: color-mix(in srgb, var(--on-primary) 12%, transparent);
 }
 
 .library-menu {
@@ -573,9 +606,9 @@ svg {
   border-radius: 15px;
   background: linear-gradient(
     100deg,
-    rgba(122, 98, 66, 0.1) 20%,
-    rgba(255, 255, 255, 0.45) 40%,
-    rgba(122, 98, 66, 0.1) 60%
+    color-mix(in srgb, var(--ink) 10%, transparent) 20%,
+    color-mix(in srgb, var(--surface) 45%, transparent) 40%,
+    color-mix(in srgb, var(--ink) 10%, transparent) 60%
   );
   background-size: 220% 100%;
   animation: shimmer 1.7s linear infinite;
@@ -605,11 +638,11 @@ svg {
   max-width: 100%;
   padding: 5px;
   overflow-x: auto;
-  background: rgba(255, 252, 245, 0.6);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 999px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 1px 0 color-mix(in srgb, var(--surface) 60%, transparent),
     var(--shadow-sm);
   scrollbar-width: none;
 }
@@ -644,7 +677,7 @@ svg {
 }
 
 .filter-tab.is-active {
-  color: #f7f0df;
+  color: var(--on-primary);
   background: var(--forest);
   box-shadow: 0 5px 12px -6px rgba(20, 45, 34, 0.6);
 }
@@ -658,13 +691,13 @@ svg {
   font-size: 0.67rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  background: rgba(63, 45, 28, 0.08);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   border-radius: 999px;
   opacity: 0.8;
 }
 
 .filter-tab.is-active .filter-tab__count {
-  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--on-primary) 15%, transparent);
   opacity: 1;
 }
 
@@ -676,7 +709,7 @@ svg {
   height: 48px;
   padding: 0 14px;
   color: var(--ink-faint);
-  background: rgba(255, 252, 245, 0.68);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 999px;
   transition:
@@ -688,9 +721,9 @@ svg {
 
 .search-field:focus-within {
   color: var(--ink);
-  background: #fffcf5;
-  border-color: rgba(189, 149, 88, 0.75);
-  box-shadow: 0 0 0 4px rgba(189, 149, 88, 0.13);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--gold) 75%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 13%, transparent);
 }
 
 .search-field input {
@@ -721,13 +754,13 @@ svg {
   height: 24px;
   padding: 0;
   color: var(--ink-soft);
-  background: rgba(63, 45, 28, 0.08);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   border: 0;
   border-radius: 50%;
 }
 
 .search-field__clear:hover {
-  background: rgba(63, 45, 28, 0.14);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
 /* ------------------------------------------------------------------ */
@@ -769,9 +802,9 @@ svg {
     linear-gradient(
       180deg,
       var(--wood-light) 0%,
-      #87532d 16%,
+      var(--wood) 16%,
       var(--wood-dark) 60%,
-      #2e1a0c 100%
+      color-mix(in srgb, var(--wood-dark) 65%, black) 100%
     );
   box-shadow:
     0 15px 18px -11px rgba(40, 24, 10, 0.55),
@@ -981,7 +1014,7 @@ svg {
   right: 0;
   width: 156px;
   padding: 6px;
-  background: #fffbf4;
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 13px;
   box-shadow: 0 22px 50px -16px rgba(50, 34, 18, 0.45);
@@ -1007,7 +1040,7 @@ svg {
 
 .book-menu__item:hover,
 .book-menu__item:focus-visible {
-  background: rgba(63, 45, 28, 0.07);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 .book-menu__item--danger {
@@ -1016,7 +1049,7 @@ svg {
 
 .book-menu__item--danger:hover,
 .book-menu__item--danger:focus-visible {
-  background: rgba(163, 58, 43, 0.08);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 .book-menu__item:disabled {
@@ -1284,10 +1317,10 @@ svg {
   margin: clamp(14px, 3vw, 30px) auto 0;
   padding: clamp(30px, 5vw, 48px) 26px;
   text-align: center;
-  background: rgba(255, 252, 245, 0.58);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 24px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 70%, transparent);
 }
 
 .state-panel__icon {
@@ -1297,8 +1330,8 @@ svg {
   height: 56px;
   margin-bottom: 16px;
   color: var(--terracotta-deep);
-  background: rgba(189, 149, 88, 0.14);
-  border: 1px solid rgba(189, 149, 88, 0.25);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
   border-radius: 50%;
 }
 
@@ -1347,8 +1380,12 @@ svg {
   aspect-ratio: 2 / 3;
   margin-bottom: 10px;
   color: var(--gold);
-  background: linear-gradient(160deg, rgba(255, 253, 246, 0.85), rgba(226, 212, 188, 0.45));
-  border: 1.5px dashed rgba(126, 94, 55, 0.35);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--surface) 85%, transparent),
+    color-mix(in srgb, var(--gold-soft) 45%, transparent)
+  );
+  border: 1.5px dashed color-mix(in srgb, var(--ink-soft) 35%, transparent);
   border-radius: 3px 7px 7px 3px;
   box-shadow: 10px 12px 18px -12px rgba(55, 36, 17, 0.28);
   transform: rotate(-2.2deg);
@@ -1356,13 +1393,21 @@ svg {
 
 .empty-spot--two {
   color: var(--terracotta);
-  background: linear-gradient(160deg, rgba(255, 249, 238, 0.88), rgba(244, 232, 213, 0.55));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--surface) 88%, transparent),
+    color-mix(in srgb, var(--terracotta) 16%, transparent)
+  );
   transform: rotate(1.5deg) translateY(-10px);
 }
 
 .empty-spot--three {
   color: var(--forest-soft);
-  background: linear-gradient(160deg, rgba(255, 253, 246, 0.82), rgba(220, 213, 197, 0.46));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--surface) 82%, transparent),
+    color-mix(in srgb, var(--forest-soft) 16%, transparent)
+  );
   transform: rotate(-1deg) translateY(4px);
 }
 
@@ -1374,7 +1419,7 @@ svg {
   z-index: 1;
   height: 16px;
   border-radius: 3px 3px 6px 6px;
-  background: linear-gradient(180deg, var(--wood-light), #6c4021 45%, #3a2010);
+  background: linear-gradient(180deg, var(--wood-light), var(--wood) 45%, var(--wood-dark));
   box-shadow:
     0 14px 16px -10px rgba(40, 24, 10, 0.45),
     inset 0 1px 0 rgba(255, 223, 181, 0.3);
@@ -1410,9 +1455,9 @@ svg {
   border-radius: 2px 6px 6px 2px;
   background: linear-gradient(
     100deg,
-    rgba(122, 98, 66, 0.11) 20%,
-    rgba(255, 255, 255, 0.46) 40%,
-    rgba(122, 98, 66, 0.11) 60%
+    color-mix(in srgb, var(--ink) 11%, transparent) 20%,
+    color-mix(in srgb, var(--surface) 46%, transparent) 40%,
+    color-mix(in srgb, var(--ink) 11%, transparent) 60%
   );
   background-size: 220% 100%;
   box-shadow: 0 10px 18px -12px rgba(50, 34, 18, 0.35);
@@ -1459,7 +1504,7 @@ svg {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(25, 38, 31, 0.68);
+  background: color-mix(in srgb, var(--forest-deep) 68%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   pointer-events: none;
@@ -1472,10 +1517,10 @@ svg {
   align-items: center;
   gap: 12px;
   padding: clamp(40px, 8vw, 84px) clamp(32px, 8vw, 96px);
-  color: #f2e7d0;
+  color: var(--overlay-ink);
   text-align: center;
-  background: rgba(20, 40, 31, 0.55);
-  border: 2px dashed rgba(227, 204, 159, 0.7);
+  background: color-mix(in srgb, var(--forest-deep) 55%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--gold-soft) 70%, transparent);
   border-radius: 26px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
 }
@@ -1507,9 +1552,9 @@ svg {
   gap: 12px;
   width: min(420px, calc(100vw - 32px));
   padding: 12px 16px;
-  color: #f4ead4;
-  background: rgba(21, 42, 34, 0.95);
-  border: 1px solid rgba(227, 204, 159, 0.2);
+  color: var(--overlay-ink);
+  background: color-mix(in srgb, var(--forest-deep) 95%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-soft) 20%, transparent);
   border-radius: 16px;
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55);
   transform: translateX(-50%);
@@ -1531,7 +1576,7 @@ svg {
   display: block;
   height: 4px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, var(--overlay-ink) 15%, transparent);
   border-radius: 999px;
 }
 
@@ -1577,7 +1622,7 @@ svg {
   font-size: 0.84rem;
   line-height: 1.45;
   pointer-events: auto;
-  background: #fffbf3;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-left: 3px solid var(--forest);
   border-radius: 12px;
@@ -1612,7 +1657,7 @@ svg {
 }
 
 .toast--info > svg {
-  color: #a37b3c;
+  color: var(--gold);
 }
 
 .toast__close {
@@ -1630,7 +1675,7 @@ svg {
 
 .toast__close:hover {
   color: var(--ink);
-  background: rgba(63, 45, 28, 0.08);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 dialog.modal {
@@ -1647,15 +1692,15 @@ dialog.modal[open] {
 }
 
 dialog.modal::backdrop {
-  background: rgba(24, 33, 27, 0.55);
+  background: var(--scrim);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
 
 .modal__card {
   padding: 28px;
-  background: #fffbf4;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 20px;
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
 }
@@ -1709,7 +1754,7 @@ dialog.modal::backdrop {
   font-family: var(--font-ui);
   font-size: 0.92rem;
   font-weight: 550;
-  background: #fffdf8;
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   outline: none;
@@ -1725,7 +1770,7 @@ dialog.modal::backdrop {
 
 .text-input:focus {
   border-color: var(--forest);
-  box-shadow: 0 0 0 4px rgba(32, 58, 48, 0.1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .text-input.has-error {
@@ -1760,7 +1805,7 @@ dialog.modal::backdrop {
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
-  background: rgba(255, 253, 248, 0.72);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 12px;
   transition:
@@ -1771,13 +1816,13 @@ dialog.modal::backdrop {
 
 .move-option:hover {
   color: var(--ink);
-  background: #fffdf8;
-  border-color: rgba(63, 45, 28, 0.26);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
 }
 
 .move-option.is-selected {
   color: var(--forest);
-  background: rgba(32, 58, 48, 0.06);
+  background: color-mix(in srgb, var(--forest) 6%, transparent);
   border-color: var(--forest);
 }
 
@@ -1857,7 +1902,7 @@ dialog.modal::backdrop {
 .prose blockquote {
   margin: 1.4em 0;
   padding: 0.1em 0 0.1em 1.25em;
-  color: #5d4a38;
+  color: var(--ink-soft);
   font-style: italic;
   border-left: 3px solid var(--gold);
 }
@@ -1880,7 +1925,7 @@ dialog.modal::backdrop {
   padding: 0.1em 0.32em;
   font-family: 'JetBrains Mono Variable', 'Courier New', monospace;
   font-size: 0.88em;
-  background: rgba(63, 45, 28, 0.07);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   border-radius: 4px;
 }
 
@@ -1916,17 +1961,15 @@ dialog.modal::backdrop {
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
-  color: #f1e7d7;
-  background: #1b1510;
+  color: var(--reader-ink);
+  background: transparent;
 }
 
 .reader--message {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background:
-    radial-gradient(900px 500px at 50% -10%, rgba(104, 75, 48, 0.4), transparent 65%),
-    #1b1510;
+  background: transparent;
 }
 
 .reader-message {
@@ -1949,14 +1992,14 @@ dialog.modal::backdrop {
   height: 58px;
   margin-bottom: 4px;
   color: var(--gold-soft);
-  background: rgba(227, 204, 159, 0.1);
-  border: 1px solid rgba(227, 204, 159, 0.2);
+  background: color-mix(in srgb, var(--gold-soft) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-soft) 20%, transparent);
   border-radius: 50%;
 }
 
 .reader-message h1 {
   margin: 6px 0 0;
-  color: #f4ead4;
+  color: var(--reader-ink-strong);
   font-family: var(--font-display);
   font-size: clamp(1.7rem, 3vw, 2.2rem);
   font-weight: 500;
@@ -1966,7 +2009,7 @@ dialog.modal::backdrop {
 
 .reader-message p {
   margin: 0 0 12px;
-  color: rgba(244, 234, 212, 0.7);
+  color: color-mix(in srgb, var(--reader-ink) 70%, transparent);
   line-height: 1.65;
 }
 
@@ -1992,9 +2035,9 @@ dialog.modal::backdrop {
   gap: 18px;
   height: var(--reader-top-h);
   padding: 0 clamp(14px, 3vw, 28px);
-  color: #f2e8d7;
-  background: rgba(20, 16, 12, 0.9);
-  border-bottom: 1px solid rgba(243, 230, 208, 0.09);
+  color: var(--reader-ink);
+  background: var(--reader-top-background);
+  border-bottom: 1px solid color-mix(in srgb, var(--reader-ink) 9%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -2005,7 +2048,7 @@ dialog.modal::backdrop {
   justify-self: start;
   gap: 8px;
   padding: 8px 12px 8px 8px;
-  color: rgba(244, 234, 212, 0.82);
+  color: color-mix(in srgb, var(--reader-ink) 82%, transparent);
   font-size: 0.82rem;
   font-weight: 650;
   text-decoration: none;
@@ -2016,8 +2059,8 @@ dialog.modal::backdrop {
 }
 
 .reader-top__back:hover {
-  color: #fff7e9;
-  background: rgba(244, 234, 212, 0.08);
+  color: var(--reader-ink-strong);
+  background: color-mix(in srgb, var(--reader-ink) 8%, transparent);
 }
 
 .reader-top__title {
@@ -2032,7 +2075,7 @@ dialog.modal::backdrop {
 .reader-top__title strong {
   max-width: 100%;
   overflow: hidden;
-  color: #f7eedf;
+  color: var(--reader-ink-strong);
   font-family: var(--font-display);
   font-size: 1.02rem;
   font-weight: 500;
@@ -2045,7 +2088,7 @@ dialog.modal::backdrop {
   max-width: 100%;
   margin-top: 2px;
   overflow: hidden;
-  color: rgba(244, 234, 212, 0.52);
+  color: color-mix(in srgb, var(--reader-ink) 52%, transparent);
   font-size: 0.64rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -2067,14 +2110,14 @@ dialog.modal::backdrop {
   gap: 6px;
   height: 32px;
   padding: 0 9px 0 10px;
-  color: rgba(244, 234, 212, 0.78);
+  color: color-mix(in srgb, var(--reader-ink) 78%, transparent);
   font-family: var(--font-ui);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   white-space: nowrap;
-  background: rgba(244, 234, 212, 0.05);
-  border: 1px solid rgba(244, 234, 212, 0.16);
+  background: color-mix(in srgb, var(--reader-ink) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 16%, transparent);
   border-radius: 999px;
   transition:
     background-color 0.2s ease,
@@ -2083,13 +2126,13 @@ dialog.modal::backdrop {
 }
 
 .reader-notes-btn:hover {
-  color: #fff7e9;
-  background: rgba(244, 234, 212, 0.1);
-  border-color: rgba(244, 234, 212, 0.26);
+  color: var(--reader-ink-strong);
+  background: color-mix(in srgb, var(--reader-ink) 10%, transparent);
+  border-color: color-mix(in srgb, var(--reader-ink) 26%, transparent);
 }
 
 .reader-notes-btn.is-open {
-  color: #2b2016;
+  color: var(--on-gold);
   background: var(--gold-soft);
   border-color: transparent;
   box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.55);
@@ -2101,18 +2144,18 @@ dialog.modal::backdrop {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  color: #fff6e8;
+  color: var(--reader-ink-strong);
   font-size: 0.6rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  background: rgba(244, 234, 212, 0.16);
+  background: color-mix(in srgb, var(--reader-ink) 16%, transparent);
   border-radius: 999px;
 }
 
 .reader-notes-btn.is-open .reader-notes-btn__count {
-  color: #2b2016;
-  background: rgba(43, 32, 22, 0.15);
+  color: var(--on-gold);
+  background: color-mix(in srgb, var(--on-gold) 15%, transparent);
 }
 
 .reader-mode-switch {
@@ -2120,8 +2163,8 @@ dialog.modal::backdrop {
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: rgba(244, 234, 212, 0.05);
-  border: 1px solid rgba(244, 234, 212, 0.14);
+  background: color-mix(in srgb, var(--reader-ink) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 14%, transparent);
   border-radius: 999px;
 }
 
@@ -2132,7 +2175,7 @@ dialog.modal::backdrop {
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  color: rgba(244, 234, 212, 0.65);
+  color: color-mix(in srgb, var(--reader-ink) 65%, transparent);
   font-family: var(--font-ui);
   font-size: 0.7rem;
   font-weight: 650;
@@ -2146,12 +2189,12 @@ dialog.modal::backdrop {
 }
 
 .reader-mode:hover {
-  color: #fff7e9;
-  background: rgba(244, 234, 212, 0.08);
+  color: var(--reader-ink-strong);
+  background: color-mix(in srgb, var(--reader-ink) 8%, transparent);
 }
 
 .reader-mode.is-active {
-  color: #2b2016;
+  color: var(--on-gold);
   background: var(--gold-soft);
   box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.55);
 }
@@ -2163,13 +2206,13 @@ dialog.modal::backdrop {
   gap: 7px;
   height: 36px;
   padding: 0 14px;
-  color: #f7eedf;
+  color: var(--reader-ink-strong);
   font-size: 0.78rem;
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
-  background: rgba(244, 234, 212, 0.08);
-  border: 1px solid rgba(244, 234, 212, 0.18);
+  background: color-mix(in srgb, var(--reader-ink) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 18%, transparent);
   border-radius: 999px;
   transition:
     background-color 0.2s ease,
@@ -2178,8 +2221,8 @@ dialog.modal::backdrop {
 }
 
 .reader-btn:hover {
-  background: rgba(244, 234, 212, 0.14);
-  border-color: rgba(244, 234, 212, 0.28);
+  background: color-mix(in srgb, var(--reader-ink) 14%, transparent);
+  border-color: color-mix(in srgb, var(--reader-ink) 28%, transparent);
 }
 
 .reader-btn--ghost {
@@ -2187,13 +2230,13 @@ dialog.modal::backdrop {
 }
 
 .reader-btn--accent {
-  color: #2b2016;
+  color: var(--on-gold);
   background: var(--gold-soft);
   border-color: transparent;
 }
 
 .reader-btn--accent:hover {
-  background: #f0dab2;
+  background: color-mix(in srgb, var(--gold-soft) 88%, var(--gold));
   border-color: transparent;
 }
 
@@ -2208,9 +2251,9 @@ dialog.modal::backdrop {
   display: flex;
   flex-direction: column;
   width: min(380px, 100%);
-  color: #f2e8d7;
-  background: linear-gradient(180deg, #241b14 0%, #1b1510 100%);
-  border-left: 1px solid rgba(244, 234, 212, 0.12);
+  color: var(--reader-ink);
+  background: linear-gradient(180deg, var(--reader-panel-background) 0%, var(--reader-background) 100%);
+  border-left: 1px solid color-mix(in srgb, var(--reader-ink) 12%, transparent);
   box-shadow: -30px 0 70px -20px rgba(0, 0, 0, 0.65);
   animation: notesPanelIn 0.22s ease both;
 }
@@ -2232,7 +2275,7 @@ dialog.modal::backdrop {
   justify-content: space-between;
   gap: 16px;
   padding: 22px 22px 16px;
-  border-bottom: 1px solid rgba(244, 234, 212, 0.09);
+  border-bottom: 1px solid color-mix(in srgb, var(--reader-ink) 9%, transparent);
 }
 
 .notes-panel__eyebrow {
@@ -2245,7 +2288,7 @@ dialog.modal::backdrop {
 
 .notes-panel__header h2 {
   margin: 5px 0 4px;
-  color: #fff5e5;
+  color: var(--reader-ink-strong);
   font-family: var(--font-display);
   font-size: 1.45rem;
   font-weight: 500;
@@ -2255,7 +2298,7 @@ dialog.modal::backdrop {
 
 .notes-panel__summary {
   margin: 0;
-  color: rgba(244, 234, 212, 0.52);
+  color: color-mix(in srgb, var(--reader-ink) 52%, transparent);
   font-size: 0.72rem;
   font-weight: 550;
 }
@@ -2267,9 +2310,9 @@ dialog.modal::backdrop {
   width: 36px;
   height: 36px;
   padding: 0;
-  color: rgba(244, 234, 212, 0.72);
-  background: rgba(244, 234, 212, 0.06);
-  border: 1px solid rgba(244, 234, 212, 0.12);
+  color: color-mix(in srgb, var(--reader-ink) 72%, transparent);
+  background: color-mix(in srgb, var(--reader-ink) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 12%, transparent);
   border-radius: 50%;
   transition:
     background-color 0.18s ease,
@@ -2277,8 +2320,8 @@ dialog.modal::backdrop {
 }
 
 .notes-panel__close:hover {
-  color: #fff7e9;
-  background: rgba(244, 234, 212, 0.12);
+  color: var(--reader-ink-strong);
+  background: color-mix(in srgb, var(--reader-ink) 12%, transparent);
 }
 
 .notes-panel__body {
@@ -2287,7 +2330,7 @@ dialog.modal::backdrop {
   padding: 18px 18px 28px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgba(244, 234, 212, 0.2) transparent;
+  scrollbar-color: color-mix(in srgb, var(--reader-ink) 20%, transparent) transparent;
 }
 
 .notes-panel__empty {
@@ -2298,7 +2341,7 @@ dialog.modal::backdrop {
   gap: 10px;
   min-height: 60%;
   padding: 30px 22px;
-  color: rgba(244, 234, 212, 0.66);
+  color: color-mix(in srgb, var(--reader-ink) 66%, transparent);
   text-align: center;
 }
 
@@ -2308,14 +2351,14 @@ dialog.modal::backdrop {
   width: 52px;
   height: 52px;
   color: var(--gold-soft);
-  background: rgba(227, 204, 159, 0.08);
-  border: 1px solid rgba(227, 204, 159, 0.18);
+  background: color-mix(in srgb, var(--gold-soft) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-soft) 18%, transparent);
   border-radius: 50%;
 }
 
 .notes-panel__empty h3 {
   margin: 2px 0 0;
-  color: #f6ecdb;
+  color: var(--reader-ink);
   font-family: var(--font-display);
   font-size: 1.15rem;
   font-weight: 500;
@@ -2339,7 +2382,7 @@ dialog.modal::backdrop {
 
 .notes-group__title {
   margin: 0 0 9px;
-  color: rgba(244, 234, 212, 0.45);
+  color: color-mix(in srgb, var(--reader-ink) 45%, transparent);
   font-family: var(--font-ui);
   font-size: 0.65rem;
   font-weight: 700;
@@ -2351,8 +2394,8 @@ dialog.modal::backdrop {
   display: flex;
   gap: 8px;
   padding: 12px 10px 12px 14px;
-  background: rgba(244, 234, 212, 0.055);
-  border: 1px solid rgba(244, 234, 212, 0.09);
+  background: color-mix(in srgb, var(--reader-ink) 5.5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 9%, transparent);
   border-radius: 14px;
   box-shadow: inset 3px 0 0 var(--annotation-color, var(--gold));
   transition:
@@ -2365,16 +2408,16 @@ dialog.modal::backdrop {
 }
 
 .note-card:hover {
-  background: rgba(244, 234, 212, 0.085);
-  border-color: rgba(244, 234, 212, 0.16);
+  background: color-mix(in srgb, var(--reader-ink) 8.5%, transparent);
+  border-color: color-mix(in srgb, var(--reader-ink) 16%, transparent);
 }
 
 .note-card.is-focused {
-  background: rgba(244, 234, 212, 0.11);
-  border-color: rgba(227, 204, 159, 0.5);
+  background: color-mix(in srgb, var(--reader-ink) 11%, transparent);
+  border-color: color-mix(in srgb, var(--gold-soft) 50%, transparent);
   box-shadow:
     inset 3px 0 0 var(--annotation-color, var(--gold)),
-    0 0 0 2px rgba(227, 204, 159, 0.24);
+    0 0 0 2px color-mix(in srgb, var(--gold-soft) 24%, transparent);
 }
 
 .note-card__main {
@@ -2403,7 +2446,7 @@ dialog.modal::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: rgba(244, 234, 212, 0.55);
+  color: color-mix(in srgb, var(--reader-ink) 55%, transparent);
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -2422,7 +2465,7 @@ dialog.modal::backdrop {
 .note-card__quote {
   display: -webkit-box;
   overflow: hidden;
-  color: #f5ead8;
+  color: var(--reader-ink);
   font-family: var(--font-serif);
   font-size: 0.84rem;
   line-height: 1.45;
@@ -2431,7 +2474,7 @@ dialog.modal::backdrop {
 }
 
 .note-card--note .note-card__quote {
-  color: rgba(244, 234, 212, 0.68);
+  color: color-mix(in srgb, var(--reader-ink) 68%, transparent);
   font-size: 0.76rem;
   -webkit-line-clamp: 2;
 }
@@ -2439,12 +2482,12 @@ dialog.modal::backdrop {
 .note-card__note {
   margin-top: 2px;
   padding-top: 8px;
-  color: #f1e6d3;
+  color: var(--reader-ink);
   font-size: 0.8rem;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  border-top: 1px solid rgba(244, 234, 212, 0.08);
+  border-top: 1px solid color-mix(in srgb, var(--reader-ink) 8%, transparent);
 }
 
 .note-card__actions {
@@ -2461,7 +2504,7 @@ dialog.modal::backdrop {
   width: 28px;
   height: 28px;
   padding: 0;
-  color: rgba(244, 234, 212, 0.45);
+  color: color-mix(in srgb, var(--reader-ink) 45%, transparent);
   background: transparent;
   border: 0;
   border-radius: 8px;
@@ -2471,13 +2514,13 @@ dialog.modal::backdrop {
 }
 
 .note-card__action:hover {
-  color: #fff5e5;
-  background: rgba(244, 234, 212, 0.08);
+  color: var(--reader-ink-strong);
+  background: color-mix(in srgb, var(--reader-ink) 8%, transparent);
 }
 
 .note-card__action--danger:hover {
-  color: #ffb4a8;
-  background: rgba(255, 120, 100, 0.1);
+  color: color-mix(in srgb, var(--danger) 55%, white);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
 /* Note editor dialog */
@@ -2492,7 +2535,7 @@ dialog.modal::backdrop {
   font-size: 0.88rem;
   font-style: italic;
   line-height: 1.55;
-  background: #f5efe4;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   border-left: 3px solid var(--annotation-color, var(--gold));
   border-radius: 0 10px 10px 0;
 }
@@ -2507,7 +2550,7 @@ dialog.modal::backdrop {
   font-weight: 500;
   line-height: 1.55;
   resize: vertical;
-  background: #fffdf8;
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   outline: none;
@@ -2523,7 +2566,7 @@ dialog.modal::backdrop {
 
 .note-editor__textarea:focus {
   border-color: var(--forest);
-  box-shadow: 0 0 0 4px rgba(32, 58, 48, 0.1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .note-editor__textarea.has-error {
@@ -2562,7 +2605,7 @@ dialog.modal::backdrop {
   width: 34px;
   height: 34px;
   padding: 0;
-  background: #fffdf8;
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   transition:
@@ -2575,7 +2618,7 @@ dialog.modal::backdrop {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(63, 45, 28, 0.12);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .note-color:hover {
@@ -2585,7 +2628,7 @@ dialog.modal::backdrop {
 
 .note-color.is-active {
   border-color: var(--forest);
-  box-shadow: 0 0 0 3px rgba(32, 58, 48, 0.12);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 12%, transparent);
 }
 
 /* PDF reader */
@@ -2596,9 +2639,7 @@ dialog.modal::backdrop {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  background:
-    radial-gradient(1200px 600px at 50% -10%, rgba(93, 66, 42, 0.45), transparent 65%),
-    #1d1712;
+  background: transparent;
 }
 
 .pdf-stage {
@@ -2606,7 +2647,7 @@ dialog.modal::backdrop {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgba(244, 234, 212, 0.2) transparent;
+  scrollbar-color: color-mix(in srgb, var(--reader-ink) 20%, transparent) transparent;
 }
 
 .pdf-stage::-webkit-scrollbar {
@@ -2615,7 +2656,7 @@ dialog.modal::backdrop {
 }
 
 .pdf-stage::-webkit-scrollbar-thumb {
-  background: rgba(244, 234, 212, 0.18);
+  background: color-mix(in srgb, var(--reader-ink) 18%, transparent);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
@@ -2762,7 +2803,7 @@ dialog.modal::backdrop {
   padding: 0;
   color: #2a2118;
   background: var(--annotation-color);
-  border: 2px solid #fffdf8;
+  border: 2px solid var(--surface);
   border-radius: 50% 50% 50% 4px;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
   transform: translate(-50%, -55%);
@@ -2860,7 +2901,7 @@ dialog.modal::backdrop {
   font-size: 0.74rem;
   font-weight: 650;
   background: #fffaf1;
-  border: 1px solid rgba(63, 45, 28, 0.25);
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
   border-radius: 999px;
 }
 
@@ -2894,9 +2935,9 @@ dialog.modal::backdrop {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  color: #f4ead4;
-  background: rgba(24, 18, 13, 0.95);
-  border: 1px solid rgba(244, 234, 212, 0.18);
+  color: var(--reader-ink-strong);
+  background: var(--reader-control-background);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 18%, transparent);
   border-radius: 12px;
   box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.7);
   backdrop-filter: blur(14px);
@@ -2934,7 +2975,7 @@ dialog.modal::backdrop {
 }
 
 .pdf-selection-color:hover:not(:disabled) {
-  background: rgba(244, 234, 212, 0.1);
+  background: color-mix(in srgb, var(--reader-ink) 10%, transparent);
   transform: translateY(-1px);
 }
 
@@ -2946,7 +2987,7 @@ dialog.modal::backdrop {
 .pdf-selection-toolbar__divider {
   width: 1px;
   height: 22px;
-  background: rgba(244, 234, 212, 0.16);
+  background: color-mix(in srgb, var(--reader-ink) 16%, transparent);
 }
 
 .pdf-selection-note {
@@ -2955,13 +2996,13 @@ dialog.modal::backdrop {
   gap: 6px;
   height: 30px;
   padding: 0 9px;
-  color: #f7eedf;
+  color: var(--reader-ink-strong);
   font-family: var(--font-ui);
   font-size: 0.72rem;
   font-weight: 650;
   white-space: nowrap;
-  background: rgba(244, 234, 212, 0.08);
-  border: 1px solid rgba(244, 234, 212, 0.15);
+  background: color-mix(in srgb, var(--reader-ink) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 15%, transparent);
   border-radius: 8px;
   transition:
     background-color 0.15s ease,
@@ -2969,8 +3010,8 @@ dialog.modal::backdrop {
 }
 
 .pdf-selection-note:hover:not(:disabled) {
-  background: rgba(244, 234, 212, 0.14);
-  border-color: rgba(244, 234, 212, 0.28);
+  background: color-mix(in srgb, var(--reader-ink) 14%, transparent);
+  border-color: color-mix(in srgb, var(--reader-ink) 28%, transparent);
 }
 
 .pdf-selection-note:disabled {
@@ -2987,9 +3028,9 @@ dialog.modal::backdrop {
   width: 48px;
   height: 48px;
   padding: 0;
-  color: #f3e8d5;
-  background: rgba(20, 15, 11, 0.62);
-  border: 1px solid rgba(244, 234, 212, 0.16);
+  color: var(--reader-ink);
+  background: color-mix(in srgb, var(--reader-background) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 16%, transparent);
   border-radius: 50%;
   transform: translateY(-50%);
   backdrop-filter: blur(8px);
@@ -3000,7 +3041,7 @@ dialog.modal::backdrop {
 }
 
 .pdf-side:hover:not(:disabled) {
-  background: rgba(40, 31, 23, 0.92);
+  background: var(--reader-elevated-background);
 }
 
 .pdf-side:disabled {
@@ -3025,9 +3066,9 @@ dialog.modal::backdrop {
   gap: 2px;
   max-width: calc(100vw - 20px);
   padding: 6px;
-  color: #f1e6d4;
-  background: rgba(24, 18, 13, 0.9);
-  border: 1px solid rgba(244, 234, 212, 0.13);
+  color: var(--reader-ink);
+  background: var(--reader-control-background);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 13%, transparent);
   border-radius: 16px;
   box-shadow: 0 18px 45px -12px rgba(0, 0, 0, 0.65);
   transform: translateX(-50%);
@@ -3042,7 +3083,7 @@ dialog.modal::backdrop {
   width: 36px;
   height: 36px;
   padding: 0;
-  color: rgba(244, 234, 212, 0.86);
+  color: color-mix(in srgb, var(--reader-ink) 86%, transparent);
   background: transparent;
   border: 0;
   border-radius: 10px;
@@ -3052,8 +3093,8 @@ dialog.modal::backdrop {
 }
 
 .pdf-control:hover:not(:disabled) {
-  color: #fff7ea;
-  background: rgba(244, 234, 212, 0.1);
+  color: var(--reader-ink-strong);
+  background: color-mix(in srgb, var(--reader-ink) 10%, transparent);
 }
 
 .pdf-control:disabled {
@@ -3075,7 +3116,7 @@ dialog.modal::backdrop {
   width: 1px;
   height: 20px;
   margin: 0 4px;
-  background: rgba(244, 234, 212, 0.14);
+  background: color-mix(in srgb, var(--reader-ink) 14%, transparent);
 }
 
 .pdf-page-input {
@@ -3084,7 +3125,7 @@ dialog.modal::backdrop {
   gap: 5px;
   height: 36px;
   padding: 0 6px;
-  color: rgba(244, 234, 212, 0.65);
+  color: color-mix(in srgb, var(--reader-ink) 65%, transparent);
   font-size: 0.73rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -3094,18 +3135,18 @@ dialog.modal::backdrop {
   width: 34px;
   height: 28px;
   padding: 0 4px;
-  color: #fff6e8;
+  color: var(--reader-ink-strong);
   font-size: 0.78rem;
   font-weight: 600;
   text-align: center;
-  background: rgba(244, 234, 212, 0.06);
-  border: 1px solid rgba(244, 234, 212, 0.16);
+  background: color-mix(in srgb, var(--reader-ink) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 16%, transparent);
   border-radius: 8px;
   outline: none;
 }
 
 .pdf-page-input input:focus {
-  background: rgba(244, 234, 212, 0.12);
+  background: color-mix(in srgb, var(--reader-ink) 12%, transparent);
   border-color: var(--gold);
 }
 
@@ -3115,14 +3156,14 @@ dialog.modal::backdrop {
   gap: 5px;
   height: 36px;
   padding: 0 8px;
-  color: rgba(244, 234, 212, 0.65);
+  color: color-mix(in srgb, var(--reader-ink) 65%, transparent);
   font-size: 0.73rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .pdf-page-range strong {
-  color: #fff6e8;
+  color: var(--reader-ink-strong);
   font-size: 0.78rem;
   font-weight: 650;
 }
@@ -3134,7 +3175,7 @@ dialog.modal::backdrop {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(22, 17, 13, 0.86);
+  background: var(--reader-control-background);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -3146,10 +3187,10 @@ dialog.modal::backdrop {
   gap: 10px;
   width: min(370px, 100%);
   padding: 30px 28px;
-  color: #f2e7d5;
+  color: var(--reader-ink);
   text-align: center;
-  background: rgba(36, 28, 21, 0.82);
-  border: 1px solid rgba(244, 234, 212, 0.12);
+  background: var(--reader-elevated-background);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 12%, transparent);
   border-radius: 20px;
   box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
 }
@@ -3170,7 +3211,7 @@ dialog.modal::backdrop {
   height: 4px;
   margin-top: 8px;
   overflow: hidden;
-  background: rgba(244, 234, 212, 0.14);
+  background: color-mix(in srgb, var(--reader-ink) 14%, transparent);
   border-radius: 999px;
 }
 
@@ -3183,14 +3224,14 @@ dialog.modal::backdrop {
 }
 
 .pdf-overlay__hint {
-  color: rgba(244, 234, 212, 0.5);
+  color: color-mix(in srgb, var(--reader-ink) 50%, transparent);
   font-size: 0.72rem;
   letter-spacing: 0.03em;
 }
 
 .pdf-overlay__card--error p {
   margin: 2px 0 8px;
-  color: rgba(244, 234, 212, 0.7);
+  color: color-mix(in srgb, var(--reader-ink) 70%, transparent);
   font-size: 0.85rem;
   line-height: 1.6;
 }
@@ -3210,9 +3251,7 @@ dialog.modal::backdrop {
   min-height: 0;
   padding: clamp(22px, 4vw, 44px) clamp(14px, 4vw, 32px) 80px;
   overflow-y: auto;
-  background:
-    radial-gradient(1100px 500px at 50% -10%, rgba(93, 66, 42, 0.45), transparent 65%),
-    #1d1712;
+  background: transparent;
 }
 
 .reader-paper {
@@ -3221,10 +3260,10 @@ dialog.modal::backdrop {
   margin: 0 auto;
   padding: clamp(30px, 6vw, 70px) clamp(24px, 6vw, 76px) clamp(28px, 4vw, 46px);
   color: var(--ink);
-  background-color: #fdf8ee;
+  background-color: var(--paper);
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 220px),
-    radial-gradient(100% 60% at 100% 100%, rgba(224, 206, 177, 0.22), transparent 60%);
+    linear-gradient(180deg, var(--page-upper-glow), transparent 220px),
+    radial-gradient(100% 60% at 100% 100%, var(--page-corner-tint), transparent 60%);
   border-radius: 5px;
   box-shadow:
     0 35px 80px -25px rgba(0, 0, 0, 0.75),
@@ -3238,7 +3277,11 @@ dialog.modal::backdrop {
   bottom: 0;
   left: 0;
   width: 6px;
-  background: linear-gradient(180deg, rgba(122, 84, 48, 0.24), rgba(122, 84, 48, 0.08));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ink) 22%, transparent),
+    color-mix(in srgb, var(--ink) 8%, transparent)
+  );
   border-radius: 5px 0 0 5px;
   pointer-events: none;
 }
@@ -3351,7 +3394,7 @@ dialog.modal::backdrop {
   font-family: var(--font-ui);
   font-size: 0.68rem;
   font-weight: 650;
-  background: rgba(63, 45, 28, 0.05);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   border: 1px solid var(--line);
   border-radius: 999px;
 }
@@ -3377,7 +3420,7 @@ dialog.modal::backdrop {
   font-family: var(--font-ui);
   font-size: 0.72rem;
   font-weight: 650;
-  background: rgba(63, 45, 28, 0.06);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
@@ -3403,7 +3446,7 @@ dialog.modal::backdrop {
   padding: 1px 5px;
   font-family: var(--font-ui);
   font-size: 0.68rem;
-  background: rgba(63, 45, 28, 0.07);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   border-radius: 4px;
 }
 
@@ -3438,7 +3481,7 @@ dialog.modal::backdrop {
   height: 52px;
   margin-bottom: 14px;
   color: var(--forest);
-  background: rgba(32, 58, 48, 0.08);
+  background: color-mix(in srgb, var(--forest) 8%, transparent);
   border-radius: 50%;
 }
 
@@ -3452,7 +3495,7 @@ dialog.modal::backdrop {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: rgba(63, 45, 28, 0.05);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -3460,6 +3503,23 @@ dialog.modal::backdrop {
 /* Print-only book rendering used by PDF export */
 
 .print-document {
+  --ink: #2c2218;
+  --ink-soft: #635446;
+  --ink-faint: #8a7b69;
+  --line: rgba(63, 45, 28, 0.13);
+  --line-strong: rgba(63, 45, 28, 0.24);
+  --forest: #203a30;
+  --forest-deep: #142a21;
+  --forest-soft: #3b5f4f;
+  --terracotta: #b4552f;
+  --terracotta-deep: #8f3f1e;
+  --gold: #bd9558;
+  --gold-soft: #e3cc9f;
+  --gold-pale: #f5ead5;
+  --danger: #a33a2b;
+  --danger-deep: #84291d;
+  --paper: #fffdf8;
+  --surface: #fffbf4;
   color: var(--ink);
   background: #fff;
 }
@@ -3489,6 +3549,10 @@ dialog.modal::backdrop {
   html,
   body {
     background: #fff !important;
+  }
+
+  .theme-atmosphere {
+    display: none !important;
   }
 
   .print-document {
@@ -3525,7 +3589,7 @@ dialog.modal::backdrop {
   position: sticky;
   top: 0;
   z-index: 60;
-  background: rgba(244, 237, 225, 0.9);
+  background: var(--header-background);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(16px) saturate(1.1);
   -webkit-backdrop-filter: blur(16px) saturate(1.1);
@@ -3568,7 +3632,7 @@ dialog.modal::backdrop {
 
 .writer-back:hover {
   color: var(--ink);
-  background: rgba(63, 45, 28, 0.07);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 .writer-top__divider {
@@ -3607,11 +3671,11 @@ dialog.modal::backdrop {
 }
 
 .save-state--saved {
-  color: #4d6b50;
+  color: var(--success);
 }
 
 .save-state--dirty {
-  color: #98682c;
+  color: var(--warning);
 }
 
 .save-state--saving {
@@ -3662,7 +3726,7 @@ dialog.modal::backdrop {
   gap: 3px 0;
   margin-bottom: 18px;
   padding: 8px 10px;
-  background: rgba(255, 252, 246, 0.94);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow:
@@ -3713,17 +3777,17 @@ dialog.modal::backdrop {
 
 .tool-btn:hover:not(:disabled) {
   color: var(--ink);
-  background: rgba(63, 45, 28, 0.075);
+  background: color-mix(in srgb, var(--ink) 7.5%, transparent);
 }
 
 .tool-btn.is-active {
   color: var(--forest);
-  background: rgba(32, 58, 48, 0.1);
+  background: color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .tool-btn.is-open {
   color: var(--ink);
-  background: rgba(63, 45, 28, 0.09);
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
 .tool-btn:disabled {
@@ -3768,12 +3832,12 @@ dialog.modal::backdrop {
 
 .tool-select:hover {
   color: var(--ink);
-  background: rgba(63, 45, 28, 0.06);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 .tool-select:focus-visible {
-  background: #fffdf8;
-  border-color: rgba(32, 58, 48, 0.45);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--forest) 45%, transparent);
   outline: none;
 }
 
@@ -3830,7 +3894,7 @@ dialog.modal::backdrop {
   z-index: 70;
   width: 214px;
   padding: 12px;
-  background: #fffcf6;
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   box-shadow: 0 22px 50px -16px rgba(50, 34, 18, 0.4);
@@ -3855,7 +3919,7 @@ dialog.modal::backdrop {
   padding: 0;
   overflow: hidden;
   background: #fff;
-  border: 1px solid rgba(63, 45, 28, 0.13);
+  border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
   border-radius: 8px;
   transition:
     transform 0.15s ease,
@@ -3876,7 +3940,7 @@ dialog.modal::backdrop {
 .color-swatch.is-selected {
   border-color: transparent;
   box-shadow:
-    0 0 0 2px #fffcf6,
+    0 0 0 2px var(--surface),
     0 0 0 4px var(--forest);
 }
 
@@ -3934,7 +3998,7 @@ dialog.modal::backdrop {
 
 .color-popover__reset:hover {
   color: var(--ink);
-  background: rgba(63, 45, 28, 0.06);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 /* Manuscript head and page stack */
@@ -3966,13 +4030,13 @@ dialog.modal::backdrop {
 }
 
 .writer-title::placeholder {
-  color: rgba(93, 77, 60, 0.35);
+  color: color-mix(in srgb, var(--ink-soft) 40%, transparent);
   font-style: italic;
   font-weight: 400;
 }
 
 .writer-title:focus {
-  border-bottom-color: rgba(189, 149, 88, 0.45);
+  border-bottom-color: color-mix(in srgb, var(--gold) 45%, transparent);
 }
 
 .writer-title.has-error {
@@ -4004,7 +4068,7 @@ dialog.modal::backdrop {
 }
 
 .writer-author::placeholder {
-  color: rgba(93, 77, 60, 0.4);
+  color: color-mix(in srgb, var(--ink-soft) 45%, transparent);
 }
 
 .writer-author:focus {
@@ -4027,7 +4091,7 @@ dialog.modal::backdrop {
   padding: 2px 0 26px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-color: rgba(63, 45, 28, 0.2) transparent;
+  scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
 }
 
 .writer-editor-wrap {
@@ -4047,8 +4111,8 @@ dialog.modal::backdrop {
   gap: 2px;
   padding: 6px;
   color: var(--ink);
-  background: rgba(255, 252, 246, 0.94);
-  border: 1px solid rgba(63, 45, 28, 0.16);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   border-radius: 14px;
   box-shadow:
     0 16px 36px -16px rgba(50, 34, 18, 0.45),
@@ -4075,7 +4139,7 @@ dialog.modal::backdrop {
 
 .writer-page-nav__btn:hover:not(:disabled) {
   color: var(--forest);
-  background: rgba(32, 58, 48, 0.07);
+  background: color-mix(in srgb, var(--forest) 7%, transparent);
 }
 
 .writer-page-nav__btn:disabled {
@@ -4093,14 +4157,14 @@ dialog.modal::backdrop {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  background: rgba(63, 45, 28, 0.05);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   border: 1px solid var(--line);
   border-radius: 8px;
   outline: none;
 }
 
 .writer-page-nav__field input:focus {
-  background: #fffdf8;
+  background: var(--surface);
   border-color: var(--gold);
 }
 
@@ -4201,10 +4265,10 @@ dialog.modal::backdrop {
   font-family: var(--font-ui);
   font-size: 0.65rem;
   font-weight: 700;
-  background: rgba(255, 252, 245, 0.7);
+  background: var(--surface-soft);
   border: 1px solid var(--line-strong);
   border-radius: 5px;
-  box-shadow: 0 1px 0 rgba(63, 45, 28, 0.15);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 15%, transparent);
 }
 
 /* Writer aside */
@@ -4277,7 +4341,7 @@ dialog.modal::backdrop {
   font-size: 0.74rem;
   font-weight: 650;
   text-align: left;
-  background: rgba(255, 252, 245, 0.52);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 10px;
   transition:
@@ -4286,15 +4350,15 @@ dialog.modal::backdrop {
 }
 
 .cover-theme:hover {
-  background: rgba(255, 252, 245, 0.9);
-  border-color: rgba(63, 45, 28, 0.24);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
 }
 
 .cover-theme.is-active {
   color: var(--ink);
-  background: rgba(32, 58, 48, 0.06);
+  background: color-mix(in srgb, var(--forest) 6%, transparent);
   border-color: var(--forest);
-  box-shadow: 0 0 0 2px rgba(32, 58, 48, 0.08);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--forest) 8%, transparent);
 }
 
 .cover-theme__swatch {
@@ -4374,7 +4438,7 @@ dialog.modal::backdrop {
   padding: 8px 10px;
   color: var(--ink);
   text-align: left;
-  background: rgba(255, 252, 245, 0.72);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 10px;
   transition:
@@ -4384,22 +4448,22 @@ dialog.modal::backdrop {
 }
 
 .page-size-option:hover {
-  background: #fffdf8;
+  background: var(--surface);
   border-color: var(--line-strong);
 }
 
 .page-size-option.is-active {
-  background: #fffdf8;
+  background: var(--surface);
   border-color: var(--forest);
-  box-shadow: 0 0 0 3px rgba(32, 58, 48, 0.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 8%, transparent);
 }
 
 .page-size-option__sheet {
   display: block;
   flex: none;
   align-self: center;
-  background: linear-gradient(180deg, #fffdf8, #f5eee0);
-  border: 1px solid rgba(63, 45, 28, 0.22);
+  background: linear-gradient(180deg, var(--surface), var(--surface-soft));
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   border-radius: 2px;
   box-shadow: 0 2px 4px rgba(50, 34, 18, 0.12);
 }
@@ -4472,7 +4536,7 @@ dialog.modal::backdrop {
   gap: 3px;
   height: 30px;
   padding: 0 6px 0 4px;
-  background: #fffdf8;
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   transition:
@@ -4482,7 +4546,7 @@ dialog.modal::backdrop {
 
 .spacing-control__field:focus-within {
   border-color: var(--forest);
-  box-shadow: 0 0 0 3px rgba(32, 58, 48, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .spacing-control__input {
@@ -4522,7 +4586,7 @@ dialog.modal::backdrop {
 
 .spacing-control__reset:hover:not(:disabled) {
   color: var(--forest);
-  background: rgba(32, 58, 48, 0.07);
+  background: color-mix(in srgb, var(--forest) 7%, transparent);
 }
 
 .spacing-control__reset:disabled {
@@ -4547,8 +4611,8 @@ dialog.modal::backdrop {
     90deg,
     var(--forest-soft) 0%,
     var(--forest-soft) var(--fill, 50%),
-    rgba(63, 45, 28, 0.14) var(--fill, 50%),
-    rgba(63, 45, 28, 0.14) 100%
+    color-mix(in srgb, var(--ink) 14%, transparent) var(--fill, 50%),
+    color-mix(in srgb, var(--ink) 14%, transparent) 100%
   );
   border-radius: 999px;
 }
@@ -4558,7 +4622,7 @@ dialog.modal::backdrop {
   height: 16px;
   margin-top: -6px;
   background: var(--forest);
-  border: 2px solid #fffdf8;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   box-shadow: 0 2px 6px rgba(20, 45, 34, 0.4);
   appearance: none;
@@ -4568,7 +4632,7 @@ dialog.modal::backdrop {
 .spacing-slider::-moz-range-track {
   width: 100%;
   height: 4px;
-  background: rgba(63, 45, 28, 0.14);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
   border-radius: 999px;
 }
 
@@ -4582,7 +4646,7 @@ dialog.modal::backdrop {
   width: 13px;
   height: 13px;
   background: var(--forest);
-  border: 2px solid #fffdf8;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   box-shadow: 0 2px 6px rgba(20, 45, 34, 0.4);
 }
@@ -4593,13 +4657,13 @@ dialog.modal::backdrop {
 
 .spacing-slider:focus-visible::-webkit-slider-thumb {
   box-shadow:
-    0 0 0 4px rgba(32, 58, 48, 0.18),
+    0 0 0 4px color-mix(in srgb, var(--forest) 18%, transparent),
     0 2px 6px rgba(20, 45, 34, 0.4);
 }
 
 .spacing-slider:focus-visible::-moz-range-thumb {
   box-shadow:
-    0 0 0 4px rgba(32, 58, 48, 0.18),
+    0 0 0 4px color-mix(in srgb, var(--forest) 18%, transparent),
     0 2px 6px rgba(20, 45, 34, 0.4);
 }
 
@@ -4621,10 +4685,6 @@ dialog.modal::backdrop {
   place-items: center;
   min-height: 100dvh;
   padding: 24px;
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(1000px 560px at 82% -8%, rgba(255, 250, 238, 0.92), transparent 62%),
-    linear-gradient(180deg, #f3ecdf 0%, #eee4d5 100%);
 }
 
 .writer-gate__card {
@@ -4635,7 +4695,7 @@ dialog.modal::backdrop {
   width: min(470px, 100%);
   padding: 38px 30px;
   text-align: center;
-  background: rgba(255, 252, 245, 0.72);
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 22px;
   box-shadow: var(--shadow-md);
@@ -4651,8 +4711,8 @@ dialog.modal::backdrop {
   width: 58px;
   height: 58px;
   color: var(--terracotta-deep);
-  background: rgba(189, 149, 88, 0.14);
-  border: 1px solid rgba(189, 149, 88, 0.25);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
   border-radius: 50%;
 }
 
@@ -4733,6 +4793,382 @@ dialog.modal::backdrop {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme picker and background atmospheres                            */
+/* ------------------------------------------------------------------ */
+
+.theme-trigger--reader,
+.theme-trigger--writer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  border-radius: 999px;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.theme-trigger--reader {
+  width: 32px;
+  height: 32px;
+  color: color-mix(in srgb, var(--reader-ink) 80%, transparent);
+  background: color-mix(in srgb, var(--reader-ink) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 16%, transparent);
+}
+
+.theme-trigger--reader:hover {
+  color: var(--reader-ink-strong);
+  background: color-mix(in srgb, var(--reader-ink) 10%, transparent);
+  border-color: color-mix(in srgb, var(--reader-ink) 26%, transparent);
+}
+
+.theme-trigger--writer {
+  width: 40px;
+  height: 40px;
+  color: var(--ink-soft);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-trigger--writer:hover {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.theme-dialog-modal {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.theme-dialog {
+  max-height: min(88vh, 780px);
+  padding: 26px 24px 22px;
+  overflow-y: auto;
+}
+
+.theme-dialog h2 {
+  margin-bottom: 8px;
+}
+
+.theme-dialog .theme-dialog__lead {
+  margin: 0 0 18px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+.theme-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.theme-option:hover {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.theme-option.is-active {
+  background: var(--surface);
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 10%, transparent);
+}
+
+.theme-option__preview {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 46px;
+  overflow: hidden;
+  background-color: var(--preview-bg);
+  background-image: radial-gradient(
+    80px 46px at 88% 0%,
+    color-mix(in srgb, var(--preview-gold) 32%, transparent),
+    transparent 70%
+  );
+  border: 1px solid color-mix(in srgb, var(--preview-ink) 18%, transparent);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--preview-paper) 24%, transparent);
+}
+
+.theme-option__preview-page {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  bottom: -7px;
+  left: 28px;
+  background: var(--preview-paper);
+  border: 1px solid color-mix(in srgb, var(--preview-ink) 10%, transparent);
+  border-radius: 3px;
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.35);
+}
+
+.theme-option__preview-page::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  left: 7px;
+  height: 2px;
+  background: color-mix(in srgb, var(--preview-ink) 26%, transparent);
+  border-radius: 2px;
+  box-shadow:
+    0 6px 0 color-mix(in srgb, var(--preview-ink) 20%, transparent),
+    0 12px 0 color-mix(in srgb, var(--preview-ink) 16%, transparent);
+}
+
+.theme-option__preview-accent {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  width: 7px;
+  height: 7px;
+  background: var(--preview-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--preview-accent) 20%, transparent);
+}
+
+.theme-option__preview--petals .theme-option__preview-accent {
+  background: var(--preview-gold);
+  border-radius: 70% 20% 70% 20%;
+}
+
+.theme-option__preview--rain .theme-option__preview-accent {
+  width: 2px;
+  height: 13px;
+  background: var(--preview-accent);
+  border-radius: 999px;
+  box-shadow: 8px 3px 0 color-mix(in srgb, var(--preview-accent) 60%, transparent);
+}
+
+.theme-option__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.theme-option__text strong {
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.theme-option__text small {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.theme-option__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--forest);
+}
+
+.theme-motion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.theme-motion__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.theme-motion__copy strong {
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.theme-motion__copy small {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.theme-motion__switch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  background: color-mix(in srgb, var(--ink) 15%, transparent);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.theme-motion__switch > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 0.18s ease;
+}
+
+.theme-motion__switch.is-on {
+  background: var(--forest);
+  border-color: var(--forest);
+}
+
+.theme-motion__switch.is-on > span {
+  background: var(--on-primary);
+  transform: translateX(18px);
+}
+
+.theme-motion__switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.theme-dialog .theme-dialog__note {
+  margin: 0;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.theme-dialog > .theme-dialog__note {
+  margin-top: 10px;
+}
+
+.theme-dialog .modal__actions {
+  margin-top: 20px;
+}
+
+/* Background particles sit behind the app chrome, over the themed body
+   backdrop, and below all interactive content. */
+.theme-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.theme-petal {
+  position: absolute;
+  top: -10vh;
+  display: block;
+  animation:
+    themePetalFall var(--petal-duration) linear var(--petal-delay) infinite,
+    themePetalSpin var(--petal-duration) linear var(--petal-delay) infinite;
+  filter: drop-shadow(0 3px 3px rgba(100, 45, 65, 0.12));
+  will-change: translate, rotate, opacity;
+}
+
+.theme-petal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes themePetalFall {
+  0% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--petal-opacity);
+  }
+  25% {
+    translate: var(--petal-x-quarter) 24vh;
+  }
+  50% {
+    translate: var(--petal-x-half) 52vh;
+  }
+  75% {
+    translate: var(--petal-x-three-quarter) 80vh;
+  }
+  92% {
+    opacity: var(--petal-opacity);
+  }
+  100% {
+    translate: var(--petal-x-end) 112vh;
+    opacity: 0;
+  }
+}
+
+@keyframes themePetalSpin {
+  from {
+    rotate: var(--petal-start-rotate);
+  }
+  to {
+    rotate: var(--petal-end-rotate);
+  }
+}
+
+.theme-rain-streak {
+  position: absolute;
+  display: block;
+  border-radius: 999px;
+  opacity: var(--rain-opacity);
+  rotate: var(--rain-angle);
+  animation: themeRainFall var(--rain-duration) linear var(--rain-delay) infinite;
+  will-change: translate;
+}
+
+@keyframes themeRainFall {
+  0% {
+    translate: 0 0;
+  }
+  100% {
+    translate: var(--rain-drift) 140vh;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -5065,6 +5501,56 @@ dialog.modal::backdrop {
 
   .site-header__actions {
     gap: 6px;
+  }
+}
+
+
+@media (max-width: 620px) {
+  .theme-trigger--writer {
+    width: 36px;
+    height: 36px;
+  }
+  .theme-dialog {
+    padding: 22px 18px 18px;
+  }
+  .theme-option__preview {
+    width: 64px;
+    height: 42px;
+  }
+}
+
+@media (max-width: 620px) {
+  .writer-top__right {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Leave the status icon visible and keep the label in the live region for
+     assistive tech, while reclaiming space for the theme and save controls. */
+  .save-state {
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .site-header .btn-label--short {
+    display: none;
+  }
+
+  .writer-back {
+    padding: 8px;
+  }
+
+  .writer-back span {
+    display: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .theme-trigger--writer {
+    display: none;
   }
 }
 

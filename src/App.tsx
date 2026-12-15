@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from './hooks/useToast';
 import LibraryPage from './pages/LibraryPage';
 import NotFoundPage from './pages/NotFoundPage';
 import { BrandMark } from './components/Brand';
+import { ThemeAtmosphere } from './components/ThemeAtmosphere';
+import { ThemeProvider } from './hooks/useTheme';
 
 // The editor and the PDF reader are only loaded when they are needed, so the
 // library opens quickly.
@@ -21,6 +23,23 @@ function ScrollToTop() {
   return null;
 }
 
+function ReaderSurface() {
+  const { pathname } = useLocation();
+
+  useLayoutEffect(() => {
+    if (pathname.startsWith('/read/')) {
+      document.body.dataset.surface = 'reader';
+    } else {
+      delete document.body.dataset.surface;
+    }
+    return () => {
+      delete document.body.dataset.surface;
+    };
+  }, [pathname]);
+
+  return null;
+}
+
 function RouteFallback() {
   return (
     <div className="route-fallback" role="status" aria-live="polite">
@@ -32,18 +51,22 @@ function RouteFallback() {
 
 export default function App() {
   return (
-    <ToastProvider>
-      <ScrollToTop />
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route path="/" element={<LibraryPage />} />
-          <Route path="/read/:id" element={<ReaderPage />} />
-          <Route path="/write" element={<WriterPage />} />
-          <Route path="/write/:id" element={<WriterPage />} />
-          <Route path="/print/:id" element={<PrintPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </Suspense>
-    </ToastProvider>
+    <ThemeProvider>
+      <ReaderSurface />
+      <ThemeAtmosphere />
+      <ToastProvider>
+        <ScrollToTop />
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<LibraryPage />} />
+            <Route path="/read/:id" element={<ReaderPage />} />
+            <Route path="/write" element={<WriterPage />} />
+            <Route path="/write/:id" element={<WriterPage />} />
+            <Route path="/print/:id" element={<PrintPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }

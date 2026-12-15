@@ -36,6 +36,7 @@ import {
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { libraryHref } from '../lib/libraryRoutes';
 import { PdfReader, type AnnotationJumpTarget } from '../components/PdfReader';
+import { ThemePicker } from '../components/ThemePicker';
 import { NotesPanel } from '../components/NotesPanel';
 import {
   loadPdfViewMode,
@@ -213,6 +214,7 @@ export default function ReaderPage() {
         </div>
 
         <div className="reader-top__actions">
+          <ThemePicker variant="reader" />
           {book.kind === 'written' ? (
             <Link to={`/write/${book.id}`} className="reader-btn reader-btn--accent">
               <Pencil size={15} aria-hidden="true" />

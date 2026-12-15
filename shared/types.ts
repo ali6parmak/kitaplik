@@ -146,7 +146,6 @@ export const WRITER_PAGE_LAYOUT = {
   contentMarginTop: 10,
   contentMarginBottom: 10,
   footerLineHeight: 13,
-  gapBackground: '#f2eadc',
 } as const;
 
 /** Print margins that mirror the pagination extension's header/footer areas. */

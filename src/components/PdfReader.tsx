@@ -71,6 +71,53 @@ interface SelectionTarget {
   toolbar: { left: number; top: number };
 }
 
+const SELECTION_TOOLBAR_WIDTH = 244;
+const SELECTION_TOOLBAR_HEIGHT = 44;
+const SELECTION_TOOLBAR_GAP = 8;
+const SELECTION_TOOLBAR_MARGIN = 12;
+const SELECTION_TOOLBAR_TOP_INSET = 76;
+
+function pdfPageFromNode(node: Node | null): HTMLElement | null {
+  const element = node instanceof Element ? node : (node?.parentElement ?? null);
+  return element?.closest<HTMLElement>('.pdf-page') ?? null;
+}
+
+function selectionToolbarPosition(bounds: DOMRect): { left: number; top: number } {
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const center = bounds.left + bounds.width / 2;
+  const maxLeft = Math.max(
+    SELECTION_TOOLBAR_MARGIN,
+    viewportWidth - SELECTION_TOOLBAR_WIDTH - SELECTION_TOOLBAR_MARGIN,
+  );
+  const left = Math.min(
+    maxLeft,
+    Math.max(SELECTION_TOOLBAR_MARGIN, center - SELECTION_TOOLBAR_WIDTH / 2),
+  );
+
+  // Touch browsers usually draw their native text menu above the selection,
+  // so place ours below it when there is room. A mouse-driven toolbar prefers
+  // the space above the selection.
+  const preferBelow = window.matchMedia('(pointer: coarse)').matches;
+  const fitsAbove =
+    bounds.top - SELECTION_TOOLBAR_GAP - SELECTION_TOOLBAR_HEIGHT >=
+    SELECTION_TOOLBAR_TOP_INSET;
+  const fitsBelow =
+    bounds.bottom + SELECTION_TOOLBAR_GAP + SELECTION_TOOLBAR_HEIGHT <=
+    viewportHeight - SELECTION_TOOLBAR_MARGIN;
+  const placeAbove = preferBelow ? !fitsBelow && fitsAbove : fitsAbove || !fitsBelow;
+  const rawTop = placeAbove
+    ? bounds.top - SELECTION_TOOLBAR_HEIGHT - SELECTION_TOOLBAR_GAP
+    : bounds.bottom + SELECTION_TOOLBAR_GAP;
+  const maxTop = Math.max(
+    SELECTION_TOOLBAR_TOP_INSET,
+    viewportHeight - SELECTION_TOOLBAR_HEIGHT - SELECTION_TOOLBAR_MARGIN,
+  );
+  const top = Math.min(maxTop, Math.max(SELECTION_TOOLBAR_TOP_INSET, rawTop));
+
+  return { left, top };
+}
+
 interface NoteTarget {
   pageNumber: number;
   text: string;
@@ -623,6 +670,12 @@ export function PdfReader({
 
   useEffect(() => {
     setSelectionTarget(null);
+  }, [viewMode]);
+
+  useEffect(() => {
+    // Continuous scrolling can move to another page without the user leaving
+    // the text selection. Keep the toolbar there until an actual click.
+    if (viewMode !== 'continuous') setSelectionTarget(null);
   }, [page, viewMode]);
 
   const captureSelection = useCallback(() => {
@@ -639,12 +692,8 @@ export function PdfReader({
     }
 
     const range = selection.getRangeAt(0);
-    const pageFromNode = (node: Node | null): HTMLElement | null => {
-      const element = node instanceof Element ? node : (node?.parentElement ?? null);
-      return element?.closest<HTMLElement>('.pdf-page') ?? null;
-    };
-    const startPage = pageFromNode(range.startContainer);
-    const endPage = pageFromNode(range.endContainer);
+    const startPage = pdfPageFromNode(range.startContainer);
+    const endPage = pdfPageFromNode(range.endContainer);
     if (!startPage || startPage !== endPage) {
       setSelectionTarget(null);
       return;
@@ -692,23 +741,11 @@ export function PdfReader({
       return;
     }
 
-    const bounds = range.getBoundingClientRect();
-    const toolbarWidth = 244;
-    const center = bounds.left + bounds.width / 2;
-    const left = Math.min(
-      window.innerWidth - toolbarWidth - 12,
-      Math.max(12, center - toolbarWidth / 2),
-    );
-    const top =
-      bounds.top > 92
-        ? bounds.top - 52
-        : Math.min(window.innerHeight - 56, bounds.bottom + 12);
-
     setSelectionTarget({
       pageNumber,
       text: text.slice(0, MAX_ANNOTATION_TEXT_LENGTH),
       rects,
-      toolbar: { left, top },
+      toolbar: selectionToolbarPosition(range.getBoundingClientRect()),
     });
   }, []);
 
@@ -717,12 +754,37 @@ export function PdfReader({
       target instanceof Element &&
       Boolean(target.closest('.pdf-selection-toolbar, dialog'));
 
+    const handleOutsideClick = (event: Event) => {
+      if (isUiTarget(event.target)) return;
+      // Clicking words in the text layer is how new selections (double-click,
+      // drag) begin; captureSelection will decide whether to keep the toolbar.
+      const target = event.target;
+      const inPdfText =
+        target instanceof Element && Boolean(target.closest('.pdf-page .textLayer'));
+      if (inPdfText) return;
+      setSelectionTarget(null);
+      window.getSelection()?.removeAllRanges();
+    };
+
+    const gestureStart = { top: 0, left: 0, windowY: 0 };
     const handlePointerDown = (event: PointerEvent) => {
       if (isUiTarget(event.target)) return;
-      setSelectionTarget(null);
+      const stage = document.querySelector<HTMLElement>('.pdf-stage');
+      gestureStart.top = stage?.scrollTop ?? 0;
+      gestureStart.left = stage?.scrollLeft ?? 0;
+      gestureStart.windowY = window.scrollY;
     };
     const handlePointerUp = (event: PointerEvent) => {
       if (isUiTarget(event.target)) return;
+      const stage = document.querySelector<HTMLElement>('.pdf-stage');
+      // A touch/drag scroll should leave the selection (and its toolbar) alone.
+      // Only a click or a new text drag should trigger selection capture here.
+      const scrolled =
+        (stage !== null &&
+          (Math.abs(stage.scrollTop - gestureStart.top) > 1 ||
+            Math.abs(stage.scrollLeft - gestureStart.left) > 1)) ||
+        Math.abs(window.scrollY - gestureStart.windowY) > 1;
+      if (scrolled) return;
       window.setTimeout(captureSelection, 0);
     };
     const handleKeyUp = (event: KeyboardEvent) => {
@@ -749,20 +811,52 @@ export function PdfReader({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setSelectionTarget(null);
     };
-    const handleScroll = () => setSelectionTarget(null);
 
+    let positionFrame = 0;
+    const repositionToolbar = () => {
+      positionFrame = 0;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+
+      const range = selection.getRangeAt(0);
+      const startPage = pdfPageFromNode(range.startContainer);
+      const endPage = pdfPageFromNode(range.endContainer);
+      if (!startPage || startPage !== endPage) return;
+
+      const toolbar = selectionToolbarPosition(range.getBoundingClientRect());
+      setSelectionTarget((current) => {
+        if (!current) return current;
+        if (
+          Math.abs(current.toolbar.left - toolbar.left) < 0.5 &&
+          Math.abs(current.toolbar.top - toolbar.top) < 0.5
+        ) {
+          return current;
+        }
+        return { ...current, toolbar };
+      });
+    };
+    const handleScrollOrResize = () => {
+      if (positionFrame) return;
+      positionFrame = window.requestAnimationFrame(repositionToolbar);
+    };
+
+    window.addEventListener('click', handleOutsideClick, true);
     window.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('pointerup', handlePointerUp, true);
     window.addEventListener('keyup', handleKeyUp, true);
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
 
     return () => {
+      if (positionFrame) window.cancelAnimationFrame(positionFrame);
+      window.removeEventListener('click', handleOutsideClick, true);
       window.removeEventListener('pointerdown', handlePointerDown, true);
       window.removeEventListener('pointerup', handlePointerUp, true);
       window.removeEventListener('keyup', handleKeyUp, true);
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
     };
   }, [captureSelection]);
 

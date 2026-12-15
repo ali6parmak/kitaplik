@@ -78,6 +78,12 @@ The screenshots use temporary demo data.
   anchor colour. Notes get a small marker on the page. Highlight and note
   anchors are stored as page-relative rectangles, so they stay aligned when the
   zoom or view mode changes.
+- The selection toolbar survives scrolling and touch-swiping: it follows the
+  selected passage, pins to the top or bottom of the reader when the passage
+  scrolls out of view, and clears when you click elsewhere, press `Escape`,
+  pick an action, or leave the current page/view mode. On touch-first screens
+  it sits below the selection so it does not collide with the browser's own
+  selection menu above it.
 - **Notlar** in the reader top bar (with a count badge) opens a drawer grouped by
   page. It lists every highlight and note with its selected-text excerpt and
   full note text; clicking an entry jumps to that page and briefly flashes the

@@ -1,0 +1,47 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { ToastProvider } from './hooks/useToast';
+import LibraryPage from './pages/LibraryPage';
+import NotFoundPage from './pages/NotFoundPage';
+import { BrandMark } from './components/Brand';
+
+// The editor and the PDF reader are only loaded when they are needed, so the
+// library opens quickly.
+const ReaderPage = lazy(() => import('./pages/ReaderPage'));
+const WriterPage = lazy(() => import('./pages/WriterPage'));
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
+function RouteFallback() {
+  return (
+    <div className="route-fallback" role="status" aria-live="polite">
+      <BrandMark size={42} />
+      <span>Kitaplık hazırlanıyor…</span>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <ScrollToTop />
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/" element={<LibraryPage />} />
+          <Route path="/read/:id" element={<ReaderPage />} />
+          <Route path="/write" element={<WriterPage />} />
+          <Route path="/write/:id" element={<WriterPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+    </ToastProvider>
+  );
+}

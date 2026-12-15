@@ -1,0 +1,515 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { access, open, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import express, {
+  type ErrorRequestHandler,
+  type NextFunction,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express';
+import multer from 'multer';
+import {
+  COVER_DIR,
+  DATA_FILE,
+  DIST_DIR,
+  PDF_DIR,
+  ensureDataDirs,
+} from './paths';
+import {
+  DEFAULT_COVER_COLOR,
+  type BookDetail,
+  type CoverColor,
+  isCoverColor,
+  type UploadResult,
+} from '../shared/types';
+import { LibraryStore, toBookDetail, toBookMeta, type StoredBook } from './store';
+import { cleanLine, sanitizeBookContent } from './content';
+import { inspectPdf, PdfInspectionError, renderPdfCover } from './pdf-tools';
+
+const PORT = Number.parseInt(process.env.PORT ?? '', 10) || 3001;
+const HOST = process.env.HOST?.trim() || '127.0.0.1';
+
+const MAX_PDF_BYTES = 200 * 1024 * 1024;
+const MAX_PDFS_PER_UPLOAD = 20;
+const MAX_WRITTEN_CONTENT_CHARS = 1_500_000;
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'HttpError';
+  }
+}
+
+type AsyncRoute = (req: Request, res: Response, next: NextFunction) => Promise<void>;
+
+function asyncRoute(handler: AsyncRoute): RequestHandler {
+  return (req, res, next) => {
+    handler(req, res, next).catch(next);
+  };
+}
+
+function cleanTitle(value: unknown): string {
+  if (typeof value !== 'string') throw new HttpError(400, 'Kitabına bir isim ver.');
+  const title = cleanLine(value, 180);
+  if (!title) throw new HttpError(400, 'Kitabına bir isim ver.');
+  return title;
+}
+
+function cleanAuthor(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw new HttpError(400, 'Yazar adı geçerli bir metin olmalı.');
+  return cleanLine(value, 120);
+}
+
+function cleanCoverColor(value: unknown): CoverColor {
+  if (value === undefined || value === null) return DEFAULT_COVER_COLOR;
+  if (!isCoverColor(value)) throw new HttpError(400, 'Bu kapak rengi bilinmiyor.');
+  return value;
+}
+
+function cleanWrittenContent(value: unknown): string {
+  if (typeof value !== 'string') throw new HttpError(400, 'Kitap metni geçerli bir metin olmalı.');
+  if (value.length > MAX_WRITTEN_CONTENT_CHARS) {
+    throw new HttpError(413, 'Kitap metni çok büyük. Biraz kısaltıp tekrar dene.');
+  }
+  return sanitizeBookContent(value);
+}
+
+function expectObjectBody(req: Request): Record<string, unknown> {
+  const body: unknown = req.body;
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new HttpError(400, 'İstek gövdesi geçersiz.');
+  }
+  return body as Record<string, unknown>;
+}
+
+function safeName(name: string): string {
+  return path.basename(name);
+}
+
+function bookIdFrom(req: Request): string {
+  const value = req.params.id;
+  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
+}
+
+async function hasPdfHeader(filePath: string): Promise<boolean> {
+  const handle = await open(filePath, 'r');
+  try {
+    const buffer = Buffer.alloc(1024);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    return buffer.subarray(0, bytesRead).includes(Buffer.from('%PDF-', 'latin1'));
+  } finally {
+    await handle.close();
+  }
+}
+
+function imageExtension(buffer: Buffer): 'jpg' | 'png' | 'webp' | null {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'jpg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('latin1') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('latin1') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+ensureDataDirs();
+const store = new LibraryStore(DATA_FILE);
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '4mb' }));
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, callback) => callback(null, PDF_DIR),
+    filename: (_req, _file, callback) => callback(null, `${randomUUID()}.pdf`),
+  }),
+  defParamCharset: 'utf8',
+  limits: { fileSize: MAX_PDF_BYTES, files: MAX_PDFS_PER_UPLOAD },
+  fileFilter: (_req, file, callback) => {
+    const looksLikePdf = /\.pdf$/i.test(file.originalname) || file.mimetype === 'application/pdf';
+    if (!looksLikePdf) {
+      callback(new HttpError(400, `“${cleanLine(file.originalname, 80)}” bir PDF değil.`));
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, name: 'kitaplik' });
+});
+
+app.get('/api/books', (_req, res) => {
+  res.json({ books: store.list().map(toBookMeta) });
+});
+
+app.get(
+  '/api/books/:id',
+  asyncRoute(async (req, res) => {
+    const book = store.get(bookIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    res.json({ book: toBookDetail(book) });
+  }),
+);
+
+app.post(
+  '/api/books/upload',
+  upload.array('files', MAX_PDFS_PER_UPLOAD),
+  asyncRoute(async (req, res) => {
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    if (files.length === 0) throw new HttpError(400, 'Yüklenecek bir PDF seç');
+
+    const created: BookDetail[] = [];
+    const errors: UploadResult['errors'] = [];
+
+    for (const file of files) {
+      const originalFilename = cleanLine(file.originalname, 255) || 'belge.pdf';
+      const fallbackTitle =
+        cleanLine(originalFilename.replace(/\.pdf$/i, '').replace(/[_]+/g, ' '), 180) ||
+        'İsimsiz PDF';
+
+      try {
+        if (!(await hasPdfHeader(file.path))) {
+          throw new PdfInspectionError(
+            'Bu dosya geçerli bir PDF değil ya da bozuk.',
+            'unreadable',
+          );
+        }
+
+        const metadata = await inspectPdf(file.path);
+        const id = randomUUID();
+        const now = new Date().toISOString();
+        const coverName = `${id}.jpg`;
+        const hasCover = await renderPdfCover(file.path, path.join(COVER_DIR, id));
+
+        const book: StoredBook = {
+          id,
+          kind: 'pdf',
+          title: cleanLine(metadata.title ?? '', 180) || fallbackTitle,
+          author: cleanLine(metadata.author ?? '', 120),
+          coverColor: DEFAULT_COVER_COLOR,
+          createdAt: now,
+          updatedAt: now,
+          pdfFile: file.filename,
+          coverFile: hasCover ? coverName : null,
+          pageCount: metadata.pageCount,
+          currentPage: 1,
+          content: null,
+          originalFilename,
+        };
+
+        store.add(book);
+        created.push(toBookDetail(book));
+      } catch (error) {
+        await rm(file.path, { force: true }).catch(() => undefined);
+
+        if (error instanceof PdfInspectionError) {
+          errors.push({ filename: originalFilename, message: error.message });
+        } else {
+          console.error('[kitaplik] PDF yüklenemedi:', error);
+          errors.push({
+            filename: originalFilename,
+            message: 'Dosya işlenirken beklenmeyen bir sorun oluştu.',
+          });
+        }
+      }
+    }
+
+    const result: UploadResult = { books: created, errors };
+    res.json(result);
+  }),
+);
+
+app.post(
+  '/api/books',
+  asyncRoute(async (req, res) => {
+    const body = expectObjectBody(req);
+    const now = new Date().toISOString();
+
+    const book: StoredBook = {
+      id: randomUUID(),
+      kind: 'written',
+      title: cleanTitle(body.title),
+      author: cleanAuthor(body.author),
+      coverColor: cleanCoverColor(body.coverColor),
+      createdAt: now,
+      updatedAt: now,
+      content: cleanWrittenContent(body.content ?? ''),
+      pageCount: null,
+      currentPage: 1,
+      pdfFile: null,
+      coverFile: null,
+      originalFilename: null,
+    };
+
+    store.add(book);
+    res.status(201).json({ book: toBookDetail(book) });
+  }),
+);
+
+app.patch(
+  '/api/books/:id',
+  asyncRoute(async (req, res) => {
+    const book = store.get(bookIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    const body = expectObjectBody(req);
+
+    const changes: Partial<StoredBook> = {};
+
+    if ('title' in body) changes.title = cleanTitle(body.title);
+    if ('author' in body) changes.author = cleanAuthor(body.author);
+    if ('coverColor' in body) changes.coverColor = cleanCoverColor(body.coverColor);
+
+    if ('content' in body) {
+      if (book.kind !== 'written') {
+        throw new HttpError(400, 'Yalnızca kendi yazdığın kitapların metni düzenlenebilir.');
+      }
+      changes.content = cleanWrittenContent(body.content);
+    }
+
+    if ('currentPage' in body) {
+      if (book.kind !== 'pdf') {
+        throw new HttpError(400, 'Okuma ilerlemesi yalnızca PDF kitaplar için kaydedilir.');
+      }
+      const page = typeof body.currentPage === 'number' ? body.currentPage : Number.NaN;
+      if (!Number.isInteger(page) || page < 1) {
+        throw new HttpError(400, 'Geçersiz sayfa numarası.');
+      }
+      const highestPage = book.pageCount && book.pageCount > 0 ? book.pageCount : page;
+      changes.currentPage = Math.min(page, highestPage);
+    }
+
+    if ('pageCount' in body) {
+      if (book.kind !== 'pdf') {
+        throw new HttpError(400, 'Sayfa sayısı yalnızca PDF kitaplar için kaydedilir.');
+      }
+      const pageCount = typeof body.pageCount === 'number' ? body.pageCount : Number.NaN;
+      if (!Number.isInteger(pageCount) || pageCount < 1) {
+        throw new HttpError(400, 'Geçersiz sayfa sayısı.');
+      }
+      changes.pageCount = pageCount;
+    }
+
+    if (book.kind === 'pdf' && typeof changes.pageCount === 'number') {
+      const existingPage = changes.currentPage ?? book.currentPage ?? 1;
+      changes.currentPage = Math.min(existingPage, changes.pageCount);
+    }
+
+    if (Object.keys(changes).length === 0) {
+      throw new HttpError(400, 'Güncellenecek bir alan gönderilmedi.');
+    }
+
+    const updated = store.update(book.id, (current) => {
+      Object.assign(current, changes);
+      current.updatedAt = new Date().toISOString();
+    });
+
+    res.json({ book: toBookDetail(updated!) });
+  }),
+);
+
+app.delete(
+  '/api/books/:id',
+  asyncRoute(async (req, res) => {
+    const removed = store.remove(bookIdFrom(req));
+    if (!removed) throw new HttpError(404, 'Kitap bulunamadı.');
+
+    const filesToRemove = [removed.pdfFile, removed.coverFile].filter(
+      (name): name is string => typeof name === 'string' && name.length > 0,
+    );
+
+    for (const name of filesToRemove) {
+      const folder = name === removed.pdfFile ? PDF_DIR : COVER_DIR;
+      await rm(path.join(folder, safeName(name)), { force: true }).catch((error) => {
+        console.warn('[kitaplik] Dosya silinemedi:', name, error);
+      });
+    }
+
+    res.json({ ok: true });
+  }),
+);
+
+app.get(
+  '/api/books/:id/file',
+  asyncRoute(async (req, res) => {
+    const book = store.get(bookIdFrom(req));
+    if (!book || book.kind !== 'pdf' || !book.pdfFile) {
+      throw new HttpError(404, 'PDF dosyası bulunamadı.');
+    }
+
+    const filePath = path.join(PDF_DIR, safeName(book.pdfFile));
+    try {
+      await access(filePath);
+    } catch {
+      throw new HttpError(404, 'PDF dosyası diskte bulunamadı.');
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename*=UTF-8''${encodeURIComponent(`${book.title}.pdf`)}`,
+    );
+    res.sendFile(filePath, { dotfiles: 'allow' });
+  }),
+);
+
+app.get(
+  '/api/books/:id/cover',
+  asyncRoute(async (req, res) => {
+    const book = store.get(bookIdFrom(req));
+    if (!book?.coverFile) throw new HttpError(404, 'Kapak bulunamadı.');
+
+    const filePath = path.join(COVER_DIR, safeName(book.coverFile));
+    try {
+      await access(filePath);
+    } catch {
+      throw new HttpError(404, 'Kapak bulunamadı.');
+    }
+
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.sendFile(filePath, { dotfiles: 'allow' });
+  }),
+);
+
+app.put(
+  '/api/books/:id/cover',
+  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '6mb' }),
+  asyncRoute(async (req, res) => {
+    const book = store.get(bookIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+
+    const body: unknown = req.body;
+    if (!Buffer.isBuffer(body) || body.length === 0) {
+      throw new HttpError(415, 'Kapak için JPEG, PNG veya WebP bir görsel gönder.');
+    }
+
+    const extension = imageExtension(body);
+    if (!extension) {
+      throw new HttpError(415, 'Kapak görseli okunamadı.');
+    }
+
+    const coverName = `${book.id}.${extension}`;
+    await writeFile(path.join(COVER_DIR, coverName), body);
+
+    const previousCover = book.coverFile;
+    const updated = store.update(book.id, (current) => {
+      current.coverFile = coverName;
+      current.updatedAt = new Date().toISOString();
+    });
+
+    if (previousCover && previousCover !== coverName) {
+      await rm(path.join(COVER_DIR, safeName(previousCover)), { force: true }).catch(() => undefined);
+    }
+
+    res.json({ book: toBookDetail(updated!) });
+  }),
+);
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'İşlem bulunamadı.' });
+});
+
+if (existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR, { index: false, maxAge: '1h' }));
+  app.use((req, res, next) => {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api') &&
+      !path.extname(req.path) &&
+      req.accepts('html')
+    ) {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(DIST_DIR, 'index.html'));
+      return;
+    }
+    next();
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res
+      .type('text/plain; charset=utf-8')
+      .send('Kitaplık API çalışıyor. Geliştirme arayüzü için `npm run dev` komutunu kullanın.');
+  });
+}
+
+const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (res.headersSent) {
+    console.error('[kitaplik] Yanıt zaten gönderildi:', error);
+    return;
+  }
+
+  if (error instanceof HttpError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+
+  if (error instanceof multer.MulterError) {
+    const messages: Record<string, string> = {
+      LIMIT_FILE_SIZE: 'Bir PDF 200 MB sınırını aşıyor.',
+      LIMIT_FILE_COUNT: `Tek seferde en fazla ${MAX_PDFS_PER_UPLOAD} PDF yükleyebilirsin.`,
+      LIMIT_UNEXPECTED_FILE: `Tek seferde en fazla ${MAX_PDFS_PER_UPLOAD} PDF yükleyebilirsin.`,
+    };
+    res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
+      error: messages[error.code] ?? 'Dosya yüklenemedi.',
+    });
+    return;
+  }
+
+  if ((error as { type?: string }).type === 'entity.too.large') {
+    res.status(413).json({ error: 'Gönderilen içerik çok büyük.' });
+    return;
+  }
+
+  console.error('[kitaplik] Beklenmeyen hata:', error);
+  res.status(500).json({ error: 'Beklenmeyen bir hata oluştu.' });
+};
+app.use(errorHandler);
+
+const server = app.listen(PORT, HOST, () => {
+  const hasUi = existsSync(path.join(DIST_DIR, 'index.html'));
+  const label = hasUi ? 'Kitaplık' : 'Kitaplık API';
+  console.log(`[kitaplik] ${label} hazır → http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
+  console.log(`[kitaplik] Veriler: ${DATA_FILE}`);
+  if (!hasUi) {
+    console.log(
+      '[kitaplik] Arayüz derlemesi bulunamadı. Geliştirme için `npm run dev`, üretim için önce `npm run build` çalıştırın.',
+    );
+  }
+});
+
+function shutdown(signal: string): void {
+  console.log(`[kitaplik] ${signal} alındı, kapanıyor…`);
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

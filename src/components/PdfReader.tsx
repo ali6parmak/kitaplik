@@ -6,8 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
-  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Link } from 'react-router-dom';
 import type {
@@ -46,7 +44,7 @@ import { useToast } from '../hooks/useToast';
 import { NoteEditorDialog } from './NoteEditorDialog';
 
 export interface AnnotationJumpTarget {
-  annotationId: string;
+  annotationId?: string;
   page: number;
   nonce: number;
 }
@@ -60,6 +58,8 @@ interface PdfReaderProps {
   onCreateAnnotation: (input: AnnotationInput) => Promise<PdfAnnotation>;
   onOpenAnnotation: (annotationId: string) => void;
   jumpTarget: AnnotationJumpTarget | null;
+  onPageChange?: (page: number) => void;
+  onDocumentChange?: (document: PDFDocumentProxy | null) => void;
 }
 
 const NO_ANNOTATIONS: PdfAnnotation[] = [];
@@ -448,6 +448,8 @@ export function PdfReader({
   onCreateAnnotation,
   onOpenAnnotation,
   jumpTarget,
+  onPageChange,
+  onDocumentChange,
 }: PdfReaderProps) {
   const initialPage = Math.max(1, book.currentPage || 1);
 
@@ -474,12 +476,22 @@ export function PdfReader({
   const { notify } = useToast();
   const readerRef = useRef<HTMLDivElement>(null);
   const lastSavedPage = useRef(initialPage);
+  const pendingProgressPageRef = useRef<number | null>(null);
+  const progressTimerRef = useRef<number | null>(null);
   const onPageCountKnownRef = useRef(onPageCountKnown);
   const lastModeRef = useRef<PdfViewMode | null>(null);
-  const spreadPointerDownRef = useRef<{ x: number; y: number } | null>(null);
-  const spreadTurnTimerRef = useRef<number | null>(null);
   const activeAnnotationTimerRef = useRef<number | null>(null);
   const lastJumpNonceRef = useRef<number | null>(null);
+  const onPageChangeRef = useRef(onPageChange);
+  const onDocumentChangeRef = useRef(onDocumentChange);
+
+  useEffect(() => {
+    onPageChangeRef.current = onPageChange;
+  }, [onPageChange]);
+
+  useEffect(() => {
+    onDocumentChangeRef.current = onDocumentChange;
+  }, [onDocumentChange]);
 
   const annotationsByPage = useMemo(() => {
     const map = new Map<number, PdfAnnotation[]>();
@@ -504,6 +516,7 @@ export function PdfReader({
     setLoadProgress(0);
     setErrorText('');
     setPdfDocument(null);
+    onDocumentChangeRef.current?.(null);
     setDefaultRatio(null);
     lastModeRef.current = null;
 
@@ -526,6 +539,7 @@ export function PdfReader({
 
         const startPage = Math.min(Math.max(1, lastSavedPage.current), pdf.numPages);
         setPdfDocument(pdf);
+        onDocumentChangeRef.current?.(pdf);
         setNumPages(pdf.numPages);
         setPage(startPage);
         setPageField(String(startPage));
@@ -548,6 +562,10 @@ export function PdfReader({
     };
     // Page count updates from the parent must not restart the document.
   }, [book.id, book.fileUrl, reloadKey]);
+
+  useEffect(() => {
+    if (status === 'ready') onPageChangeRef.current?.(page);
+  }, [page, status]);
 
   // Track the width available to the pages.
   useEffect(() => {
@@ -633,14 +651,17 @@ export function PdfReader({
     lastJumpNonceRef.current = jumpTarget.nonce;
 
     setSelectionTarget(null);
-    setActiveAnnotationId(jumpTarget.annotationId);
+    setActiveAnnotationId(jumpTarget.annotationId ?? null);
     if (activeAnnotationTimerRef.current !== null) {
       window.clearTimeout(activeAnnotationTimerRef.current);
-    }
-    activeAnnotationTimerRef.current = window.setTimeout(() => {
-      setActiveAnnotationId(null);
       activeAnnotationTimerRef.current = null;
-    }, 3200);
+    }
+    if (jumpTarget.annotationId) {
+      activeAnnotationTimerRef.current = window.setTimeout(() => {
+        setActiveAnnotationId(null);
+        activeAnnotationTimerRef.current = null;
+      }, 3200);
+    }
     jumpToPage(jumpTarget.page);
   }, [jumpTarget, jumpToPage]);
 
@@ -1018,7 +1039,26 @@ export function PdfReader({
     };
   }, [numPages, stageElement, stageWidth, status, viewMode]);
 
-  // Save reading progress as pages change.
+  const flushProgress = useCallback(() => {
+    if (progressTimerRef.current !== null) {
+      window.clearTimeout(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+    const pending = pendingProgressPageRef.current;
+    pendingProgressPageRef.current = null;
+    if (pending === null || pending === lastSavedPage.current) return;
+
+    const previous = lastSavedPage.current;
+    lastSavedPage.current = pending;
+    void api.updateBook(book.id, { currentPage: pending }).catch((error) => {
+      lastSavedPage.current = previous;
+      console.warn('[kitaplik] Okuma ilerlemesi kaydedilemedi:', error);
+    });
+  }, [book.id]);
+
+  // Save reading progress after a short pause. Flipping through several pages
+  // quickly coalesces into one update instead of one full JSON rewrite per
+  // page; leaving the reader flushes the latest page immediately.
   useEffect(() => {
     if (status !== 'ready') return;
     if (viewMode !== 'spread') setPageField(String(page));
@@ -1026,13 +1066,42 @@ export function PdfReader({
     // During a mode switch to spread an even page is immediately normalised to
     // the spread start; wait for that canonical page.
     if (viewMode === 'spread' && page % 2 === 0) return;
-    if (page === lastSavedPage.current) return;
+    if (page === lastSavedPage.current && pendingProgressPageRef.current === null) return;
 
-    lastSavedPage.current = page;
-    void api.updateBook(book.id, { currentPage: page }).catch((error) => {
-      console.warn('[kitaplik] Okuma ilerlemesi kaydedilemedi:', error);
-    });
-  }, [book.id, page, status, viewMode]);
+    pendingProgressPageRef.current = page;
+    if (progressTimerRef.current !== null) {
+      window.clearTimeout(progressTimerRef.current);
+    }
+    progressTimerRef.current = window.setTimeout(() => {
+      progressTimerRef.current = null;
+      flushProgress();
+    }, 800);
+  }, [book.id, flushProgress, page, status, viewMode]);
+
+  useEffect(() => {
+    const flushOnLeave = () => {
+      if (progressTimerRef.current !== null) {
+        window.clearTimeout(progressTimerRef.current);
+        progressTimerRef.current = null;
+      }
+      const pending = pendingProgressPageRef.current;
+      pendingProgressPageRef.current = null;
+      if (pending === null || pending === lastSavedPage.current) return;
+      lastSavedPage.current = pending;
+      void fetch(`/api/books/${encodeURIComponent(book.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPage: pending }),
+        keepalive: true,
+      }).catch(() => undefined);
+    };
+
+    window.addEventListener('pagehide', flushOnLeave);
+    return () => {
+      window.removeEventListener('pagehide', flushOnLeave);
+      flushOnLeave();
+    };
+  }, [book.id]);
 
   // Keyboard shortcuts adapt to the current view mode.
   useEffect(() => {
@@ -1182,69 +1251,6 @@ export function PdfReader({
     setReloadKey((key) => key + 1);
   };
 
-  const cancelSpreadTurn = useCallback(() => {
-    if (spreadTurnTimerRef.current !== null) {
-      window.clearTimeout(spreadTurnTimerRef.current);
-      spreadTurnTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => cancelSpreadTurn, [cancelSpreadTurn]);
-
-  useEffect(() => {
-    cancelSpreadTurn();
-  }, [cancelSpreadTurn, page, viewMode]);
-
-  const handleSpreadPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    spreadPointerDownRef.current = { x: event.clientX, y: event.clientY };
-    if (event.detail > 1) cancelSpreadTurn();
-  };
-
-  const handleSpreadClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (viewMode !== 'spread') return;
-    cancelSpreadTurn();
-
-    // Selecting text must never turn the page. A plain click still turns it.
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed && selection.toString().trim()) return;
-    const pointerDown = spreadPointerDownRef.current;
-    spreadPointerDownRef.current = null;
-    if (
-      pointerDown &&
-      Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 6
-    ) {
-      return;
-    }
-
-    // The second click of a double-click is selecting a word, not turning.
-    if (event.detail > 1) return;
-
-    const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
-
-    const turn = () => {
-      // On the very first spread every click turns forward; when there is no
-      // next spread, the last page still turns back cleanly.
-      if (!canPrev) {
-        if (canNext) goNext();
-        return;
-      }
-      if (!canNext) {
-        if (spreadEnd === spreadStart || ratio < 0.5) goPrev();
-        return;
-      }
-      if (ratio < 0.5) goPrev();
-      else goNext();
-    };
-
-    // A short pause lets the first click of a double-click become a word
-    // selection; a normal single click still turns the page.
-    spreadTurnTimerRef.current = window.setTimeout(() => {
-      spreadTurnTimerRef.current = null;
-      turn();
-    }, 280);
-  };
-
   const progressBarWidth = Math.max(6, Math.round(loadProgress * 100));
 
   return (
@@ -1270,12 +1276,7 @@ export function PdfReader({
 
             {viewMode === 'spread' && (
               <div className="pdf-canvas-area pdf-canvas-area--spread">
-                <div
-                  className="pdf-spread"
-                  onPointerDown={handleSpreadPointerDown}
-                  onClick={handleSpreadClick}
-                  title="Sayfaya tıkla: sağ yarı ileri, sol yarı geri"
-                >
+                <div className="pdf-spread">
                   <PdfPageView
                     key={`spread-${spreadStart}`}
                     pdfDocument={pdfDocument}

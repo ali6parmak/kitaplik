@@ -1,68 +1,109 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
-  type CSSProperties,
 } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import DOMPurify from 'dompurify';
 import {
   ArrowLeft,
-  BookOpen,
+  Bookmark,
   CircleAlert,
-  File,
+  List,
   LoaderCircle,
   Pencil,
-  Rows3,
   StickyNote,
 } from 'lucide-react';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
-  DEFAULT_LINE_HEIGHT,
-  DEFAULT_PARAGRAPH_SPACING,
+  bookFormatCoverLabel,
+  isDocumentAnnotation,
+  isPdfAnnotation,
+  isReflowableFormat,
   type AnnotationInput,
   type AnnotationPatch,
+  type BookAnnotation,
   type BookDetail,
+  type DocumentAnnotationInput,
+  type DocumentBookmark,
+  type DocumentTocItem,
   type PdfAnnotation,
+  type ReflowableDocument,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
-import {
-  countWordsInHtml,
-  formatDate,
-  formatNumber,
-  readingMinutes,
-} from '../lib/format';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { libraryHref } from '../lib/libraryRoutes';
 import { PdfReader, type AnnotationJumpTarget } from '../components/PdfReader';
 import { ThemePicker } from '../components/ThemePicker';
 import { NotesPanel } from '../components/NotesPanel';
+import { PdfStudyPanel } from '../components/PdfStudyPanel';
+import { PdfSearchBox } from '../components/PdfSearchBox';
+import { DocumentSearchBox } from '../components/DocumentSearchBox';
+import { DocumentStudyPanel } from '../components/DocumentStudyPanel';
+import { PageBookmarksPanel } from '../components/PageBookmarksPanel';
+import { ReaderModeMenu } from '../components/ReaderModeMenu';
+import type {
+  DocLocation,
+  ReflowJumpTarget,
+} from '../components/ReflowableReader';
 import {
   loadPdfViewMode,
   savePdfViewMode,
   type PdfViewMode,
 } from '../lib/readerPrefs';
+import { useToast } from '../hooks/useToast';
 
 type Status = 'loading' | 'ready' | 'error';
 
-const PDF_VIEW_OPTIONS = [
-  { mode: 'single', label: 'Tek sayfa', short: 'Tek', Icon: File },
-  { mode: 'continuous', label: 'Kesintisiz kaydırma', short: 'Kaydır', Icon: Rows3 },
-  { mode: 'spread', label: 'Çift sayfa', short: 'Çift', Icon: BookOpen },
-] as const;
+const WrittenBookReader = lazy(() => import('../components/WrittenBookReader'));
+const ReflowableReader = lazy(() =>
+  import('../components/ReflowableReader').then((module) => ({
+    default: module.ReflowableReader,
+  })),
+);
+const CbzReader = lazy(() =>
+  import('../components/CbzReader').then((module) => ({
+    default: module.CbzReader,
+  })),
+);
+
+function formatLabel(format: BookDetail['format']): string {
+  return format === 'markdown'
+    ? 'MARKDOWN'
+    : bookFormatCoverLabel(format).replace('MD', 'MARKDOWN');
+}
 
 export default function ReaderPage() {
   const { id } = useParams<{ id: string }>();
+  const { notify } = useToast();
   const [book, setBook] = useState<BookDetail | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
   const [viewMode, setViewMode] = useState<PdfViewMode>(() => loadPdfViewMode());
-  const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
+  const [annotations, setAnnotations] = useState<BookAnnotation[]>([]);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [studyOpen, setStudyOpen] = useState(false);
   const [focusAnnotationId, setFocusAnnotationId] = useState<string | null>(null);
   const [jumpTarget, setJumpTarget] = useState<AnnotationJumpTarget | null>(null);
+  const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
+  const [pdfPage, setPdfPage] = useState(1);
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
+  const [document, setDocument] = useState<ReflowableDocument | null>(null);
+  const [documentBookmarks, setDocumentBookmarks] = useState<DocumentBookmark[]>([]);
+  const [docJumpTarget, setDocJumpTarget] = useState<ReflowJumpTarget | null>(null);
+  const [docLocation, setDocLocation] = useState<DocLocation | null>(null);
+  const [cbzPage, setCbzPage] = useState(1);
+  const [cbzJumpTarget, setCbzJumpTarget] = useState<{
+    page: number;
+    nonce: number;
+  } | null>(null);
   const jumpNonceRef = useRef(0);
+  const docJumpNonceRef = useRef(0);
+  const cbzJumpNonceRef = useRef(0);
+  const pendingDocProgressRef = useRef<number | null>(null);
+  const docProgressTimerRef = useRef<number | null>(null);
 
   useDocumentTitle(book ? `${book.title} — Kitaplık` : 'Kitap — Kitaplık');
 
@@ -75,17 +116,41 @@ export default function ReaderPage() {
 
     setStatus('loading');
     setNotesOpen(false);
+    setStudyOpen(false);
     setFocusAnnotationId(null);
     setJumpTarget(null);
+    setDocJumpTarget(null);
+    setCbzJumpTarget(null);
+    setPdfDocument(null);
+    setPdfPage(1);
+    setDocLocation(null);
     try {
       const data = await api.getBook(id);
+      let loadedDocument: ReflowableDocument | null = null;
+      if (isReflowableFormat(data.format)) {
+        try {
+          loadedDocument = await api.getDocument(id);
+        } catch (documentError) {
+          throw new Error(
+            `Belge içeriği yüklenemedi: ${errorMessage(documentError)}`,
+          );
+        }
+      }
       setBook(data);
+      setDocument(loadedDocument);
       setAnnotations(data.annotations ?? []);
+      setBookmarks(data.bookmarks ?? []);
+      setDocumentBookmarks(data.documentBookmarks ?? []);
+      setPdfPage(data.currentPage || 1);
+      setCbzPage(data.currentPage || 1);
       setError('');
       setStatus('ready');
     } catch (loadError) {
       setBook(null);
+      setDocument(null);
       setAnnotations([]);
+      setBookmarks([]);
+      setDocumentBookmarks([]);
       setError(errorMessage(loadError));
       setStatus('error');
     }
@@ -95,15 +160,43 @@ export default function ReaderPage() {
     void loadBook();
   }, [loadBook]);
 
+  // Persist document reading progress after a pause, flushing on leave.
+  useEffect(() => {
+    return () => {
+      if (docProgressTimerRef.current !== null) {
+        window.clearTimeout(docProgressTimerRef.current);
+        docProgressTimerRef.current = null;
+      }
+      const value = pendingDocProgressRef.current;
+      pendingDocProgressRef.current = null;
+      if (value !== null && id) {
+        void fetch(`/api/books/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ readingProgress: value }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+    };
+  }, [id]);
+
   const changeViewMode = (mode: PdfViewMode) => {
     setViewMode(mode);
     savePdfViewMode(mode);
   };
 
+  const closePanels = useCallback(() => {
+    setStudyOpen(false);
+    setNotesOpen(false);
+    setFocusAnnotationId(null);
+  }, []);
+
   const handlePageCountKnown = useCallback(
     (pageCount: number) => {
       setBook((current) => {
-        if (!current || current.kind !== 'pdf' || current.pageCount === pageCount) return current;
+        if (!current || current.format !== 'pdf' || current.pageCount === pageCount) {
+          return current;
+        }
         return { ...current, pageCount };
       });
 
@@ -117,7 +210,7 @@ export default function ReaderPage() {
   );
 
   const createAnnotation = useCallback(
-    async (input: AnnotationInput): Promise<PdfAnnotation> => {
+    async (input: AnnotationInput | DocumentAnnotationInput): Promise<BookAnnotation> => {
       if (!id) throw new Error('Kitap bulunamadı.');
       const created = await api.createAnnotation(id, input);
       setAnnotations((current) => [...current, created]);
@@ -126,8 +219,19 @@ export default function ReaderPage() {
     [id],
   );
 
+  const createPdfAnnotation = useCallback(
+    async (input: AnnotationInput): Promise<PdfAnnotation> => {
+      const created = await createAnnotation(input);
+      if (!isPdfAnnotation(created)) {
+        throw new Error('Beklenmeyen PDF kaydı.');
+      }
+      return created;
+    },
+    [createAnnotation],
+  );
+
   const updateAnnotation = useCallback(
-    async (annotationId: string, patch: AnnotationPatch): Promise<PdfAnnotation> => {
+    async (annotationId: string, patch: AnnotationPatch): Promise<BookAnnotation> => {
       if (!id) throw new Error('Kitap bulunamadı.');
       const updated = await api.updateAnnotation(id, annotationId, patch);
       setAnnotations((current) =>
@@ -142,25 +246,17 @@ export default function ReaderPage() {
     async (annotationId: string): Promise<void> => {
       if (!id) throw new Error('Kitap bulunamadı.');
       await api.deleteAnnotation(id, annotationId);
-      setAnnotations((current) => current.filter((annotation) => annotation.id !== annotationId));
+      setAnnotations((current) =>
+        current.filter((annotation) => annotation.id !== annotationId),
+      );
     },
     [id],
   );
 
   const handleOpenAnnotation = useCallback((annotationId: string) => {
+    setStudyOpen(false);
     setFocusAnnotationId(annotationId);
     setNotesOpen(true);
-  }, []);
-
-  const handleJumpAnnotation = useCallback((annotation: PdfAnnotation) => {
-    setNotesOpen(false);
-    setFocusAnnotationId(null);
-    jumpNonceRef.current += 1;
-    setJumpTarget({
-      annotationId: annotation.id,
-      page: annotation.page,
-      nonce: jumpNonceRef.current,
-    });
   }, []);
 
   const handleCloseNotes = useCallback(() => {
@@ -168,13 +264,177 @@ export default function ReaderPage() {
     setFocusAnnotationId(null);
   }, []);
 
+  const handleJumpAnnotation = useCallback((annotation: BookAnnotation) => {
+    setNotesOpen(false);
+    setStudyOpen(false);
+    setFocusAnnotationId(null);
+    if (isPdfAnnotation(annotation)) {
+      jumpNonceRef.current += 1;
+      setJumpTarget({
+        annotationId: annotation.id,
+        page: annotation.page,
+        nonce: jumpNonceRef.current,
+      });
+    } else if (isDocumentAnnotation(annotation)) {
+      docJumpNonceRef.current += 1;
+      setDocJumpTarget({
+        annotationId: annotation.id,
+        chapter: annotation.chapter,
+        offset: annotation.start,
+        endOffset: annotation.end,
+        flash: true,
+        nonce: docJumpNonceRef.current,
+      });
+    }
+  }, []);
+
+  const handlePdfJump = useCallback((page: number) => {
+    setStudyOpen(false);
+    setNotesOpen(false);
+    setFocusAnnotationId(null);
+    jumpNonceRef.current += 1;
+    setJumpTarget({ page, nonce: jumpNonceRef.current });
+  }, []);
+
+  const handleDocumentSearchJump = useCallback(
+    (chapter: number, offset: number, endOffset: number) => {
+      setStudyOpen(false);
+      setNotesOpen(false);
+      setFocusAnnotationId(null);
+      docJumpNonceRef.current += 1;
+      setDocJumpTarget({
+        chapter,
+        offset,
+        endOffset,
+        flash: true,
+        nonce: docJumpNonceRef.current,
+      });
+    },
+    [],
+  );
+
+  const handleTocJump = useCallback((item: DocumentTocItem) => {
+    setStudyOpen(false);
+    setNotesOpen(false);
+    setFocusAnnotationId(null);
+    docJumpNonceRef.current += 1;
+    setDocJumpTarget({
+      chapter: item.chapter,
+      anchor: item.anchor,
+      nonce: docJumpNonceRef.current,
+    });
+  }, []);
+
+  const handleDocumentBookmarkJump = useCallback((bookmark: DocumentBookmark) => {
+    setStudyOpen(false);
+    setNotesOpen(false);
+    setFocusAnnotationId(null);
+    docJumpNonceRef.current += 1;
+    setDocJumpTarget({
+      chapter: bookmark.chapter,
+      offset: bookmark.offset,
+      endOffset: bookmark.offset + 1,
+      nonce: docJumpNonceRef.current,
+    });
+  }, []);
+
+  const handlePageBookmarkJump = useCallback((page: number) => {
+    setStudyOpen(false);
+    cbzJumpNonceRef.current += 1;
+    setCbzJumpTarget({ page, nonce: cbzJumpNonceRef.current });
+  }, []);
+
+  const toggleBookmark = useCallback(
+    async (page: number) => {
+      if (!id) return;
+      const previous = bookmarks;
+      const exists = previous.includes(page);
+      const next = exists
+        ? previous.filter((value) => value !== page)
+        : [...previous, page].sort((a, b) => a - b);
+      setBookmarks(next);
+      try {
+        await api.updateBook(id, { bookmarks: next });
+        notify(
+          exists ? 'Yer imi kaldırıldı.' : `Sayfa ${page} yer imlerine eklendi.`,
+          exists ? 'info' : 'success',
+        );
+      } catch (bookmarkError) {
+        setBookmarks(previous);
+        notify(errorMessage(bookmarkError), 'error');
+      }
+    },
+    [bookmarks, id, notify],
+  );
+
+  const handleDocLocation = useCallback(
+    (location: DocLocation) => {
+      setDocLocation(location);
+      pendingDocProgressRef.current = location.progress;
+      if (docProgressTimerRef.current !== null) {
+        window.clearTimeout(docProgressTimerRef.current);
+      }
+      docProgressTimerRef.current = window.setTimeout(() => {
+        docProgressTimerRef.current = null;
+        const value = pendingDocProgressRef.current;
+        pendingDocProgressRef.current = null;
+        if (value === null || !id) return;
+        void api.updateBook(id, { readingProgress: value }).catch((saveError) => {
+          console.warn('[kitaplik] Okuma ilerlemesi kaydedilemedi:', saveError);
+        });
+      }, 800);
+    },
+    [id],
+  );
+
+  const addDocumentBookmark = useCallback(async () => {
+    if (!id || !docLocation) return;
+    const previous = documentBookmarks;
+    const bookmark: DocumentBookmark = {
+      id: crypto.randomUUID(),
+      chapter: docLocation.chapter,
+      offset: docLocation.offset,
+      label: docLocation.label || `Bölüm ${docLocation.chapter + 1}`,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [...previous, bookmark].sort(
+      (a, b) => a.chapter - b.chapter || a.offset - b.offset,
+    );
+    setDocumentBookmarks(next);
+    try {
+      await api.updateBook(id, { documentBookmarks: next });
+      notify('Yer imi eklendi.', 'success');
+    } catch (bookmarkError) {
+      setDocumentBookmarks(previous);
+      notify(errorMessage(bookmarkError), 'error');
+    }
+  }, [docLocation, documentBookmarks, id, notify]);
+
+  const removeDocumentBookmark = useCallback(
+    async (bookmarkId: string) => {
+      if (!id) return;
+      const previous = documentBookmarks;
+      if (!previous.some((bookmark) => bookmark.id === bookmarkId)) return;
+      const next = previous.filter((bookmark) => bookmark.id !== bookmarkId);
+      setDocumentBookmarks(next);
+      try {
+        await api.updateBook(id, { documentBookmarks: next });
+        notify('Yer imi kaldırıldı.', 'info');
+      } catch (bookmarkError) {
+        setDocumentBookmarks(previous);
+        notify(errorMessage(bookmarkError), 'error');
+      }
+    },
+    [documentBookmarks, id, notify],
+  );
+
   if (status === 'loading') {
     return (
       <div className="reader reader--message">
         <div className="reader-message" role="status" aria-live="polite">
           <LoaderCircle size={30} className="spin" aria-hidden="true" />
           <h1>Kitap açılıyor…</h1>
-          <p>Sayfalar senin için hazırlanıyor.</p>
+          <p>İçerik senin için hazırlanıyor.</p>
         </div>
       </div>
     );
@@ -199,9 +459,14 @@ export default function ReaderPage() {
   }
 
   const backHref = libraryHref(book.libraryId);
+  const isPdf = book.format === 'pdf';
+  const isCbz = book.format === 'cbz';
+  const isReflowable = isReflowableFormat(book.format);
+  const isWritten = book.format === 'written';
+  const eyebrow = formatLabel(book.format);
 
   return (
-    <div className={`reader reader--${book.kind}`}>
+    <div className={`reader reader--${book.format}`}>
       <header className="reader-top">
         <Link to={backHref} className="reader-top__back">
           <ArrowLeft size={18} aria-hidden="true" />
@@ -214,38 +479,61 @@ export default function ReaderPage() {
         </div>
 
         <div className="reader-top__actions">
+          {isPdf && (
+            <PdfSearchBox
+              pdfDocument={pdfDocument}
+              onJumpToPage={handlePdfJump}
+              onOpen={closePanels}
+            />
+          )}
+          {isReflowable && (
+            <DocumentSearchBox
+              document={document}
+              onJump={handleDocumentSearchJump}
+              onOpen={closePanels}
+            />
+          )}
           <ThemePicker variant="reader" />
-          {book.kind === 'written' ? (
+
+          {isWritten && (
             <Link to={`/write/${book.id}`} className="reader-btn reader-btn--accent">
               <Pencil size={15} aria-hidden="true" />
               Düzenle
             </Link>
-          ) : (
+          )}
+
+          {(isPdf || isCbz) && (
+            <ReaderModeMenu value={viewMode} onChange={changeViewMode} />
+          )}
+
+          {(isPdf || isReflowable) && (
             <>
-              <div className="reader-mode-switch" role="group" aria-label="Görüntüleme biçimi">
-                {PDF_VIEW_OPTIONS.map(({ mode, label, short, Icon }) => {
-                  const active = viewMode === mode;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      className={`reader-mode ${active ? 'is-active' : ''}`}
-                      aria-pressed={active}
-                      aria-label={label}
-                      title={label}
-                      onClick={() => changeViewMode(mode)}
-                    >
-                      <Icon size={15} aria-hidden="true" />
-                      <span>{short}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                className={`reader-notes-btn ${studyOpen ? 'is-open' : ''}`}
+                onClick={() => {
+                  setStudyOpen((current) => !current);
+                  setNotesOpen(false);
+                  setFocusAnnotationId(null);
+                }}
+                aria-expanded={studyOpen}
+                aria-controls="reader-study-panel"
+                aria-label={
+                  studyOpen
+                    ? 'İçindekiler ve yer imlerini kapat'
+                    : 'İçindekiler ve yer imlerini aç'
+                }
+                title="İçindekiler ve yer imleri"
+              >
+                <List size={15} aria-hidden="true" />
+                <span className="reader-notes-btn__label">Araçlar</span>
+              </button>
               <button
                 type="button"
                 className={`reader-notes-btn ${notesOpen ? 'is-open' : ''}`}
                 onClick={() => {
                   setNotesOpen((current) => !current);
+                  setStudyOpen(false);
                   setFocusAnnotationId(null);
                 }}
                 aria-expanded={notesOpen}
@@ -263,10 +551,33 @@ export default function ReaderPage() {
               </button>
             </>
           )}
+
+          {isCbz && (
+            <button
+              type="button"
+              className={`reader-notes-btn ${studyOpen ? 'is-open' : ''}`}
+              onClick={() => {
+                setStudyOpen((current) => !current);
+                setFocusAnnotationId(null);
+              }}
+              aria-expanded={studyOpen}
+              aria-controls="reader-study-panel"
+              aria-label={
+                studyOpen ? 'Yer imlerini kapat' : 'Yer imlerini aç'
+              }
+              title="Yer imleri"
+            >
+              <Bookmark size={15} aria-hidden="true" />
+              <span className="reader-notes-btn__label">Yer imleri</span>
+              {bookmarks.length > 0 && (
+                <span className="reader-notes-btn__count">{bookmarks.length}</span>
+              )}
+            </button>
+          )}
         </div>
       </header>
 
-      {book.kind === 'pdf' ? (
+      {isPdf && (
         <div className="reader-body">
           <PdfReader
             key={book.id}
@@ -274,13 +585,27 @@ export default function ReaderPage() {
             viewMode={viewMode}
             onPageCountKnown={handlePageCountKnown}
             backHref={backHref}
-            annotations={annotations}
-            onCreateAnnotation={createAnnotation}
+            annotations={annotations.filter(isPdfAnnotation)}
+            onCreateAnnotation={createPdfAnnotation}
             onOpenAnnotation={handleOpenAnnotation}
             jumpTarget={jumpTarget}
+            onPageChange={setPdfPage}
+            onDocumentChange={setPdfDocument}
           />
+          {studyOpen && (
+            <PdfStudyPanel
+              pdfDocument={pdfDocument}
+              currentPage={pdfPage}
+              bookmarks={bookmarks}
+              onJumpToPage={handlePdfJump}
+              onToggleBookmark={(page) => void toggleBookmark(page)}
+              onClose={() => setStudyOpen(false)}
+            />
+          )}
           {notesOpen && (
             <NotesPanel
+              bookTitle={book.title}
+              formatLabel={eyebrow}
               annotations={annotations}
               focusId={focusAnnotationId}
               onClose={handleCloseNotes}
@@ -290,73 +615,105 @@ export default function ReaderPage() {
             />
           )}
         </div>
-      ) : (
-        <WrittenBook book={book} />
       )}
-    </div>
-  );
-}
 
-function WrittenBook({ book }: { book: BookDetail }) {
-  const html = useMemo(() => DOMPurify.sanitize(book.content ?? ''), [book.content]);
-  const words = useMemo(() => countWordsInHtml(html), [html]);
-  const isEmpty = words === 0;
-
-  return (
-    <div className="written-reader">
-      <article className="reader-paper">
-        <header className="reader-paper__header">
-          <span className="reader-paper__imprint">
-            Kitaplık · {formatDate(book.createdAt)}
-          </span>
-          <h1>{book.title}</h1>
-          {book.author && <p className="reader-paper__author">{book.author}</p>}
-          <svg
-            className="reader-paper__ornament"
-            viewBox="0 0 56 14"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path d="M25 2l3 5-3 5-3-5 3-5Z" fill="currentColor" />
-            <path d="M2 7h18M36 7h18" stroke="currentColor" strokeWidth="1" opacity=".7" />
-            <circle cx="22" cy="7" r="1.2" fill="currentColor" />
-            <circle cx="34" cy="7" r="1.2" fill="currentColor" />
-          </svg>
-        </header>
-
-        {isEmpty ? (
-          <div className="reader-paper__empty">
-            <p>Bu kitabın sayfaları henüz boş. İlk cümleyi sen yaz.</p>
-            <Link to={`/write/${book.id}`} className="btn btn--primary">
-              <Pencil size={16} aria-hidden="true" />
-              Yazmaya başla
-            </Link>
-          </div>
-        ) : (
-          <div
-            className="prose reader-prose"
-            style={
-              {
-                lineHeight: book.lineHeight ?? DEFAULT_LINE_HEIGHT,
-                '--paragraph-gap': `${book.paragraphSpacing ?? DEFAULT_PARAGRAPH_SPACING}em`,
-              } as CSSProperties
+      {isReflowable && (
+        <div className="reader-body">
+          <Suspense
+            fallback={
+              <div className="reflow-reader reflow-reader--loading" role="status">
+                <LoaderCircle size={26} className="spin" aria-hidden="true" />
+                <span>Belge hazırlanıyor…</span>
+              </div>
             }
-            // Stored HTML is sanitized on the server and again here.
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
-        )}
+          >
+            {document && (
+              <ReflowableReader
+                book={book}
+                document={document}
+                annotations={annotations}
+                jumpTarget={docJumpTarget}
+                onCreateAnnotation={createAnnotation}
+                onLocationChange={handleDocLocation}
+              />
+            )}
+          </Suspense>
+          {studyOpen && document && (
+            <DocumentStudyPanel
+              formatLabel={eyebrow}
+              toc={document.toc}
+              chapterCount={document.chapters.length}
+              bookmarks={documentBookmarks}
+              currentLocation={docLocation}
+              onJumpToc={handleTocJump}
+              onJumpBookmark={handleDocumentBookmarkJump}
+              onAddBookmark={() => void addDocumentBookmark()}
+              onRemoveBookmark={(bookmarkId) => void removeDocumentBookmark(bookmarkId)}
+              onClose={() => setStudyOpen(false)}
+            />
+          )}
+          {notesOpen && (
+            <NotesPanel
+              bookTitle={book.title}
+              formatLabel={eyebrow}
+              annotations={annotations}
+              chapterTitles={document?.chapters.map((chapter) => chapter.title)}
+              focusId={focusAnnotationId}
+              onClose={handleCloseNotes}
+              onJump={handleJumpAnnotation}
+              onUpdateAnnotation={updateAnnotation}
+              onDeleteAnnotation={deleteAnnotation}
+            />
+          )}
+        </div>
+      )}
 
-        <footer className="reader-paper__footer">
-          <span className="reader-paper__end" aria-hidden="true">
-            · son ·
-          </span>
-          <span className="reader-paper__meta">
-            {formatNumber(words)} kelime
-            {words > 0 ? ` · ${readingMinutes(words)} dk okuma` : ''} · Son düzenleme{' '}
-            {formatDate(book.updatedAt)}
-          </span>
-        </footer>
-      </article>
+      {isCbz && (
+        <div className="reader-body">
+          <Suspense
+            fallback={
+              <div className="cbz-reader cbz-reader--loading" role="status">
+                <LoaderCircle size={26} className="spin" aria-hidden="true" />
+                <span>Sayfalar hazırlanıyor…</span>
+              </div>
+            }
+          >
+            <CbzReader
+              book={book}
+              viewMode={viewMode}
+              onPageChange={setCbzPage}
+              jumpTarget={cbzJumpTarget}
+            />
+          </Suspense>
+          {studyOpen && (
+            <PageBookmarksPanel
+              bookmarks={bookmarks}
+              currentPage={cbzPage}
+              totalPages={book.pageCount ?? 0}
+              onToggleBookmark={(page) => void toggleBookmark(page)}
+              onJump={handlePageBookmarkJump}
+              onClose={() => setStudyOpen(false)}
+            />
+          )}
+        </div>
+      )}
+
+      {isWritten && (
+        <Suspense
+          fallback={
+            <div
+              className="written-reader written-reader--loading"
+              role="status"
+              aria-live="polite"
+            >
+              <LoaderCircle size={28} className="spin" aria-hidden="true" />
+              <span>Sayfalar hazırlanıyor…</span>
+            </div>
+          }
+        >
+          <WrittenBookReader book={book} />
+        </Suspense>
+      )}
     </div>
   );
 }

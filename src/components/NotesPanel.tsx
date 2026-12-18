@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Highlighter, Pencil, StickyNote, Trash2, X } from 'lucide-react';
+import { Download, Highlighter, Pencil, StickyNote, Trash2, X } from 'lucide-react';
 import {
   DEFAULT_ANNOTATION_COLOR,
   getAnnotationColor,
+  isPdfAnnotation,
   type AnnotationColor,
   type AnnotationPatch,
-  type PdfAnnotation,
+  type BookAnnotation,
 } from '../../shared/types';
 import { errorMessage } from '../lib/api';
 import { useToast } from '../hooks/useToast';
@@ -13,21 +14,32 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { NoteEditorDialog } from './NoteEditorDialog';
 
 interface NotesPanelProps {
-  annotations: PdfAnnotation[];
+  bookTitle: string;
+  formatLabel: string;
+  annotations: BookAnnotation[];
+  chapterTitles?: string[];
   focusId: string | null;
   onClose: () => void;
-  onJump: (annotation: PdfAnnotation) => void;
-  onUpdateAnnotation: (annotationId: string, patch: AnnotationPatch) => Promise<PdfAnnotation>;
+  onJump: (annotation: BookAnnotation) => void;
+  onUpdateAnnotation: (
+    annotationId: string,
+    patch: AnnotationPatch,
+  ) => Promise<BookAnnotation>;
   onDeleteAnnotation: (annotationId: string) => Promise<void>;
 }
 
-interface PageGroup {
-  page: number;
-  items: PdfAnnotation[];
+interface NoteGroup {
+  key: number;
+  isPage: boolean;
+  label: string;
+  items: BookAnnotation[];
 }
 
 export function NotesPanel({
+  bookTitle,
+  formatLabel,
   annotations,
+  chapterTitles,
   focusId,
   onClose,
   onJump,
@@ -37,10 +49,10 @@ export function NotesPanel({
   const panelRef = useRef<HTMLElement>(null);
   const { notify } = useToast();
   const [focusedId, setFocusedId] = useState<string | null>(focusId);
-  const [editing, setEditing] = useState<PdfAnnotation | null>(null);
+  const [editing, setEditing] = useState<BookAnnotation | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<PdfAnnotation | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<BookAnnotation | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   useEffect(() => {
@@ -62,11 +74,20 @@ export function NotesPanel({
     };
   }, [focusId]);
 
+  const groupNumber = (annotation: BookAnnotation) =>
+    isPdfAnnotation(annotation) ? annotation.page : annotation.chapter;
+
+  const locationLabel = (annotation: BookAnnotation) =>
+    isPdfAnnotation(annotation)
+      ? `Sayfa ${annotation.page}`
+      : chapterTitles?.[annotation.chapter]?.trim() ||
+        `Bölüm ${annotation.chapter + 1}`;
+
   const sorted = useMemo(
     () =>
       [...annotations].sort(
         (a, b) =>
-          a.page - b.page ||
+          groupNumber(a) - groupNumber(b) ||
           Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
           a.id.localeCompare(b.id),
       ),
@@ -74,14 +95,22 @@ export function NotesPanel({
   );
 
   const groups = useMemo(() => {
-    const result: PageGroup[] = [];
+    const result: NoteGroup[] = [];
     for (const annotation of sorted) {
+      const key = groupNumber(annotation);
       const last = result[result.length - 1];
-      if (last && last.page === annotation.page) last.items.push(annotation);
-      else result.push({ page: annotation.page, items: [annotation] });
+      if (last && last.key === key) last.items.push(annotation);
+      else {
+        result.push({
+          key,
+          isPage: isPdfAnnotation(annotation),
+          label: locationLabel(annotation),
+          items: [annotation],
+        });
+      }
     }
     return result;
-  }, [sorted]);
+  }, [chapterTitles, sorted]);
 
   const noteCount = annotations.filter((annotation) => annotation.kind === 'note').length;
   const highlightCount = annotations.length - noteCount;
@@ -116,6 +145,49 @@ export function NotesPanel({
     }
   };
 
+  const exportMarkdown = () => {
+    const lines: string[] = [
+      `# ${bookTitle} — Notlar ve vurgular`,
+      '',
+      `${noteCount} not · ${highlightCount} vurgu`,
+    ];
+    let currentKey: number | null = null;
+
+    for (const annotation of sorted) {
+      const key = groupNumber(annotation);
+      if (key !== currentKey) {
+        currentKey = key;
+        lines.push('', `## ${locationLabel(annotation)}`, '');
+      }
+      lines.push(annotation.kind === 'note' ? '### Not' : '### Vurgu');
+      for (const line of annotation.text.split('\n')) lines.push(`> ${line}`);
+      if (annotation.kind === 'note' && annotation.note) {
+        lines.push('', annotation.note);
+      }
+      lines.push('', `_Renk: ${getAnnotationColor(annotation.color).label}_`, '');
+    }
+
+    const safeTitle =
+      bookTitle
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .slice(0, 80)
+        .trim() || 'kitap';
+    const blob = new Blob([`${lines.join('\n').trimEnd()}\n`], {
+      type: 'text/markdown;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${safeTitle}-notlar.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    notify('Notlar Markdown olarak indirildi.', 'success');
+  };
+
   return (
     <aside
       id="reader-notes-panel"
@@ -125,7 +197,7 @@ export function NotesPanel({
     >
       <header className="notes-panel__header">
         <div>
-          <span className="notes-panel__eyebrow">PDF</span>
+          <span className="notes-panel__eyebrow">{formatLabel}</span>
           <h2>Notlar ve vurgular</h2>
           <p className="notes-panel__summary">
             {annotations.length === 0
@@ -133,15 +205,28 @@ export function NotesPanel({
               : `${noteCount} not · ${highlightCount} vurgu`}
           </p>
         </div>
-        <button
-          type="button"
-          className="notes-panel__close"
-          onClick={onClose}
-          aria-label="Notlar panelini kapat"
-          title="Kapat"
-        >
-          <X size={19} aria-hidden="true" />
-        </button>
+        <div className="notes-panel__header-actions">
+          {annotations.length > 0 && (
+            <button
+              type="button"
+              className="notes-panel__close"
+              onClick={exportMarkdown}
+              aria-label="Notları Markdown olarak indir"
+              title="Markdown olarak indir"
+            >
+              <Download size={17} aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="notes-panel__close"
+            onClick={onClose}
+            aria-label="Notlar panelini kapat"
+            title="Kapat"
+          >
+            <X size={19} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       <div className="notes-panel__body">
@@ -152,14 +237,17 @@ export function NotesPanel({
             </span>
             <h3>Henüz not ya da vurgu yok</h3>
             <p>
-              PDF’te bir metin seç. Açılan araç çubuğundan bir renge tıklayarak
-              vurgula ya da <strong>Not ekle</strong> ile notunu yaz.
+              Bir metin seç. Açılan araç çubuğundan bir renge tıklayarak vurgula ya
+              da <strong>Not ekle</strong> ile notunu yaz.
             </p>
           </div>
         ) : (
           groups.map((group) => (
-            <section className="notes-group" key={group.page}>
-              <h3 className="notes-group__title">Sayfa {group.page}</h3>
+            <section
+              className="notes-group"
+              key={`${group.isPage ? 'p' : 'c'}-${group.key}`}
+            >
+              <h3 className="notes-group__title">{group.label}</h3>
               {group.items.map((annotation) => {
                 const color = getAnnotationColor(annotation.color);
                 const focused = focusedId === annotation.id;
@@ -176,7 +264,7 @@ export function NotesPanel({
                       type="button"
                       className="note-card__main"
                       onClick={() => onJump(annotation)}
-                      title="Sayfaya git"
+                      title="Konuma git"
                     >
                       <span className="note-card__meta">
                         <span className="note-card__kind">
@@ -253,7 +341,11 @@ export function NotesPanel({
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}
-        title={pendingDelete?.kind === 'note' ? 'Bu not silinsin mi?' : 'Bu vurgu kaldırılsın mı?'}
+        title={
+          pendingDelete?.kind === 'note'
+            ? 'Bu not silinsin mi?'
+            : 'Bu vurgu kaldırılsın mı?'
+        }
         description={
           pendingDelete?.kind === 'note'
             ? 'Seçili metindeki not ve vurgu kaldırılacak. Bu işlem geri alınamaz.'

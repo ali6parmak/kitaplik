@@ -1,11 +1,17 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from 'react-router-dom';
 import { ToastProvider } from './hooks/useToast';
 import LibraryPage from './pages/LibraryPage';
 import NotFoundPage from './pages/NotFoundPage';
 import { BrandMark } from './components/Brand';
 import { ThemeAtmosphere } from './components/ThemeAtmosphere';
 import { ThemeProvider } from './hooks/useTheme';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 
 // The editor and the PDF reader are only loaded when they are needed, so the
 // library opens quickly.
@@ -49,7 +55,9 @@ function RouteFallback() {
   );
 }
 
-export default function App() {
+function AppShell() {
+  const location = useLocation();
+
   return (
     <ThemeProvider>
       <ReaderSurface />
@@ -57,16 +65,29 @@ export default function App() {
       <ToastProvider>
         <ScrollToTop />
         <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<LibraryPage />} />
-            <Route path="/read/:id" element={<ReaderPage />} />
-            <Route path="/write" element={<WriterPage />} />
-            <Route path="/write/:id" element={<WriterPage />} />
-            <Route path="/print/:id" element={<PrintPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+          <AppErrorBoundary key={location.pathname}>
+            <Outlet />
+          </AppErrorBoundary>
         </Suspense>
       </ToastProvider>
     </ThemeProvider>
   );
+}
+
+const router = createBrowserRouter([
+  {
+    element: <AppShell />,
+    children: [
+      { path: '/', element: <LibraryPage /> },
+      { path: '/read/:id', element: <ReaderPage /> },
+      { path: '/write', element: <WriterPage /> },
+      { path: '/write/:id', element: <WriterPage /> },
+      { path: '/print/:id', element: <PrintPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]);
+
+export default function App() {
+  return <RouterProvider router={router} />;
 }

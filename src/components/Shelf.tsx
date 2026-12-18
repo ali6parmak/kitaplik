@@ -6,9 +6,16 @@ interface ShelfProps {
   books: BookMeta[];
   onOpen: (book: BookMeta) => void;
   onEdit: (book: BookMeta) => void;
+  onEditInfo: (book: BookMeta) => void;
+  onEditTags: (book: BookMeta) => void;
+  onToggleFavorite: (book: BookMeta) => void;
   onMove: (book: BookMeta) => void;
   onDelete: (book: BookMeta) => void;
   canMove: boolean;
+  selectable: boolean;
+  selectedIds: Set<string>;
+  onToggleSelect: (book: BookMeta) => void;
+  libraryNames?: Record<string, string>;
 }
 
 function columnsForWidth(width: number): number {
@@ -27,7 +34,21 @@ function chunk<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
-export function Shelf({ books, onOpen, onEdit, onMove, onDelete, canMove }: ShelfProps) {
+export function Shelf({
+  books,
+  onOpen,
+  onEdit,
+  onEditInfo,
+  onEditTags,
+  onToggleFavorite,
+  onMove,
+  onDelete,
+  canMove,
+  selectable,
+  selectedIds,
+  onToggleSelect,
+  libraryNames,
+}: ShelfProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(4);
 
@@ -60,9 +81,16 @@ export function Shelf({ books, onOpen, onEdit, onMove, onDelete, canMove }: Shel
                 index={rowIndex * columns + index}
                 onOpen={onOpen}
                 onEdit={onEdit}
+                onEditInfo={onEditInfo}
+                onEditTags={onEditTags}
+                onToggleFavorite={onToggleFavorite}
                 onMove={onMove}
                 onDelete={onDelete}
                 canMove={canMove}
+                selectable={selectable}
+                selected={selectedIds.has(book.id)}
+                onToggleSelect={onToggleSelect}
+                libraryName={libraryNames?.[book.libraryId]}
               />
             ))}
           </div>

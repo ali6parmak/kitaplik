@@ -8,14 +8,19 @@ import {
 } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ArrowUpDown,
   BookOpen,
+  Check,
   CircleAlert,
   Feather,
+  FolderInput,
   LoaderCircle,
   PenLine,
   RefreshCw,
   Search,
   SearchX,
+  Star,
+  Trash2,
   Upload,
   UploadCloud,
   X,
@@ -26,7 +31,7 @@ import {
   type BookMeta,
   type Library,
 } from '../../shared/types';
-import { api, errorMessage, uploadPdfs } from '../lib/api';
+import { api, errorMessage, uploadFiles } from '../lib/api';
 import { foldForSearch, formatNumber } from '../lib/format';
 import { generatePdfCover } from '../lib/pdf';
 import {
@@ -44,8 +49,12 @@ import { LibraryNav } from '../components/LibraryNav';
 import { LibraryDialog } from '../components/LibraryDialog';
 import { MoveBookDialog } from '../components/MoveBookDialog';
 import { ThemePicker } from '../components/ThemePicker';
+import { BookInfoDialog, type BookInfoInput } from '../components/BookInfoDialog';
+import { TagsDialog } from '../components/TagsDialog';
+import { BulkMoveDialog } from '../components/BulkMoveDialog';
 
-type Filter = 'all' | 'pdf' | 'written';
+type Filter = 'all' | 'books' | 'documents' | 'written' | 'favorites';
+type SortKey = 'recent' | 'title' | 'author' | 'progress';
 type LoadStatus = 'loading' | 'ready' | 'error';
 
 interface UploadingState {
@@ -82,9 +91,27 @@ export default function LibraryPage() {
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [pendingLibraryDelete, setPendingLibraryDelete] = useState<Library | null>(null);
   const [libraryDeleting, setLibraryDeleting] = useState(false);
+  const [editingInfo, setEditingInfo] = useState<BookMeta | null>(null);
+  const [infoBusy, setInfoBusy] = useState(false);
+  const [infoError, setInfoError] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>('recent');
+  const [searchAllLibraries, setSearchAllLibraries] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [taggingBook, setTaggingBook] = useState<BookMeta | null>(null);
+  const [tagBusy, setTagBusy] = useState(false);
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [bulkMoveBusy, setBulkMoveBusy] = useState(false);
+  const [bulkMoveError, setBulkMoveError] = useState<string | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleteBusy, setBulkDeleteBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [pendingBackupFile, setPendingBackupFile] = useState<File | null>(null);
 
   const rememberedLibraryIdRef = useRef<string | null>(loadRememberedActiveLibrary());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const backupFileInputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
 
   const loadData = useCallback(async (silent = false) => {
@@ -148,12 +175,23 @@ export default function LibraryPage() {
   useEffect(() => {
     setFilter('all');
     setQuery('');
+    setSearchAllLibraries(false);
+    setSelectionMode(false);
+    setSelectedIds(new Set());
   }, [activeLibraryId]);
+
+  useEffect(() => {
+    if (!query.trim()) setSearchAllLibraries(false);
+  }, [query]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [activeLibraryId, filter, query, searchAllLibraries]);
 
   const completeMissingCovers = useCallback(
     async (uploaded: BookDetail[]) => {
       const needCover = uploaded.filter(
-        (book) => book.kind === 'pdf' && !book.coverUrl && book.fileUrl,
+        (book) => book.format === 'pdf' && !book.coverUrl && book.fileUrl,
       );
       if (needCover.length === 0) return;
 
@@ -185,25 +223,25 @@ export default function LibraryPage() {
       }
 
       const allFiles = Array.from(incoming);
-      const pdfs = allFiles.filter(
-        (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name),
+      const accepted = allFiles.filter((file) =>
+        /\.(pdf|epub|cbz|md|markdown|txt)$/i.test(file.name),
       );
-      const skipped = allFiles.length - pdfs.length;
+      const skipped = allFiles.length - accepted.length;
 
       if (skipped > 0) {
-        notify(`${skipped} dosya PDF olmadığı için atlandı.`, 'error');
+        notify(`${skipped} dosya desteklenen bir biçimde olmadığı için atlandı.`, 'error');
       }
-      if (pdfs.length === 0) {
-        if (skipped === 0) notify('Yüklenecek bir PDF seç.', 'info');
+      if (accepted.length === 0) {
+        if (skipped === 0) notify('Yüklenecek bir dosya seç.', 'info');
         return;
       }
 
       const targetLibraryId = activeLibraryId;
       const targetLibraryName = activeLibraryName;
-      setUploading({ count: pdfs.length, percent: 0 });
+      setUploading({ count: accepted.length, percent: 0 });
 
       try {
-        const result = await uploadPdfs(pdfs, targetLibraryId, (fraction) => {
+        const result = await uploadFiles(accepted, targetLibraryId, (fraction) => {
           setUploading((current) => (current ? { ...current, percent: fraction } : current));
         });
 
@@ -296,6 +334,70 @@ export default function LibraryPage() {
     if (!uploading) fileInputRef.current?.click();
   };
 
+  const exportBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const blob = await api.exportBackup();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `kitaplik-yedek-${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      notify('Kitaplık yedeği indirildi.', 'success');
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const requestBackupImport = () => {
+    if (!backupBusy) backupFileInputRef.current?.click();
+  };
+
+  const onBackupFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!/\.zip$/i.test(file.name) && file.type !== 'application/zip') {
+      notify('Geri yüklenecek dosya bir .zip yedeği olmalı.', 'error');
+      return;
+    }
+    setPendingBackupFile(file);
+  };
+
+  const confirmBackupImport = async () => {
+    if (!pendingBackupFile || backupBusy) return;
+    const file = pendingBackupFile;
+    setBackupBusy(true);
+    try {
+      const result = await api.importBackup(file);
+      setPendingBackupFile(null);
+      setQuery('');
+      setFilter('all');
+      setSearchAllLibraries(false);
+      setSelectionMode(false);
+      setSelectedIds(new Set());
+      await loadData();
+      notify(
+        `Yedek geri yüklendi: ${formatNumber(result.books)} kitap, ${formatNumber(
+          result.libraries,
+        )} kütüphane.`,
+        'success',
+      );
+    } catch (error) {
+      setPendingBackupFile(null);
+      notify(errorMessage(error), 'error');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const onFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     if (input.files && input.files.length > 0) void handleFiles(input.files);
@@ -321,23 +423,113 @@ export default function LibraryPage() {
     [activeLibraryId, books],
   );
 
+  const hasQuery = query.trim().length > 0;
+  const globalSearch = hasQuery && searchAllLibraries;
+  const visibleBooks = globalSearch ? books : activeBooks;
+
   const counts = useMemo(() => {
-    const pdf = activeBooks.filter((book) => book.kind === 'pdf').length;
-    return { all: activeBooks.length, pdf, written: activeBooks.length - pdf };
-  }, [activeBooks]);
+    const books = visibleBooks.filter(
+      (book) =>
+        book.format === 'pdf' || book.format === 'epub' || book.format === 'cbz',
+    ).length;
+    const documents = visibleBooks.filter(
+      (book) => book.format === 'markdown' || book.format === 'txt',
+    ).length;
+    const favorites = visibleBooks.filter((book) => book.favorite).length;
+    return {
+      all: visibleBooks.length,
+      books,
+      documents,
+      written: visibleBooks.filter((book) => book.format === 'written').length,
+      favorites,
+    };
+  }, [visibleBooks]);
 
   const filteredBooks = useMemo(() => {
     const needle = foldForSearch(query.trim());
-    return activeBooks.filter((book) => {
-      if (filter === 'pdf' && book.kind !== 'pdf') return false;
-      if (filter === 'written' && book.kind !== 'written') return false;
+    return visibleBooks.filter((book) => {
+      if (
+        filter === 'books' &&
+        book.format !== 'pdf' &&
+        book.format !== 'epub' &&
+        book.format !== 'cbz'
+      ) {
+        return false;
+      }
+      if (
+        filter === 'documents' &&
+        book.format !== 'markdown' &&
+        book.format !== 'txt'
+      ) {
+        return false;
+      }
+      if (filter === 'written' && book.format !== 'written') return false;
+      if (filter === 'favorites' && !book.favorite) return false;
       if (!needle) return true;
       return (
         foldForSearch(book.title).includes(needle) ||
-        foldForSearch(book.author).includes(needle)
+        foldForSearch(book.author).includes(needle) ||
+        book.tags.some((tag) => foldForSearch(tag).includes(needle))
       );
     });
-  }, [activeBooks, filter, query]);
+  }, [filter, query, visibleBooks]);
+
+  const sortedBooks = useMemo(() => {
+    const list = [...filteredBooks];
+    const byTitle = (a: BookMeta, b: BookMeta) =>
+      foldForSearch(a.title).localeCompare(foldForSearch(b.title), 'tr');
+    if (sortKey === 'title') return list.sort(byTitle);
+    if (sortKey === 'author') {
+      return list.sort(
+        (a, b) =>
+          foldForSearch(a.author || a.title).localeCompare(
+            foldForSearch(b.author || b.title),
+            'tr',
+          ) || byTitle(a, b),
+      );
+    }
+    if (sortKey === 'progress') {
+      return list.sort(
+        (a, b) => (b.progress ?? -1) - (a.progress ?? -1) || byTitle(a, b),
+      );
+    }
+    return list.sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id),
+    );
+  }, [filteredBooks, sortKey]);
+
+  const libraryNames = useMemo(
+    () => Object.fromEntries(libraries.map((library) => [library.id, library.name])),
+    [libraries],
+  );
+
+  const tagSuggestions = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const book of books) {
+      for (const tag of book.tags) {
+        const key = tag.toLocaleLowerCase('tr-TR');
+        if (!unique.has(key)) unique.set(key, tag);
+      }
+    }
+    return [...unique.values()].sort((a, b) => a.localeCompare(b, 'tr'));
+  }, [books]);
+
+  const selectedBooks = useMemo(
+    () => books.filter((book) => selectedIds.has(book.id)),
+    [books, selectedIds],
+  );
+
+  const bulkDestinations = useMemo(() => {
+    const sourceLibraries = new Set(selectedBooks.map((book) => book.libraryId));
+    if (sourceLibraries.size === 1) {
+      const [only] = sourceLibraries;
+      return libraries.filter((library) => library.id !== only);
+    }
+    return libraries;
+  }, [libraries, selectedBooks]);
+
+  const allVisibleSelected =
+    sortedBooks.length > 0 && sortedBooks.every((book) => selectedIds.has(book.id));
 
   const confirmDelete = async () => {
     if (!pendingDelete) return;
@@ -352,6 +544,168 @@ export default function LibraryPage() {
       notify(errorMessage(error), 'error');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const toggleFavorite = async (book: BookMeta) => {
+    const next = !book.favorite;
+    setBooks((current) =>
+      current.map((item) => (item.id === book.id ? { ...item, favorite: next } : item)),
+    );
+    try {
+      await api.updateBook(book.id, { favorite: next });
+      notify(
+        next ? `“${book.title}” favorilere eklendi.` : `“${book.title}” favorilerden çıkarıldı.`,
+        next ? 'success' : 'info',
+      );
+    } catch (error) {
+      setBooks((current) =>
+        current.map((item) =>
+          item.id === book.id ? { ...item, favorite: book.favorite } : item,
+        ),
+      );
+      notify(errorMessage(error), 'error');
+    }
+  };
+
+  const openTags = (book: BookMeta) => {
+    setTagError(null);
+    setTaggingBook(book);
+  };
+
+  const handleTagsSubmit = async (tags: string[]) => {
+    if (!taggingBook) return;
+    const target = taggingBook;
+    setTagBusy(true);
+    setTagError(null);
+    try {
+      const updated = await api.updateBook(target.id, { tags });
+      setBooks((current) =>
+        current.map((book) => (book.id === updated.id ? { ...book, ...updated } : book)),
+      );
+      setTaggingBook(null);
+      notify(
+        tags.length > 0
+          ? `“${target.title}” etiketleri güncellendi.`
+          : `“${target.title}” etiketleri temizlendi.`,
+        'success',
+      );
+    } catch (error) {
+      setTagError(errorMessage(error));
+    } finally {
+      setTagBusy(false);
+    }
+  };
+
+  const exitSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setBulkMoveOpen(false);
+    setBulkMoveError(null);
+  };
+
+  const toggleSelectionMode = () => {
+    if (selectionMode) {
+      exitSelection();
+    } else {
+      setSelectionMode(true);
+      setSelectedIds(new Set());
+    }
+  };
+
+  const toggleSelectBook = (book: BookMeta) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(book.id)) next.delete(book.id);
+      else next.add(book.id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (sortedBooks.every((book) => next.has(book.id))) {
+        for (const book of sortedBooks) next.delete(book.id);
+      } else {
+        for (const book of sortedBooks) next.add(book.id);
+      }
+      return next;
+    });
+  };
+
+  const openBulkMove = () => {
+    setBulkMoveError(null);
+    setBulkMoveOpen(true);
+  };
+
+  const handleBulkMove = async (destinationId: string) => {
+    if (selectedBooks.length === 0) return;
+    setBulkMoveBusy(true);
+    setBulkMoveError(null);
+    const movedIds: string[] = [];
+    try {
+      for (const book of selectedBooks) {
+        const updated = await api.updateBook(book.id, { libraryId: destinationId });
+        movedIds.push(book.id);
+        setBooks((current) =>
+          current.map((item) =>
+            item.id === book.id
+              ? { ...item, libraryId: updated.libraryId, updatedAt: updated.updatedAt }
+              : item,
+          ),
+        );
+      }
+      const destination = libraries.find((library) => library.id === destinationId);
+      setBulkMoveOpen(false);
+      exitSelection();
+      notify(
+        movedIds.length === 1
+          ? `“${selectedBooks[0].title}” ${
+              destination ? `“${destination.name}” kütüphanesine` : 'başka bir kütüphaneye'
+            } taşındı.`
+          : `${movedIds.length} kitap ${
+              destination ? `“${destination.name}” kütüphanesine` : 'başka bir kütüphaneye'
+            } taşındı.`,
+        'success',
+      );
+    } catch (error) {
+      if (movedIds.length > 0) await loadData(true);
+      setBulkMoveError(errorMessage(error));
+    } finally {
+      setBulkMoveBusy(false);
+    }
+  };
+
+  const confirmBulkDelete = async () => {
+    if (selectedBooks.length === 0) return;
+    const targets = selectedBooks;
+    setBulkDeleteBusy(true);
+    const deletedIds: string[] = [];
+    try {
+      for (const book of targets) {
+        await api.deleteBook(book.id);
+        deletedIds.push(book.id);
+      }
+      setBooks((current) => current.filter((book) => !deletedIds.includes(book.id)));
+      setBulkDeleteOpen(false);
+      exitSelection();
+      notify(
+        deletedIds.length === 1
+          ? `“${targets[0].title}” rafından kaldırıldı.`
+          : `${deletedIds.length} kitap raftan kaldırıldı.`,
+        'info',
+      );
+    } catch (error) {
+      if (deletedIds.length > 0) {
+        setBooks((current) => current.filter((book) => !deletedIds.includes(book.id)));
+      }
+      setBulkDeleteOpen(false);
+      exitSelection();
+      notify(errorMessage(error), 'error');
+      await loadData(true);
+    } finally {
+      setBulkDeleteBusy(false);
     }
   };
 
@@ -432,6 +786,39 @@ export default function LibraryPage() {
     setMovingBook(book);
   };
 
+  const openBookInfo = (book: BookMeta) => {
+    setInfoError(null);
+    setEditingInfo(book);
+  };
+
+  const handleBookInfoSubmit = async (input: BookInfoInput) => {
+    if (!editingInfo) return;
+    const target = editingInfo;
+    setInfoBusy(true);
+    setInfoError(null);
+    try {
+      let saved = await api.updateBook(target.id, {
+        title: input.title,
+        author: input.author,
+      });
+      setBooks((current) =>
+        current.map((book) => (book.id === saved.id ? { ...book, ...saved } : book)),
+      );
+      if (input.coverFile) {
+        saved = await api.uploadCover(target.id, input.coverFile);
+        setBooks((current) =>
+          current.map((book) => (book.id === saved.id ? { ...book, ...saved } : book)),
+        );
+      }
+      setEditingInfo(null);
+      notify(`“${saved.title}” bilgileri güncellendi.`, 'success');
+    } catch (error) {
+      setInfoError(errorMessage(error));
+    } finally {
+      setInfoBusy(false);
+    }
+  };
+
   const handleMoveBook = async (destinationId: string) => {
     if (!movingBook) return;
     const source = movingBook;
@@ -462,12 +849,19 @@ export default function LibraryPage() {
     }
   };
 
-  const hasQuery = query.trim().length > 0;
-  const showShelf = status === 'ready' && filteredBooks.length > 0;
+  const showShelf = status === 'ready' && sortedBooks.length > 0;
   const showToolbar = status !== 'error';
+  const showLibraryEmpty = status === 'ready' && !globalSearch && activeBooks.length === 0;
+  const showNoMatches =
+    status === 'ready' && (globalSearch || activeBooks.length > 0) && sortedBooks.length === 0;
+  const showCount = status === 'ready' && (globalSearch || activeBooks.length > 0);
 
   return (
-    <div className="library-page">
+    <div
+      className={`library-page ${
+        selectionMode && selectedIds.size > 0 ? 'has-bulk-bar' : ''
+      }`}
+    >
       <header className="site-header">
         <div className="site-header__inner container">
           <Brand to={libraryHref(activeLibraryId)} />
@@ -478,13 +872,13 @@ export default function LibraryPage() {
               className="btn btn--soft site-header__upload"
               onClick={openPicker}
               disabled={Boolean(uploading)}
-              aria-label={uploading ? 'PDF yükleniyor' : 'PDF yükle'}
+              aria-label={uploading ? 'Dosyalar yükleniyor' : 'Kitap veya belge yükle'}
               title={
                 uploading
                   ? undefined
                   : activeLibrary
-                    ? `“${activeLibrary.name}” kütüphanesine PDF yükle`
-                    : 'PDF yükle'
+                    ? `“${activeLibrary.name}” kütüphanesine PDF, EPUB, CBZ, Markdown veya TXT yükle`
+                    : 'Kitap veya belge yükle'
               }
             >
               {uploading ? (
@@ -493,7 +887,7 @@ export default function LibraryPage() {
                 <Upload size={17} aria-hidden="true" />
               )}
               <span className="btn-label btn-label--long">
-                {uploading ? 'Yükleniyor…' : 'PDF Yükle'}
+                {uploading ? 'Yükleniyor…' : 'Kitap Yükle'}
               </span>
               <span className="btn-label btn-label--short">
                 {uploading ? '…' : 'Yükle'}
@@ -516,10 +910,17 @@ export default function LibraryPage() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="application/pdf,.pdf"
+        accept=".pdf,.epub,.cbz,.md,.markdown,.txt,application/pdf,application/epub+zip,application/vnd.comicbook+zip,application/x-cbz,text/markdown,text/plain"
         multiple
         hidden
         onChange={onFileInputChange}
+      />
+      <input
+        ref={backupFileInputRef}
+        type="file"
+        accept=".zip,application/zip"
+        hidden
+        onChange={onBackupFileChange}
       />
 
       <main>
@@ -538,6 +939,9 @@ export default function LibraryPage() {
               onCreate={openCreateLibrary}
               onRename={openRenameLibrary}
               onDelete={openDeleteLibrary}
+              backupBusy={backupBusy}
+              onExportBackup={() => void exportBackup()}
+              onImportBackup={requestBackupImport}
             />
           )}
         </div>
@@ -549,8 +953,10 @@ export default function LibraryPage() {
                 {(
                   [
                     ['all', 'Tümü', counts.all],
-                    ['pdf', 'PDF’lerim', counts.pdf],
+                    ['books', 'Kitaplar', counts.books],
+                    ['documents', 'Belgeler', counts.documents],
                     ['written', 'Yazdıklarım', counts.written],
+                    ['favorites', 'Favoriler', counts.favorites],
                   ] as const
                 ).map(([value, label, count]) => (
                   <button
@@ -568,28 +974,85 @@ export default function LibraryPage() {
                 ))}
               </div>
 
-              <label className="search-field">
-                <Search size={17} aria-hidden="true" />
-                <span className="sr-only">Kitaplarda ara</span>
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Kitap veya yazar ara"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                {query && (
-                  <button
-                    type="button"
-                    className="search-field__clear"
-                    onClick={() => setQuery('')}
-                    aria-label="Aramayı temizle"
+              <div className="library-toolbar__tools">
+                <label className="search-field">
+                  <Search size={17} aria-hidden="true" />
+                  <span className="sr-only">Kitaplarda ara</span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Kitap, yazar veya etiket ara"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      className="search-field__clear"
+                      onClick={() => setQuery('')}
+                      aria-label="Aramayı temizle"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </label>
+
+                <label className="sort-field">
+                  <ArrowUpDown size={15} aria-hidden="true" />
+                  <span className="sr-only">Kitapları sırala</span>
+                  <select
+                    value={sortKey}
+                    onChange={(event) => setSortKey(event.target.value as SortKey)}
+                    aria-label="Kitapları sırala"
                   >
-                    <X size={15} />
-                  </button>
-                )}
-              </label>
+                    <option value="recent">Yeni eklenen</option>
+                    <option value="title">Başlık A–Z</option>
+                    <option value="author">Yazar A–Z</option>
+                    <option value="progress">Okuma ilerlemesi</option>
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  className={`select-toggle ${selectionMode ? 'is-active' : ''}`}
+                  onClick={toggleSelectionMode}
+                  aria-pressed={selectionMode}
+                  title={selectionMode ? 'Toplu seçimi kapat' : 'Toplu seçim yap'}
+                >
+                  <Check size={15} aria-hidden="true" />
+                  {selectionMode ? 'Seçimi bitir' : 'Seç'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showToolbar && hasQuery && (
+            <div className="search-scope-row">
+              <span className="search-scope-row__label">Şurada ara:</span>
+              <div className="search-scope" role="group" aria-label="Arama kapsamı">
+                <button
+                  type="button"
+                  className={!searchAllLibraries ? 'is-active' : ''}
+                  aria-pressed={!searchAllLibraries}
+                  onClick={() => setSearchAllLibraries(false)}
+                >
+                  Bu kütüphane
+                </button>
+                <button
+                  type="button"
+                  className={searchAllLibraries ? 'is-active' : ''}
+                  aria-pressed={searchAllLibraries}
+                  onClick={() => setSearchAllLibraries(true)}
+                >
+                  Tüm kütüphaneler
+                </button>
+              </div>
+              {globalSearch && (
+                <span className="search-scope-row__hint">
+                  Tüm kütüphanelerde aranıyor
+                </span>
+              )}
             </div>
           )}
 
@@ -609,7 +1072,7 @@ export default function LibraryPage() {
             </div>
           )}
 
-          {status === 'ready' && activeBooks.length === 0 && (
+          {showLibraryEmpty && (
             <EmptyLibrary
               uploading={Boolean(uploading)}
               onUpload={openPicker}
@@ -617,7 +1080,7 @@ export default function LibraryPage() {
             />
           )}
 
-          {status === 'ready' && activeBooks.length > 0 && filteredBooks.length === 0 && (
+          {showNoMatches && (
             <FilterEmpty
               filter={filter}
               hasQuery={hasQuery}
@@ -632,20 +1095,27 @@ export default function LibraryPage() {
 
           {showShelf && (
             <Shelf
-              books={filteredBooks}
+              books={sortedBooks}
               onOpen={(book) => navigate(`/read/${book.id}`)}
               onEdit={(book) => navigate(`/write/${book.id}`)}
+              onEditInfo={openBookInfo}
+              onEditTags={openTags}
+              onToggleFavorite={(book) => void toggleFavorite(book)}
               onMove={openMoveBook}
               onDelete={(book) => setPendingDelete(book)}
               canMove={libraries.length > 1}
+              selectable={selectionMode}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelectBook}
+              libraryNames={globalSearch ? libraryNames : undefined}
             />
           )}
 
-          {status === 'ready' && activeBooks.length > 0 && (
+          {showCount && (
             <p className="library-count" aria-live="polite">
               {hasQuery || filter !== 'all'
-                ? `${formatNumber(filteredBooks.length)} kitap gösteriliyor`
-                : `${formatNumber(activeBooks.length)} kitap`}
+                ? `${formatNumber(sortedBooks.length)} kitap gösteriliyor`
+                : `${formatNumber(visibleBooks.length)} kitap`}
             </p>
           )}
         </section>
@@ -663,11 +1133,11 @@ export default function LibraryPage() {
         <div className="drop-overlay" aria-hidden="true">
           <div className="drop-overlay__panel">
             <UploadCloud size={54} strokeWidth={1.4} />
-            <strong>PDF’lerini rafa bırak</strong>
+            <strong>Kitaplarını ve belgelerini rafa bırak</strong>
             <span>
               {activeLibrary
                 ? `“${activeLibrary.name}” kütüphanesine eklenecek`
-                : 'Birden fazla dosya seçebilirsin'}
+                : 'PDF, EPUB, CBZ, Markdown veya TXT'}
             </span>
           </div>
         </div>
@@ -680,7 +1150,7 @@ export default function LibraryPage() {
             <span>
               {uploading.percent >= 0.999
                 ? 'Kitaplar rafa yerleştiriliyor…'
-                : `${uploading.count > 1 ? `${uploading.count} PDF` : 'PDF'} yükleniyor…`}
+                : `${uploading.count > 1 ? `${uploading.count} dosya` : 'Dosya'} yükleniyor…`}
             </span>
             <span className="upload-banner__bar" aria-hidden="true">
               <span style={{ width: `${Math.round(uploading.percent * 100)}%` }} />
@@ -690,13 +1160,66 @@ export default function LibraryPage() {
         </div>
       )}
 
+      {selectionMode && (
+        <div
+          className={`bulk-bar ${selectedIds.size > 0 ? 'is-active' : ''}`}
+          role="region"
+          aria-label="Toplu seçim işlemleri"
+        >
+          <div className="bulk-bar__inner">
+            <span className="bulk-bar__count">
+              <strong>{formatNumber(selectedIds.size)}</strong> kitap seçildi
+            </span>
+            <button
+              type="button"
+              className="bulk-bar__link"
+              onClick={toggleSelectAllVisible}
+              disabled={sortedBooks.length === 0}
+            >
+              {allVisibleSelected ? 'Seçimi temizle' : 'Görünenleri seç'}
+            </button>
+            <span className="bulk-bar__spacer" />
+            <button
+              type="button"
+              className="btn btn--soft bulk-bar__btn"
+              onClick={openBulkMove}
+              disabled={selectedIds.size === 0 || bulkDestinations.length === 0}
+              title={
+                bulkDestinations.length === 0
+                  ? 'Başka bir kütüphane yok.'
+                  : undefined
+              }
+            >
+              <FolderInput size={15} aria-hidden="true" />
+              Taşı
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger-ghost bulk-bar__btn"
+              onClick={() => setBulkDeleteOpen(true)}
+              disabled={selectedIds.size === 0}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+              Sil
+            </button>
+            <button
+              type="button"
+              className="btn btn--soft bulk-bar__btn"
+              onClick={exitSelection}
+            >
+              Vazgeç
+            </button>
+          </div>
+        </div>
+      )}
+
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         title={pendingDelete ? `“${pendingDelete.title}” silinsin mi?` : ''}
         description={
-          pendingDelete?.kind === 'pdf'
-            ? 'PDF dosyası, kapağı ve okuma ilerlemen bu bilgisayardan silinecek. Bu işlem geri alınamaz.'
-            : 'Kitabın ve içindeki tüm yazılar bu bilgisayardan silinecek. Bu işlem geri alınamaz.'
+          pendingDelete?.format === 'written'
+            ? 'Kitabın ve içindeki tüm yazılar bu bilgisayardan silinecek. Bu işlem geri alınamaz.'
+            : 'Dosyası, kapağı, okuma ilerlemen ve notların bu bilgisayardan silinecek. Bu işlem geri alınamaz.'
         }
         confirmLabel="Sil"
         cancelLabel="Vazgeç"
@@ -727,7 +1250,11 @@ export default function LibraryPage() {
       />
 
       <LibraryDialog
-        key={libraryDialog ? `${libraryDialog.mode}-${libraryDialog.library?.id ?? 'new'}` : 'closed'}
+        key={
+          libraryDialog
+            ? `library-dialog-${libraryDialog.mode}-${libraryDialog.library?.id ?? 'new'}`
+            : 'library-dialog-closed'
+        }
         open={Boolean(libraryDialog)}
         mode={libraryDialog?.mode ?? 'create'}
         initialName={libraryDialog?.library?.name ?? ''}
@@ -743,7 +1270,7 @@ export default function LibraryPage() {
       />
 
       <MoveBookDialog
-        key={movingBook?.id ?? 'closed'}
+        key={movingBook ? `move-dialog-${movingBook.id}` : 'move-dialog-closed'}
         open={Boolean(movingBook)}
         bookTitle={movingBook?.title ?? ''}
         libraries={libraries}
@@ -757,6 +1284,90 @@ export default function LibraryPage() {
             setMoveError(null);
           }
         }}
+      />
+
+      <BookInfoDialog
+        key={editingInfo ? `book-info-${editingInfo.id}` : 'book-info-closed'}
+        open={Boolean(editingInfo)}
+        book={editingInfo}
+        busy={infoBusy}
+        error={infoError}
+        onSubmit={(input) => void handleBookInfoSubmit(input)}
+        onCancel={() => {
+          if (!infoBusy) {
+            setEditingInfo(null);
+            setInfoError(null);
+          }
+        }}
+      />
+
+      <TagsDialog
+        key={taggingBook ? `tags-${taggingBook.id}` : 'tags-dialog-closed'}
+        open={Boolean(taggingBook)}
+        bookTitle={taggingBook?.title ?? ''}
+        initialTags={taggingBook?.tags ?? []}
+        suggestions={tagSuggestions}
+        busy={tagBusy}
+        error={tagError}
+        onSubmit={(tags) => void handleTagsSubmit(tags)}
+        onCancel={() => {
+          if (!tagBusy) {
+            setTaggingBook(null);
+            setTagError(null);
+          }
+        }}
+      />
+
+      <BulkMoveDialog
+        key={bulkMoveOpen ? 'bulk-move-open' : 'bulk-move-closed'}
+        open={bulkMoveOpen}
+        count={selectedBooks.length}
+        destinations={bulkDestinations}
+        busy={bulkMoveBusy}
+        error={bulkMoveError}
+        onMove={(destinationId) => void handleBulkMove(destinationId)}
+        onCancel={() => {
+          if (!bulkMoveBusy) {
+            setBulkMoveOpen(false);
+            setBulkMoveError(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={
+          selectedIds.size === 1
+            ? `“${selectedBooks[0]?.title ?? ''}” silinsin mi?`
+            : `${formatNumber(selectedIds.size)} kitap silinsin mi?`
+        }
+        description="Seçili kitapların dosyaları, kapakları, yazıları ve okuma ilerlemeleri bu bilgisayardan silinecek. Bu işlem geri alınamaz."
+        confirmLabel="Kitapları sil"
+        cancelLabel="Vazgeç"
+        tone="danger"
+        busy={bulkDeleteBusy}
+        onCancel={() => {
+          if (!bulkDeleteBusy) setBulkDeleteOpen(false);
+        }}
+        onConfirm={() => void confirmBulkDelete()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingBackupFile)}
+        title="Kitaplık yedekten geri yüklensin mi?"
+        description={
+          pendingBackupFile
+            ? `“${pendingBackupFile.name}” içindeki kütüphaneler, kitaplar, belgeler, dosyalar, yazılar, notlar ve kapaklar mevcut kitaplığın yerine geçecek. Önce mevcut kitaplığın güvenlik yedeği otomatik olarak alınır.`
+            : ''
+        }
+        confirmLabel={backupBusy ? 'Geri yükleniyor…' : 'Yedekten geri yükle'}
+        cancelLabel="Vazgeç"
+        tone="danger"
+        busy={backupBusy}
+        onCancel={() => {
+          if (!backupBusy) setPendingBackupFile(null);
+        }}
+        onConfirm={() => void confirmBackupImport()}
       />
     </div>
   );
@@ -819,7 +1430,10 @@ function EmptyLibrary({
         <span className="empty-library__plank" />
       </div>
       <h2>Rafın henüz boş</h2>
-      <p>İlk PDF’ini yükle ya da kendi kitabını yazmaya başla.</p>
+      <p>
+        İlk kitabını ya da belgeni ekle — PDF, EPUB, CBZ, Markdown veya TXT — ya da
+        kendi kitabını yazmaya başla.
+      </p>
       <div className="empty-library__actions">
         <button type="button" className="btn btn--primary" onClick={onUpload} disabled={uploading}>
           {uploading ? (
@@ -827,7 +1441,7 @@ function EmptyLibrary({
           ) : (
             <Upload size={16} aria-hidden="true" />
           )}
-          PDF Yükle
+          Kitap Yükle
         </button>
         <Link to={writeLink} className="btn btn--soft">
           <Feather size={16} aria-hidden="true" />
@@ -882,17 +1496,48 @@ function FilterEmpty({
     );
   }
 
-  if (filter === 'pdf') {
+  if (filter === 'books') {
     return (
       <div className="state-panel">
         <span className="state-panel__icon">
           <Upload size={26} aria-hidden="true" />
         </span>
-        <h2>Henüz PDF kitabın yok</h2>
-        <p>Elindeki bir PDF’yi yükle, rafına yerleşsin.</p>
+        <h2>Henüz kitabın yok</h2>
+        <p>Elindeki bir PDF, EPUB veya CBZ dosyasını ekle, rafına yerleşsin.</p>
         <button type="button" className="btn btn--primary" onClick={onUpload}>
           <Upload size={16} aria-hidden="true" />
-          PDF Yükle
+          Kitap Yükle
+        </button>
+      </div>
+    );
+  }
+
+  if (filter === 'documents') {
+    return (
+      <div className="state-panel">
+        <span className="state-panel__icon">
+          <Upload size={26} aria-hidden="true" />
+        </span>
+        <h2>Henüz belgen yok</h2>
+        <p>Bir Markdown veya TXT dosyası ekle, rafına yerleşsin.</p>
+        <button type="button" className="btn btn--primary" onClick={onUpload}>
+          <Upload size={16} aria-hidden="true" />
+          Dosya Yükle
+        </button>
+      </div>
+    );
+  }
+
+  if (filter === 'favorites') {
+    return (
+      <div className="state-panel">
+        <span className="state-panel__icon">
+          <Star size={26} aria-hidden="true" />
+        </span>
+        <h2>Henüz favori kitabın yok</h2>
+        <p>Bir kitabın ⋯ menüsünden favorilere ekleyerek burada topla.</p>
+        <button type="button" className="btn btn--soft" onClick={onClear}>
+          Tüm kitapları göster
         </button>
       </div>
     );

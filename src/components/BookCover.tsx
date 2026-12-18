@@ -1,8 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { getCoverTheme, type BookKind, type CoverColor } from '../../shared/types';
+import {
+  bookFormatCoverLabel,
+  getCoverTheme,
+  type BookFormat,
+  type CoverColor,
+} from '../../shared/types';
 
 export interface CoverBook {
-  kind: BookKind;
+  format: BookFormat;
   title: string;
   author: string;
   coverColor: CoverColor;
@@ -30,10 +35,11 @@ export function BookCover({ book, className = '', eager = false }: BookCoverProp
   }, [book.coverUrl]);
 
   const theme = getCoverTheme(book.coverColor);
-  const showImage = book.kind === 'pdf' && Boolean(book.coverUrl) && !imageFailed;
+  const showImage = book.format !== 'written' && Boolean(book.coverUrl) && !imageFailed;
   const displayTitle = book.title.trim() || 'İsimsiz kitap';
   const displayAuthor =
-    book.author.trim() || (book.kind === 'pdf' ? 'Kitaplık arşivi' : 'İsimsiz yazar');
+    book.author.trim() ||
+    (book.format === 'written' ? 'İsimsiz yazar' : 'Kitaplık arşivi');
 
   const style = {
     '--cover-theme': theme.background,
@@ -43,7 +49,7 @@ export function BookCover({ book, className = '', eager = false }: BookCoverProp
 
   return (
     <div
-      className={`book-cover ${showImage ? 'book-cover--image' : 'book-cover--designed'} book-cover--${book.kind} ${className}`}
+      className={`book-cover ${showImage ? 'book-cover--image' : 'book-cover--designed'} book-cover--${book.format} ${className}`}
       style={style}
       data-theme={theme.id}
       data-title-size={titleSize(displayTitle)}
@@ -61,7 +67,9 @@ export function BookCover({ book, className = '', eager = false }: BookCoverProp
       ) : (
         <div className="book-cover__inner" aria-hidden="true">
           <span className="book-cover__imprint">
-            {book.kind === 'pdf' ? 'PDF · KİTAPLIK' : 'KİTAPLIK'}
+            {book.format === 'written'
+              ? 'KİTAPLIK'
+              : `${bookFormatCoverLabel(book.format)} · KİTAPLIK`}
           </span>
           <div className="book-cover__center">
             <svg className="book-cover__ornament" viewBox="0 0 56 14" fill="none">

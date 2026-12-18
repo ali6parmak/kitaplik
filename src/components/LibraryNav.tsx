@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookMarked, Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  BookMarked,
+  Download,
+  Ellipsis,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { DEFAULT_LIBRARY_ID, type Library } from '../../shared/types';
 import { useDismiss } from '../hooks/useDismiss';
 
@@ -11,6 +21,9 @@ interface LibraryNavProps {
   onCreate: () => void;
   onRename: (library: Library) => void;
   onDelete: (library: Library) => void;
+  backupBusy?: boolean;
+  onExportBackup: () => void;
+  onImportBackup: () => void;
 }
 
 export function LibraryNav({
@@ -21,14 +34,22 @@ export function LibraryNav({
   onCreate,
   onRename,
   onDelete,
+  backupBusy = false,
+  onExportBackup,
+  onImportBackup,
 }: LibraryNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [backupMenuOpen, setBackupMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const backupMenuRef = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   useDismiss(menuRef, menuOpen, closeMenu);
+  const closeBackupMenu = useCallback(() => setBackupMenuOpen(false), []);
+  useDismiss(backupMenuRef, backupMenuOpen, closeBackupMenu);
 
   useEffect(() => {
     setMenuOpen(false);
+    setBackupMenuOpen(false);
   }, [activeLibraryId]);
 
   const activeLibrary = libraries.find((library) => library.id === activeLibraryId);
@@ -37,10 +58,62 @@ export function LibraryNav({
     <section className="library-nav" aria-label="Kütüphaneler">
       <div className="library-nav__head">
         <span className="library-nav__label">Kütüphaneler</span>
-        <button type="button" className="library-new-btn" onClick={onCreate}>
-          <Plus size={15} aria-hidden="true" />
-          Yeni kütüphane
-        </button>
+        <div className="library-nav__actions">
+          <div className="library-nav__backup" ref={backupMenuRef}>
+            <button
+              type="button"
+              className="library-new-btn library-backup-btn"
+              onClick={() => setBackupMenuOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={backupMenuOpen}
+              disabled={backupBusy}
+              title="Kütüphaneyi yedekle veya geri yükle"
+            >
+              {backupBusy ? (
+                <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              ) : (
+                <Archive size={15} aria-hidden="true" />
+              )}
+              {backupBusy ? 'Yedek…' : 'Yedek'}
+            </button>
+            {backupMenuOpen && (
+              <div
+                className="book-menu library-backup-menu"
+                role="menu"
+                aria-label="Yedekleme seçenekleri"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="book-menu__item"
+                  onClick={() => {
+                    closeBackupMenu();
+                    onExportBackup();
+                  }}
+                >
+                  <Download size={15} aria-hidden="true" />
+                  Yedek indir (.zip)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="book-menu__item"
+                  onClick={() => {
+                    closeBackupMenu();
+                    onImportBackup();
+                  }}
+                >
+                  <Upload size={15} aria-hidden="true" />
+                  Yedekten geri yükle…
+                </button>
+              </div>
+            )}
+          </div>
+          <button type="button" className="library-new-btn" onClick={onCreate}>
+            <Plus size={15} aria-hidden="true" />
+            Yeni kütüphane
+          </button>
+        </div>
       </div>
 
       <div className="library-tabs" role="tablist" aria-label="Kütüphane seç">

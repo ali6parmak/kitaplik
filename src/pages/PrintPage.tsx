@@ -31,7 +31,7 @@ export default function PrintPage() {
       .getBook(id)
       .then((data) => {
         if (!active) return;
-        if (data.kind !== 'written') {
+        if (data.format !== 'written') {
           setError('Yalnızca yazılmış kitaplar dışa aktarılabilir.');
           return;
         }

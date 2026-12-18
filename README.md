@@ -1,9 +1,10 @@
 # Kitaplık
 
 A private, local-first library web app. Group your reading into separate
-libraries, upload PDFs, see them on a real bookshelf, read them in a page or
-scroll view — or write your own books in a calm, book-like editor. Dress the
-whole app in a theme that fits your mood.
+libraries, bring in PDFs, EPUBs, CBZ comics, Markdown documents and plain-text
+files, see them on a real bookshelf, read them in a calm page or scroll view —
+or write your own books in a book-like editor. Dress the whole app in a theme
+that fits your mood.
 
 The interface copy is Turkish (`Kitaplık` means "library"), while the code and
 this document are in English.
@@ -27,6 +28,12 @@ The screenshots use temporary demo data.
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
 | ![Selecting PDF text with highlight colours and a note action](docs/screenshots/reader-annotation-toolbar.png) | ![Notes drawer listing highlights and notes for a PDF](docs/screenshots/reader-annotations.png) |
+| **EPUB – chapters, illustration and typography** | **Markdown – highlights, notes and Markdown export** |
+| ![EPUB reader showing a chapter with an illustration](docs/screenshots/reader-epub.png) | ![Markdown document with highlights and the notes drawer](docs/screenshots/reader-markdown.png) |
+| **Markdown – contents and bookmarks** | **CBZ – single page** |
+| ![Markdown study drawer with headings and bookmark controls](docs/screenshots/reader-markdown-tools.png) | ![CBZ comic reader showing a single page](docs/screenshots/reader-cbz.png) |
+| **CBZ – two-page spread** | |
+| ![CBZ comic reader showing pages 1 and 2 side by side](docs/screenshots/reader-cbz-spread.png) | |
 
 **PDF export from the writer**
 
@@ -46,19 +53,44 @@ The screenshots use temporary demo data.
   renamed but not deleted.
 - The selected library is kept in the URL (`/?library=…`) and remembered for the
   next visit. Its chip shows how many books it contains.
-- PDF uploads and new written books go into the currently selected library.
+- File imports and new written books go into the currently selected library.
   Existing books can be moved with **Taşı** in the book menu.
-- A visual wooden bookshelf, with covers generated from uploaded PDFs and
-  designed covers for books you write yourself.
+- A visual wooden bookshelf, with covers taken from PDFs, EPUBs and CBZ comics
+  — or generated in the browser for PDFs without Poppler — and designed covers
+  for Markdown, TXT and books you write yourself.
 - Search by title or author (Turkish-aware, case/diacritic-insensitive) and
-  filter between all books, PDFs and your own writing, within the active
-  library.
-- Reading progress bars on covers and a "continue where you left off" resume
-  point for every PDF.
-- Delete a book with confirmation, including its files and reading progress.
+  filter between **Tümü**, **Kitaplar** (PDF, EPUB and CBZ), **Belgeler**
+  (Markdown and TXT), **Yazdıklarım** and **Favoriler**. A search can be
+  switched between the active library and **Tüm kütüphaneler**, and tags are
+  searchable too. Cross-library results show which library each book belongs
+  to.
+- Sort the shelf by newest, title, author or reading progress. Books can be
+  marked as favorites (star badge on the cover) and given up to 12 tags from
+  the **⋯** menu (**Etiketler**); tags are searchable and suggested from tags
+  already used in the library.
+- **Seç** enters bulk-selection mode: click books (or **Görünenleri seç** to
+  select the current results) and move or delete them together from the
+  bottom action bar.
+- Reading progress bars on covers (saved pages for PDF/CBZ, saved scroll
+  position for EPUB/Markdown/TXT) and a "continue where you left off" resume
+  point for every book.
+- Delete a book with confirmation, including its source file, extracted
+  document, assets/pages, cover, reading progress and annotations.
+- Edit an imported book's title, author and cover from its **⋯** menu
+  (**Bilgileri düzenle**). The new cover can be a JPEG, PNG or WebP image.
+- Duplicate uploads are detected by file content: uploading a PDF, EPUB, CBZ,
+  Markdown or TXT file whose bytes already exist anywhere in the library is
+  skipped with a message naming the existing book.
+- **Yedek** above the libraries downloads the whole library (index, original
+  files, extracted documents and assets, CBZ pages and covers) as a single ZIP
+  and can restore a previously downloaded ZIP. Before a restore replaces
+  anything, a `pre-import-<timestamp>.zip` safety snapshot of the current
+  library is written to `data/backups/`.
 - Empty, loading and error states, plus a responsive layout for phones, tablets
-  and desktops. The header keeps short **Yükle / Yaz** buttons on small screens
-  and collapses to icons on the narrowest phones.
+  and desktops. On touch screens the title, author and reading progress stay
+  visible over each cover instead of relying on hover. The header keeps short
+  **Yükle / Yaz** buttons on small screens and collapses to icons on the
+  narrowest phones.
 
 ### Themes
 
@@ -92,28 +124,85 @@ The screenshots use temporary demo data.
   persistence and background layer pick it up automatically. See **How it
   works** below for the extension points.
 
-### PDF uploads and reading
+### Importing books and documents
 
-- Upload one or many PDFs with the **PDF Yükle** button or by dropping files
-  anywhere on the library page (up to 20 files at a time, 200 MB per file). They
-  are added to the active library.
-- The server reads title, author and page count from the PDF and renders the
-  first page as the cover when the optional Poppler tools are installed.
-- If Poppler is missing, the browser generates the cover and page count instead,
-  so the feature still works.
-- Three PDF view modes, switchable from the reader's top bar and remembered
-  between visits:
+- Use **Kitap Yükle** or drop files anywhere on the library page. As many files
+  as you like can be imported at once into the active library; there are no
+  fixed file-size, page-count or archive-entry caps. Supported types:
+
+  | Format | Extensions | What Kitaplık reads |
+  | --- | --- | --- |
+  | PDF | `.pdf` | Title, author and page count via Poppler; first page as cover |
+  | EPUB | `.epub` | OPF title/author, spine chapters, cover image and inline images; TOC from EPUB 3 nav or EPUB 2 NCX |
+  | CBZ | `.cbz` | Image pages sorted naturally; first page becomes the cover |
+  | Markdown | `.md`, `.markdown` | Frontmatter title/author, headings and nested TOC, sanitized HTML |
+  | TXT | `.txt` | UTF-8/UTF-16 text converted to escaped paragraphs |
+
+- Files are validated before they reach the library: PDFs need a `%PDF-`
+  signature, EPUB and CBZ uploads must be readable ZIP archives, and CBZ
+  archives must contain at least one supported image page. Unsupported or
+  broken files in a mixed batch produce their own error while the rest of the
+  batch continues. Uploads are streamed straight to disk and large local files
+  are intentionally left uncapped.
+- The **Kitap Yükle** picker and drop zone accept all five types; non-matching
+  files are filtered out in the browser with a notice, and the server enforces
+  the same extension checks and format validation again.
+- PDF metadata and covers use Poppler (`pdfinfo` / `pdftoppm`) when installed.
+  If Poppler is missing, the browser generates the cover and page count as a
+  fallback, so PDF import still works; titles then come from the filename and
+  authors stay empty.
+- EPUB parsing is server-side and read-only: the archive is opened without
+  arbitrary size caps, the package is resolved through
+  `META-INF/container.xml` and the OPF, chapters are read in spine order and
+  the document is reduced to sanitized HTML chapters. Scripts, event handlers,
+  stylesheets, fonts, remote images and other active content are dropped;
+  local images are extracted into per-book assets and rewritten to internal
+  URLs, internal links jump to the target chapter/anchor, and external links
+  open in a new tab. SVG image assets are sanitized and served with a sandboxing
+  Content-Security-Policy. EPUB 3 navigation documents and EPUB 2 NCX files are
+  both supported; a book without a TOC falls back to its chapter list.
+  DRM-protected EPUBs (`META-INF/rights.xml`, or encrypted non-font resources in
+  `META-INF/encryption.xml`) are rejected with a clear message.
+- Markdown is rendered with `markdown-it` with raw HTML disabled, then sanitized
+  again with `sanitize-html`. YAML-style frontmatter `title` and `author` are
+  recognised; headings receive stable anchors and become a nested table of
+  contents. Markdown images are shown as `[Görsel: alt]` placeholders instead
+  of fetching files or remote URLs. External links get
+  `target="_blank" rel="noopener noreferrer"`, same-document `#anchor` links
+  jump inside the reader, and relative file links are displayed as plain text.
+- TXT files are decoded as UTF-8 (with optional BOM) or UTF-16 with BOM, split on
+  blank lines into paragraphs, and HTML-escaped so markup in the file is shown
+  literally. The title comes from the filename; Markdown/TXT can be renamed and
+  given an author from **Bilgileri düzenle**.
+- CBZ archives are scanned for `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif` and
+  `.avif` entries. Non-image files, hidden files and `__MACOSX/` entries are
+  ignored; page names are sorted with numeric-aware, Turkish-aware collation so
+  `2.jpg` comes before `10.jpg`. Pages are extracted to generated files (never
+  under archive-supplied paths), the first page becomes the cover, and
+  `pageCount` is recorded. Extraction streams each page to disk, so large
+  archives are bounded only by available disk space.
+- The original upload is kept for download, and every imported file is hashed
+  with SHA-256. Uploading a file whose content hash already exists anywhere in
+  the library is rejected with the existing book's title, regardless of the
+  filename.
+- Covers come from the PDF first page, the EPUB cover image or the first CBZ
+  page. Markdown, TXT and imported books without a cover use the designed cover
+  with a format label (`MD`, `TXT`, `EPUB`, …), and **Bilgileri düzenle** lets
+  you upload a JPEG/PNG/WebP cover for any imported book.
+
+### PDF reading
+
+- Three PDF view modes, chosen from a single dropdown in the reader's top bar
+  and remembered between visits:
   - **Tek sayfa** – one page at a time with previous/next and a page number box.
   - **Kaydır** – continuous scroll: every page is laid out in one tall strip and
     pages are rendered as they approach the viewport, so long PDFs stay light.
-  - **Çift sayfa** – a two-page spread with a book-like feel. Click the right half
-    of the spread to move forward, the left half to go back. The first spread
-    advances on any click; a lone final page turns back on any click.
+  - **Çift sayfa** – a two-page spread with a book-like feel. Clicking a page
+    does not turn it; use the side arrows, page controls, page-number box or
+    arrow keys to move between spreads.
 - Text on a page is selectable and copyable in every mode, through PDF.js's
   invisible text layer over the rendered canvas. Dragging over text selects it
-  and never turns a spread page; double-click selects a word, and a plain click
-  still turns the page after a very short pause (which is what makes double-click
-  word selection possible).
+  and double-click selects a word without changing pages or spreads.
 - Highlights and notes: select text inside a page and a floating toolbar offering
   four highlight colours plus **Not ekle** appears. A colour click saves a
   highlight immediately; **Not ekle** opens a small editor for note text and
@@ -130,13 +219,90 @@ The screenshots use temporary demo data.
   page. It lists every highlight and note with its selected-text excerpt and
   full note text; clicking an entry jumps to that page and briefly flashes the
   passage. Notes can be edited (text and colour) and any entry can be deleted
-  from the drawer. Clicking a note marker on the page opens the drawer focused on
-  that note.
+  from the drawer. The download button exports every highlight and note for the
+  book as a Markdown file. Clicking a note marker on the page opens the drawer
+  focused on that note.
 - Zoom, fit-to-width, fullscreen and reading progress that is saved
   automatically in every mode.
+- The search button immediately left of **Tema** in the PDF reader top bar
+  expands into an inline search field. Type a query and press `Enter`: a panel
+  below shows scan progress and up to 80 results (at most 3 per page) with
+  snippets; clicking a result jumps to that page and closes the search.
+- **Araçlar** in the PDF reader top bar opens the study drawer with two tabs:
+  - **İçindekiler** – the PDF's own outline tree (when it has one); click an
+    entry to jump to its page.
+  - **Yer imleri** – bookmark the current page and jump back to bookmarked
+    pages later. Bookmarks are stored on the book record and survive reloads.
 - Keyboard shortcuts: `←` / `→` and `PageUp` / `PageDown` turn pages or spreads;
   in continuous mode the arrow keys, `PageUp` / `PageDown` and `Space` scroll the
   strip. `+` / `-` zoom, `0` fits the width, `Home` / `End` jump to the ends.
+
+### EPUB, Markdown and TXT reading
+
+- EPUB, Markdown and TXT books share a reflowable reader: chapters flow into a
+  single centered paper sheet with theme-aware typography, responsive images,
+  block quotes, lists, links, tables and code blocks. The paper and text follow
+  the selected app theme, while EPUB stylesheets and fonts are intentionally
+  dropped so every book stays consistent and safe to read.
+- **Araçlar** opens the study drawer with two tabs:
+  - **İçindekiler** — EPUB 3 nav / EPUB 2 NCX entries (including nested
+    sections, or the chapter list as a fallback), or Markdown headings with
+    nested levels. Clicking an entry scrolls to that chapter and anchor.
+  - **Yer imleri** — bookmark the current reading position; the stored label is
+    the nearest heading above the reading line. Bookmarks list their heading
+    and chapter number, can be jumped to, and can be removed. They are stored in
+    `library.json` as chapter index, character offset and label.
+- Text selection shows the same four-colour floating toolbar as PDFs, with
+  **Not ekle** for writing a note. Highlights and notes are stored as chapter
+  index plus character offsets — not screen rectangles — so they stay attached
+  when the window, font rendering or theme changes. They are painted with the
+  CSS Custom Highlight API, including a temporary flash when jumping to an
+  entry from **Notlar** or search results.
+- **Notlar** groups highlights and notes by chapter (using chapter titles when
+  available), supports jumping, editing notes, deleting entries, and
+  downloading all annotations as Markdown.
+- The header search button (**Belge içinde ara**) expands into an inline search
+  field just like PDF search. It folds Turkish case and diacritics, scans the
+  chapters' text, shows progress and snippets with up to 3 matches per chapter
+  and at most 80 results, and jumps to the matching location (with a brief
+  highlight flash) when a result is clicked. Closing the search panel or
+  changing it cancels a running scan.
+- Reading progress is the scroll fraction of the document, saved after a short
+  pause and flushed when leaving the reader. Reopening the book restores the
+  saved position after fonts and images settle; the percentage is shown on the
+  shelf cover. Because the reader is scroll-based, resizing a window or changing
+  theme may move the exact line slightly while preserving the reading fraction.
+- EPUB internal links work between chapters and to anchors inside a chapter;
+  external links open a new tab. Markdown heading anchors and `#anchor` links
+  jump within the document. A selection that crosses a chapter boundary does
+  not create an annotation; notes and highlights are always kept within one
+  chapter.
+- On narrow screens the paper margins and typography tighten, the top-bar tool
+  labels collapse to icons, and the study/notes drawers become an overlay sheet
+  that takes the available width without pushing the text.
+
+### CBZ reading
+
+- CBZ comics use the same three view modes as PDFs, selected from the header
+  dropdown and remembered between visits: **Tek sayfa**, **Kesintisiz kaydırma**
+  (continuous scroll with lazy-loaded images) and **Çift sayfa** (two-page
+  spreads, starting on odd pages; clicking a page does not turn it).
+- Zoom is fit-to-width based (`− / % / +`, `0` resets), the bottom control pill
+  repeats previous/next, page number entry and fullscreen, and the side arrows
+  and keyboard shortcuts (`←`/`→`, `PageUp`/`PageDown`, `Home`/`End`, `+`/`-`,
+  `0`) navigate and zoom just like the PDF reader.
+- **Yer imleri** in the top bar opens a page-bookmark drawer. Bookmark the
+  current page, jump to saved pages or remove them; bookmarks are stored on the
+  book record as page numbers. The current page is saved as reading progress
+  and restored on the next visit, and the shelf cover shows the percentage
+  once you move past page 1.
+- Page images are served from generated, sequential files rather than the
+  original archive paths. Continuous mode reserves each page's aspect ratio
+  from the first loaded page so lazy images do not jump the scroll position,
+  and a failed page shows a **Tekrar dene** retry control.
+- CBZ is image-only: there is no text search, text selection, highlighting or
+  notes. Spread mode pairs pages 1–2, 3–4 and so on rather than accounting for
+  right-to-left comic binding or cover-only first pages.
 
 ### Writing your own books
 
@@ -148,8 +314,13 @@ The screenshots use temporary demo data.
   pages with page footers, instead of one long block. The **Sayfa boyutu**
   panel stores the chosen paper size with the book, and a floating page
   navigator shows the current and total pages and accepts a page number to jump
-  directly. On windows narrower than the paper, pages scale down to fit the
-  editor width for comfortable writing (the PDF export still uses true A4/A5).
+  directly. Pages always keep their real A4/A5 geometry and are visually scaled
+  down on narrow screens, so the page layout and page count stay the same on a
+  phone, on a desktop and in the exported PDF.
+- The floating page navigator also has zoom controls (**− / % / +**). The zoom
+  level starts at fit-to-screen, goes up to 2.5× the fit size, and the page
+  navigator's percentage resets to fit. The layout and page count never change
+  while zooming.
 - **PDF export** from the **PDF** button in the top bar. If there are unsaved
   edits the book is saved first; **Kaydet…** then opens the browser's native
   file save dialog so you can pick any folder and filename. In Chromium-based
@@ -166,13 +337,22 @@ The screenshots use temporary demo data.
   are saved per book and used in the reading view as well.
 - Pick from six cloth-bound cover themes; the cover preview updates as you type
   the title and author.
-- Save with the **Rafa Koy / Kaydet** button or `Ctrl`/`Cmd` + `S`. After the
-  first save the URL becomes `/write/<book-id>`, so you can return to it later.
-- Clicking the in-app **Kitaplık** back link with unsaved changes opens a
-  confirmation dialog, and closing or reloading the tab triggers the browser's
-  unsaved-changes prompt. (Browser Back inside the app is not intercepted yet.)
-- Your written books appear on the active library's shelf and have their own
-  reading view with word count and reading time.
+- Edits autosave shortly after you pause typing; the top bar shows
+  **Kaydedilmedi / Kaydediliyor… / Kaydedildi** (or **Kaydedilemedi** if a save
+  fails). You can still save immediately with **Rafa Koy / Kaydet** or
+  `Ctrl`/`Cmd` + `S`. After the first save the URL becomes `/write/<book-id>`,
+  so you can return to it later.
+- Leaving with unsaved changes — through the in-app **Kitaplık** link, browser
+  Back/Forward, or closing/reloading the tab — asks first. The dialog offers
+  **Kaydet ve çık**, **Kaydetmeden çık** and **Yazmaya devam et**.
+- A new book that does not have a title yet keeps a local draft in the browser,
+  so reloading or reopening the page restores the text until it can be saved on
+  the server.
+- Your written books appear on the active library's shelf and open in a
+  **paginated reading view** that uses the same A4/A5 layout engine as the
+  editor and PDF export. It has a page navigator, zoom controls, keyboard page
+  turning (`←`/`→`, `PageUp`/`PageDown`, `Home`/`End`) and shows word count,
+  reading time and last edit date.
 
 ## Tech stack
 
@@ -181,10 +361,14 @@ The screenshots use temporary demo data.
 | Frontend | React 19, TypeScript, Vite 7, React Router |
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
+| EPUB/CBZ import | `yauzl` (ZIP), `fast-xml-parser` (OPF/NCX/container), `cheerio` (XHTML/image rewriting), `sanitize-html` |
+| Markdown import | `markdown-it` |
+| Reflowable annotations | CSS Custom Highlight API (`CSS.highlights`) with DOMPurify-sanitized chapter HTML |
 | Writing editor | Tiptap 3 (ProseMirror) |
 | Themes | Local TS registry → CSS custom properties; CSS-animated petal, rain, snow, shooting-star, leaf and dandelion layers |
 | Pagination | `tiptap-pagination-plus` |
 | PDF export | Headless Chromium via `playwright-core` |
+| Library backup | Streaming ZIP via `yazl` and `yauzl`, with nested data directories |
 | Backend | Node.js, Express 5, Multer, TypeScript (run with `tsx`) |
 | Data | A JSON index plus files on disk — no database or external service |
 | Fonts | Self-hosted via Fontsource (Fraunces, Manrope, Lora, Caveat, JetBrains Mono) |
@@ -204,6 +388,13 @@ are served by the same Express process.
   drives it headlessly and common system locations are detected automatically;
   if your browser lives elsewhere, set `KITAPLIK_CHROMIUM_PATH`. On
   Debian/Ubuntu: `sudo apt install chromium`.
+- For the browser end-to-end suite (`npm run test:e2e`): a built `dist/`, a
+  local Chromium/Chrome executable (same detection as PDF export), and the
+  local `pdfinfo`/`pdftoppm` tools are optional helpers.
+- A modern browser for the UI. Reflowable highlights paint with the CSS Custom
+  Highlight API (Chromium 105+, Safari 17.2+, Firefox 140+); in older browsers
+  highlights and notes still save, list, edit and export, but the inline
+  highlight colour is not painted.
 
 Python is not used, so there is no virtual environment to manage.
 
@@ -238,7 +429,9 @@ Other scripts:
 | `npm run dev` | API with reload + Vite dev server |
 | `npm run build` | Type-check both projects and build the frontend into `dist/` |
 | `npm start` | Start the production server (expects `dist/` for the UI) |
-| `npm run typecheck` | Type-check client and server without emitting files |
+| `npm test` | Run the Node test suite for the store, migrations, format importers, backups and sanitizer |
+| `npm run test:e2e` | Run the browser end-to-end suite against a production build |
+| `npm run typecheck` | Type-check client, server, unit tests and E2E tests without emitting files |
 
 ## Data and configuration
 
@@ -246,18 +439,40 @@ Everything you upload or write stays on this machine. The server stores:
 
 ```text
 data/
-├── library.json      # libraries + book metadata, written HTML, progress, spacing, page size, annotations
-├── pdfs/             # uploaded PDF files
-└── covers/           # generated cover images
+├── library.json      # libraries + book metadata, written HTML, progress, spacing, page size, annotations, document bookmarks
+├── pdfs/             # uploaded PDF source files
+├── files/            # original EPUB, CBZ, Markdown and TXT uploads (<book-id>.<ext>)
+├── documents/        # extracted reflowable chapters/TOC as <book-id>.json
+├── assets/           # EPUB images in per-book folders (<book-id>/asset-0001.png …)
+├── cbz/              # extracted CBZ pages in per-book folders (<book-id>/page-0001.jpg …)
+├── covers/           # generated or uploaded cover images
+├── backups/          # library.json snapshots, preserved corrupt files, pre-import ZIP snapshots
+└── .uploads/         # temporary Multer upload files (not included in backups)
 ```
 
 These files are created automatically on first start and are git-ignored. Back
 up the whole `data/` folder to move your library to another machine.
 
-A `library.json` written by the first version (version 1) is migrated
-automatically on startup: a default **Genel** library is created and all
-existing books are placed in it, so nothing is lost. The data file is then
-saved with the new structure.
+On writes, the store snapshots the previous `library.json` into `backups/` at
+most every 10 minutes and keeps the newest 20 snapshots. If `library.json`
+becomes unreadable, startup restores the newest valid snapshot and preserves the
+unreadable file in `backups/corrupt-library-<timestamp>.json`. Source files,
+extracted documents, assets, CBZ pages and covers are not copied into those
+snapshots, so keep the whole `data/` folder in your own backups.
+
+The **Yedek** menu creates a full ZIP archive (`library.json`, `pdfs/`,
+`files/`, `covers/`, `documents/`, `assets/` and `cbz/`) on demand. Restoring
+one validates the archive first, takes a `backups/pre-import-<timestamp>.zip`
+snapshot (the newest 5 are kept), swaps the data in place and rolls back to the
+previous library if the swap fails. Extracted ZIP restores create empty folders
+for any of these directories that the backup does not contain.
+
+`library.json` is written in schema version 3. Older files are migrated
+automatically on startup: version 1 books get the default **Genel** library;
+version 1/2 `kind: "pdf" | "written"` becomes `format` (with `epub`, `cbz`,
+`markdown` and `txt` added for new imports), and old `pdfHash` fields become
+`fileHash`. The migrated file is saved immediately, and the previous file is
+kept in `backups/` when the regular snapshot interval allows.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -270,7 +485,8 @@ saved with the new structure.
 
 Appearance preferences are browser-local and stored in `localStorage` under
 `kitaplik.theme` and `kitaplik.themeMotion`; they are not part of
-`library.json`.
+`library.json`. An unsaved new-book draft is kept under
+`kitaplik.newBookDraft.v1` and removed after saving or discarding.
 
 There is no login and no encryption at rest. The server binds to localhost by
 default; only expose it to a network you trust, and keep the `data/` folder
@@ -278,19 +494,66 @@ private.
 
 ## How it works
 
-- `POST /api/books/upload` receives PDFs plus a `libraryId` field, checks their
-  `%PDF-` signature, reads metadata with `pdfinfo` when available, renders cover
-  JPGs with `pdftoppm`, and records the books in `library.json`.
-- The browser uploads a cover and page count as a fallback when the server could
+- `POST /api/books/upload` accepts any number of files plus a `libraryId` field.
+  Multer streams uploads into `data/.uploads/` under generated names; each file
+  is classified by extension (`.pdf`, `.epub`, `.cbz`, `.md`/`.markdown`,
+  `.txt`) and hashed with SHA-256 before any metadata is written. There are no
+  Multer file-size/count limits and no per-format upload caps. A hash already
+  present on any imported book rejects that file. Accepted files are copied
+  into `data/pdfs/` or `data/files/` as `<book-id>.<ext>`, and per-file errors
+  are returned in `UploadResult.errors` without aborting the rest of the batch.
+  If an importer throws after creating files, `cleanupNewBookArtifacts(bookId)`
+  removes only artifacts belonging to the freshly generated id.
+- PDF import checks the `%PDF-` signature, reads metadata with `pdfinfo` when
+  available, renders a cover JPG with `pdftoppm`, then records the book. The
+  browser uploads a cover and page count as a fallback when the server could
   not; no Poppler is required for the app to function.
+- EPUB import uses `yauzl` to read selected text/XML/image entries into memory,
+  `fast-xml-parser` for `container.xml`/OPF/NCX, and `cheerio` to read spine
+  XHTML. It extracts the
+  cover and inline images to generated names under `data/assets/<book-id>/`,
+  rewrites images and internal links, strips active/remote content, sanitizes
+  each chapter with `sanitize-html`, and writes the chapters, TOC and word count
+  to `data/documents/<book-id>.json`. SVG assets are sanitized and served with
+  a restrictive CSP header. DRM checks look for `META-INF/rights.xml` and for
+  encrypted non-font resources in `META-INF/encryption.xml`.
+- Markdown and TXT import decode UTF-8/UTF-16 input, build one sanitized HTML
+  chapter (Markdown via `markdown-it` with raw HTML disabled; TXT via escaped
+  blank-line paragraphs), and write the same document JSON. Markdown headings
+  receive unique IDs and a nested TOC with chapter `0` and anchors; frontmatter
+  `title`/`author` are read when present.
+- CBZ import scans the archive twice with `yauzl`: the first pass collects
+  metadata for supported image entries and sorts them; the second pass streams
+  page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
+  to the cover directory. There is no page-count or archive-size cap and
+  archive paths are never used as destination paths.
+- The API serves original files at `GET /api/books/:id/file`, extracted
+  reflowable documents at `GET /api/books/:id/document`, EPUB images at
+  `GET /api/books/:id/assets/:assetName`, and CBZ pages at
+  `GET /api/books/:id/pages/:pageNumber`. Original files and CBZ pages are
+  served through `res.sendFile`; EPUB assets carry `nosniff`, private caching
+  and a CSP sandbox for SVG.
 - Libraries are stored in the same JSON file. Names are compared
   case-insensitively (including Turkish `I` / `ı` variants), so `technical` and
   `TECHNICAL` cannot both exist.
 - A library can only be deleted when it is empty and is not the default
   **Genel** library; books are moved between libraries with a normal book update.
-- Reading progress is saved with small `PATCH /api/books/:id` requests as the
-  current page changes. Progress is stored as the current page; the percentage
-  is derived from the page count.
+- Paginated books (PDF/CBZ) save `currentPage` with `PATCH /api/books/:id` after
+  a short pause, coalescing quick page turns into one write and flushing on
+  leave with `fetch(..., { keepalive: true })`. Reflowable books (EPUB, Markdown,
+  TXT) save a `readingProgress` fraction (0–1) from the reader's scroll position
+  on the same debounce, and restore that fraction on reload. For paginated
+  books the shelf percentage is derived from `currentPage / pageCount`; for
+  reflowable books it is the stored fraction.
+- Each book record also stores a `favorite` flag and normalized `tags` (trimmed,
+  deduplicated case-insensitively, at most 12 tags of 24 characters). PDF and
+  CBZ books store sorted `bookmarks` page numbers; reflowable books store
+  `documentBookmarks` objects with an id, chapter, character offset, heading
+  label and timestamp. Library sorting, favorites, tag search, cross-library
+  search and bulk move/delete all work from this metadata and the existing
+  `PATCH /api/books/:id` / `DELETE /api/books/:id` routes. `PATCH` validates
+  each field against the book's `format`, so page values cannot be written to a
+  reflowable book or scroll fractions to a paginated one.
 - Written books are stored as sanitized HTML. The server strips scripts and
   unknown tags/styles with `sanitize-html`, and the reading view sanitizes the
   HTML again with DOMPurify before rendering. Line spacing and paragraph spacing
@@ -300,19 +563,64 @@ private.
   invisible until text is selected, keeps copy/paste working in all three view
   modes, and is rebuilt with the page when the zoom changes. Pointer movement
   during a drag, or an active text selection, suppresses spread page turning.
-- PDF annotations live on the book record in `library.json` and are managed
-  through `POST /api/books/:id/annotations`,
+- Annotations live on the book record in `library.json` and are managed through
+  `POST /api/books/:id/annotations`,
   `PATCH /api/books/:id/annotations/:annotationId` and
-  `DELETE /api/books/:id/annotations/:annotationId`. Each annotation stores its
+  `DELETE /api/books/:id/annotations/:annotationId`. A PDF annotation stores
   page, kind (`highlight` or `note`), colour, selected-text excerpt, normalized
-  page rectangles, and (for notes) the note text. The original PDF file is never
-  modified.
+  page rectangles and (for notes) note text. A reflowable annotation stores
+  chapter, start/end character offsets, kind, colour, excerpt and note text
+  instead. The server checks the shape against the book's `format` (PDF and
+  reflowable books accept annotations; CBZ and written books reject them), and
+  `PATCH` only edits colour and note. Source files are never modified.
+- The notes drawer's download button builds a Markdown file in the browser from
+  the annotations; nothing extra is stored on disk.
+- The PDF study drawer reads the document outline with PDF.js `getOutline()` and
+  resolves destinations (named destinations and page references) to page
+  numbers. Bookmarks are saved on the book record through the normal book
+  `PATCH` route. The inline header search extracts each page's text layer on
+  demand and folds Turkish characters for case/diacritic-insensitive matching
+  while keeping source indexes for snippets.
+- Reflowable chapters are re-sanitized with DOMPurify in the reader. Selection
+  offsets are computed from DOM `Range` text lengths inside a chapter body;
+  highlights are rebuilt into one `Highlight` per colour in
+  `CSS.highlights` from stored character offsets, and a temporary active
+  highlight flashes the target of a notes/search jump for a few seconds. The
+  document search scans each chapter's DOM text with Turkish folding, returns
+  snippets and character offsets, and asks the reader to scroll to that range.
+  TOC and bookmark jumps use the same offset/anchor path. The chapter reader,
+  document study panel and inline search are lazy-loaded with the route so
+  library and PDF browsing do not pay for them until a document is opened.
+- The CBZ reader uses generated page URLs, lays out pages with CSS `aspect-ratio`
+  reserved from the first loaded page, and listens to the stage scroll only in
+  continuous mode. Page mode switches and bookmark jumps share the same page
+  state as the PDF reader's persisted view preference; page number input,
+  side arrows and keyboard shortcuts all go through one clamped `jumpToPage`.
 - Writing uses `tiptap-pagination-plus` to measure the ProseMirror content and
   paint page breaks, headers and footers around it. Pagination is decorative,
   so saved HTML never contains page-break markup. The chosen paper size
-  (`A4`/`A5`) is stored on the book as `pageSize`; on narrow screens the
-  pagination frame is scaled to the available width while the PDF always uses
-  the real paper dimensions.
+  (`A4`/`A5`) is stored on the book as `pageSize`. The editor always lays out at
+  the real paper dimensions and applies a visual CSS scale to the whole page
+  stack when the available width is narrower, so line wrapping and page count
+  do not change across screen sizes.
+- The writer autosaves dirty books after a 1.4-second pause, clears the local
+  new-book draft after a successful save, and uses React Router's blocker for
+  all in-app navigation plus `beforeunload` for tab close/reload.
+- The writer and the paginated written-book reader share the same Tiptap text
+  extensions, paper frames and `tiptap-pagination-plus` setup. Both scale the
+  real paper sheet with a CSS transform; zoom only changes that visual scale,
+  never the layout or page count. The reader is lazy-loaded only when a written
+  book is opened.
+- `GET /api/backup/export` streams `library.json`, `pdfs/*`, `files/*`,
+  `covers/*`, `documents/*`, and the nested `assets/**/*` and `cbz/**/*` trees
+  as a ZIP with `yazl`. `POST /api/backup/import` streams the upload to disk
+  with Multer, validates entry names and sizes (top-level files only for
+  `pdfs`/`files`/`covers`/`documents`; safely segmented nested paths for
+  `assets`/`cbz`), extracts only that allowlist into a staging directory,
+  checks that referenced source, cover, document and CBZ page files exist,
+  writes a pre-import safety ZIP, then swaps all data directories and
+  `library.json` with rollback on failure. Other API requests are rejected with
+  `503` while a restore is in progress.
 - PDF export is server-side: `POST /api/books/:id/export-pdf` launches headless
   Chromium through `playwright-core`, loads the internal `/print/:id` route,
   and prints it with the paper size and margins matching the writer frame,
@@ -343,17 +651,26 @@ private.
 shared/            Types, spacing defaults/ranges, annotation colours, cover themes and editor fonts
 server/
   index.ts         Express app, routes and validation
-  store.ts         JSON-backed library store, v1 migration and serializers
+  store.ts         JSON-backed library store, v1/v2→v3 migration, backups and format-specific serializers
+  backup.ts        ZIP export/validated extraction (including nested assets/pages) and pre-import safety snapshots
+  import-utils.ts  Shared import errors, text decoding, archive path resolution and ZIP entry reading
+  import-epub.ts   EPUB package parsing, chapters, TOC, cover and asset extraction
+  import-document.ts Markdown/TXT conversion into reflowable document JSON
+  import-cbz.ts    CBZ image discovery, natural sorting, extraction and cover creation
+  book-storage.ts  Book file/artifact cleanup helpers
   pdf-tools.ts     Optional Poppler wrapper (pdfinfo / pdftoppm)
   pdf-export.ts    Headless Chromium PDF export
   content.ts       Written-content sanitization and text cleanup
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, PdfReader, NotesPanel, NoteEditorDialog, ExportDialog, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, themes, reader prefs, route helpers, formatting
+  components/      LibraryNav, PdfReader, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, PDF.js helpers, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
+tests/             Unit tests for the store, migrations, format importers, backups and sanitizer
+  e2e/             Browser end-to-end suite (Playwright against a production build)
+.github/workflows/ CI workflow: unit tests, build, browser E2E
 ```
 
 ### API sketch
@@ -364,18 +681,23 @@ src/
 | `POST` | `/api/libraries` | Create a library (`name`) |
 | `PATCH` | `/api/libraries/:id` | Rename a library (`name`) |
 | `DELETE` | `/api/libraries/:id` | Delete an empty, non-default library |
-| `GET` | `/api/books` | List books (metadata only, including `libraryId`) |
-| `POST` | `/api/books/upload` | Upload one or more PDFs (`files` + optional `libraryId`) |
+| `GET` | `/api/books` | List books (metadata only, including `format`, `libraryId`, favorite, tags) |
+| `POST` | `/api/books/upload` | Upload one or more PDF/EPUB/CBZ/Markdown/TXT files (`files` + optional `libraryId`) |
 | `POST` | `/api/books` | Create a written book (`libraryId`, `lineHeight`, `pageSize`, …) |
-| `GET` | `/api/books/:id` | Book details, including written content, spacing, page size and PDF annotations |
-| `PATCH` | `/api/books/:id` | Update title, author, cover theme, library, content, line/paragraph spacing, page size, progress, page count |
+| `GET` | `/api/books/:id` | Book details, including written content, spacing, page size, annotations, page bookmarks and `documentBookmarks` |
+| `PATCH` | `/api/books/:id` | Update metadata; written content/spacing/page size; PDF/CBZ `currentPage`, `pageCount` (PDF) and page bookmarks; reflowable `readingProgress` and `documentBookmarks` |
 | `DELETE` | `/api/books/:id` | Remove a book and its files |
-| `GET` | `/api/books/:id/file` | Stream the PDF (supports range requests) |
+| `GET` | `/api/books/:id/file` | Stream the original PDF/EPUB/CBZ/Markdown/TXT source file (supports range requests) |
+| `GET` | `/api/books/:id/document` | Fetch extracted chapters, TOC and word count for a reflowable book |
+| `GET` | `/api/books/:id/assets/:assetName` | Serve an extracted, sanitized EPUB image asset |
+| `GET` | `/api/books/:id/pages/:pageNumber` | Serve one extracted CBZ page image |
 | `GET` / `PUT` | `/api/books/:id/cover` | Read or replace a cover image |
-| `POST` | `/api/books/:id/annotations` | Create a PDF highlight or note |
+| `POST` | `/api/books/:id/annotations` | Create a highlight or note for a PDF (`page`, `rects`) or reflowable book (`chapter`, `start`, `end`) |
 | `PATCH` | `/api/books/:id/annotations/:annotationId` | Edit a note's text and/or colour |
 | `DELETE` | `/api/books/:id/annotations/:annotationId` | Remove a highlight or note |
 | `POST` | `/api/books/:id/export-pdf` | Render a written book and return the PDF bytes |
+| `GET` | `/api/backup/export` | Download the whole library as a ZIP (`library.json`, `pdfs/`, `files/`, `covers/`, `documents/`, `assets/`, `cbz/`) |
+| `POST` | `/api/backup/import` | Validate and restore a backup ZIP after taking a safety snapshot |
 
 ## Current boundaries and ideas for the next round
 
@@ -384,30 +706,57 @@ src/
   The default **Genel** library can be renamed but not deleted.
 - PDFs with passwords are rejected with a clear message; there is no unlock
   prompt yet.
+- EPUBs with DRM/encryption protection are rejected rather than decrypted.
+  Fixed-layout EPUBs are reflowed like ordinary chapters; embedded styles,
+  fonts, scripts and inline SVG are dropped, and remote resources are never
+  fetched. Images referenced as raster files or sanitized SVG files are
+  extracted locally. EPUB embedded font obfuscation is tolerated because it
+  only affects fonts that are not used.
+- Markdown/TXT documents are shown as a single chapter: TOC and internal anchor
+  jumps use heading anchors, while annotations and bookmarks store positions
+  within that chapter. Frontmatter reads `title` and `author` only; Markdown
+  images become `[Görsel: alt]` placeholder text instead of being fetched, and
+  code blocks are styled without syntax highlighting. There is no DOCX, MOBI,
+  AZW3 or FB2 importer.
+- Reflowable highlights depend on the browser's CSS Custom Highlight API for
+  inline painting; in older browsers they remain saved, listed and exportable
+  but are not painted on the page. A selection spanning two chapters is
+  ignored for annotations. Bookmarks remember chapter/offset and a heading
+  label, so they stay meaningful across themes and window sizes, while the
+  exact line of a scroll-based resume point can shift slightly with layout
+  changes.
+- CBZ is image-only: no text search, selection, annotations or metadata
+  extraction from ComicInfo.xml. Spreads always pair pages 1–2, 3–4, … (no
+  right-to-left reading mode or cover-only pairing), and page images are
+  limited to JPEG/PNG/WebP/GIF/AVIF. There are no file-size or page-count caps;
+  CBZ extraction streams to disk, while the continuous view lays out every
+  page (very large page counts can use noticeable memory). EPUB import keeps
+  selected entries in memory, so very large image-heavy EPUBs need enough RAM.
 - PDF text can be selected and copied, and the reader supports highlights and
   notes. These are app-level annotations stored in `library.json`; the PDF file
   itself is not modified. Highlights and notes can be created from a selection
   within a single page (a selection spanning pages does not produce an
-  annotation). In-document full-text search, bookmarks, PDF export of annotations
-  and import of existing PDF annotations are not supported yet.
+  annotation) and can be exported as Markdown from the notes drawer. In-document
+  search is available from the header search button and page bookmarks from
+  **Araçlar**; imported PDF annotations and writing annotations back into the
+  PDF are not supported yet.
 - The PDF reader has no thumbnail sidebar; continuous mode lays out all pages but
   renders them lazily as they approach the viewport.
 - Writing uses automatic pagination, but page breaks are not manual yet, and
   there is no chapter manager, table of contents, EPUB export, or spell checker
   beyond the browser's. Both line spacing and paragraph spacing are whole-book
-  settings rather than per-paragraph formats. On-screen pages are fit to the
-  editor width when the window is narrower than the paper, so their page count
-  can differ from the exported PDF in that case; the PDF always uses the true
-  A4/A5 sheet.
+  settings rather than per-paragraph formats. Narrow screens scale the real
+  paper sheet down visually; use the zoom controls in the page navigator to
+  enlarge it for editing.
 - PDF export creates body pages with a running title/author header and page
   numbers; it does not yet render a separate cover or title page. Export needs
   Chromium/Chrome installed locally. Choosing a custom folder in the save UI
   requires a browser with the File System Access API (Chromium-based); other
   browsers fall back to a normal download. There is no background export queue.
-- Saving is explicit (button or `Ctrl`/`Cmd`+`S`), with an unsaved-changes guard;
-  there is no background autosave.
-- No PDF metadata editing UI for uploaded books yet (title/author come from the
-  PDF or filename).
+- Automatic in-place snapshots only copy `library.json`; use the **Yedek**
+  menu for a full ZIP including source files, extracted documents, assets, CBZ
+  pages and covers, or back up the whole `data/` folder yourself. Restoring a
+  ZIP replaces the entire library rather than merging it.
 - Theme choice is a local browser preference rather than part of a synced
   profile; creating a brand-new custom theme still means editing
   `src/lib/themes.ts` (the built-in themes are code, not user data).

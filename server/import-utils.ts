@@ -135,19 +135,13 @@ export function isExternalHref(href: string): boolean {
   return /^(?:https?:|mailto:|tel:)/i.test(href.trim());
 }
 
-export interface ZipLimits {
-  maxEntries: number;
-  maxTotalBytes: number;
-}
-
 /**
- * Reads selected entries of a ZIP archive into memory with strict size and
- * entry-count limits. Used for EPUB parsing, which needs random access to
- * package metadata before rendering chapters.
+ * Reads selected entries of a ZIP archive into memory. Used for EPUB parsing,
+ * which needs random access to package metadata before rendering chapters.
+ * Local files are intentionally not capped by arbitrary entry or size limits.
  */
 export function readZipFiles(
   buffer: Buffer,
-  limits: ZipLimits,
   filter: (name: string, size: number) => boolean,
 ): Promise<Map<string, Buffer>> {
   return new Promise((resolve, reject) => {
@@ -158,8 +152,6 @@ export function readZipFiles(
       }
 
       const files = new Map<string, Buffer>();
-      let entryCount = 0;
-      let totalBytes = 0;
       let settled = false;
 
       const fail = (error: Error) => {
@@ -181,17 +173,6 @@ export function readZipFiles(
       });
 
       zipfile.on('entry', (entry) => {
-        entryCount += 1;
-        totalBytes += entry.uncompressedSize;
-        if (entryCount > limits.maxEntries) {
-          fail(new ImportError('Arşivdeki dosya sayısı beklenenden fazla.'));
-          return;
-        }
-        if (totalBytes > limits.maxTotalBytes) {
-          fail(new ImportError('Arşiv açıldığında beklenenden büyük oluyor.'));
-          return;
-        }
-
         const name = entry.fileName.replace(/\\/g, '/');
         if (name.endsWith('/') || name.startsWith('__MACOSX/')) {
           zipfile.readEntry();
@@ -208,14 +189,7 @@ export function readZipFiles(
             return;
           }
           const chunks: Buffer[] = [];
-          let size = 0;
           stream.on('data', (chunk: Buffer) => {
-            size += chunk.length;
-            if (size > limits.maxTotalBytes) {
-              stream.destroy();
-              fail(new ImportError('Arşiv açıldığında beklenenden büyük oluyor.'));
-              return;
-            }
             chunks.push(chunk);
           });
           stream.on('error', () => fail(new ImportError('Arşivdeki bir dosya okunamadı.')));

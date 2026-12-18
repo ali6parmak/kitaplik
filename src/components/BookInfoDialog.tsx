@@ -6,7 +6,6 @@ import {
 } from '../../shared/types';
 import { BookCover, type CoverBook } from './BookCover';
 
-export const MAX_COVER_BYTES = 6 * 1024 * 1024;
 const COVER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export interface BookInfoInput {
@@ -88,10 +87,6 @@ export function BookInfoDialog({
     if (!file) return;
     if (!COVER_TYPES.has(file.type)) {
       setLocalError('Kapak için JPEG, PNG veya WebP bir görsel seç.');
-      return;
-    }
-    if (file.size > MAX_COVER_BYTES) {
-      setLocalError('Kapak görseli 6 MB sınırını aşıyor.');
       return;
     }
     revokePreview();
@@ -208,7 +203,7 @@ export function BookInfoDialog({
                   </span>
                 )}
               </div>
-              <p className="book-info-cover-hint">JPEG, PNG veya WebP · en fazla 6 MB</p>
+              <p className="book-info-cover-hint">JPEG, PNG veya WebP</p>
             </div>
           </div>
         </div>

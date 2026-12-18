@@ -13,11 +13,6 @@ import {
   extensionOf,
 } from './import-utils';
 
-const MAX_CBZ_ENTRIES = 10_000;
-const MAX_CBZ_PAGES = 3_000;
-const MAX_CBZ_PAGE_BYTES = 100 * 1024 * 1024;
-const MAX_CBZ_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024;
-
 interface CbzImageEntry {
   rawName: string;
   normalizedName: string;
@@ -39,8 +34,6 @@ function listCbzImages(filePath: string): Promise<CbzImageEntry[]> {
 
       const images: CbzImageEntry[] = [];
       const seenNames = new Set<string>();
-      let entryCount = 0;
-      let totalBytes = 0;
       let settled = false;
 
       const fail = (error: Error) => {
@@ -61,12 +54,6 @@ function listCbzImages(filePath: string): Promise<CbzImageEntry[]> {
         resolve(images);
       });
       zipfile.on('entry', (entry: Entry) => {
-        entryCount += 1;
-        if (entryCount > MAX_CBZ_ENTRIES) {
-          fail(new ImportError('CBZ arşivindeki dosya sayısı çok fazla.'));
-          return;
-        }
-
         const normalizedName = entry.fileName.replace(/\\/g, '/');
         const base = path.posix.basename(normalizedName);
         const ext = extensionOf(base);
@@ -80,19 +67,6 @@ function listCbzImages(filePath: string): Promise<CbzImageEntry[]> {
           return;
         }
 
-        if (entry.uncompressedSize > MAX_CBZ_PAGE_BYTES) {
-          fail(new ImportError('CBZ içindeki bir görüntü çok büyük.'));
-          return;
-        }
-        totalBytes += entry.uncompressedSize;
-        if (totalBytes > MAX_CBZ_UNCOMPRESSED_BYTES) {
-          fail(new ImportError('CBZ arşivi açıldığında çok büyük.'));
-          return;
-        }
-        if (images.length >= MAX_CBZ_PAGES) {
-          fail(new ImportError(`CBZ en fazla ${MAX_CBZ_PAGES} sayfa içerebilir.`));
-          return;
-        }
         const lowerName = normalizedName.toLowerCase();
         if (seenNames.has(lowerName)) {
           zipfile.readEntry();

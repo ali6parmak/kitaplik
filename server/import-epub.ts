@@ -23,10 +23,6 @@ import {
   splitHref,
 } from './import-utils';
 
-const MAX_EPUB_ENTRIES = 8000;
-const MAX_EPUB_UNCOMPRESSED_BYTES = 400 * 1024 * 1024;
-const MAX_CHAPTERS = 500;
-const MAX_ASSETS = 1000;
 const FONT_EXTENSIONS = new Set(['.ttf', '.otf', '.woff', '.woff2']);
 const WANTED_EXTENSIONS = new Set([
   '.xhtml',
@@ -368,7 +364,6 @@ export async function importEpub(input: {
   try {
     rawFiles = await readZipFiles(
       buffer,
-      { maxEntries: MAX_EPUB_ENTRIES, maxTotalBytes: MAX_EPUB_UNCOMPRESSED_BYTES },
       (name) => WANTED_EXTENSIONS.has(extensionOf(name)),
     );
   } catch (error) {
@@ -472,9 +467,6 @@ export async function importEpub(input: {
   if (chapterFiles.length === 0) {
     throw new ImportError('EPUB içinde okunabilir bölüm bulunamadı.');
   }
-  if (chapterFiles.length > MAX_CHAPTERS) {
-    throw new ImportError('EPUB çok fazla bölüm içeriyor.');
-  }
   const chapterByPath = new Map<string, number>();
   chapterFiles.forEach((chapter, index) => {
     chapterByPath.set(chapter.path.toLowerCase(), index);
@@ -509,7 +501,6 @@ export async function importEpub(input: {
     if (!IMAGE_EXTENSIONS.has(ext)) return null;
     const existing = assetNames.get(archivePath);
     if (existing) return existing;
-    if (assetCounter >= MAX_ASSETS) return null;
     const data = files.find(archivePath);
     if (!data) return null;
     const assetName = `asset-${String(assetCounter + 1).padStart(4, '0')}${ext}`;

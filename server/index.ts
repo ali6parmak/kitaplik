@@ -66,7 +66,6 @@ import { ChromiumUnavailableError, renderBookPdf } from './pdf-export';
 import {
   createSafetySnapshot,
   extractBackupArchive,
-  MAX_BACKUP_ZIP_BYTES,
   sendBackupZip,
   validateStagedBackup,
 } from './backup';
@@ -79,12 +78,6 @@ import { ImportError, extensionOf, imageMimeType } from './import-utils';
 const PORT = Number.parseInt(process.env.PORT ?? '', 10) || 3001;
 const HOST = process.env.HOST?.trim() || '127.0.0.1';
 
-const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
-const MAX_PDF_BYTES = 200 * 1024 * 1024;
-const MAX_EPUB_BYTES = 200 * 1024 * 1024;
-const MAX_CBZ_BYTES = 512 * 1024 * 1024;
-const MAX_TEXT_BYTES = 10 * 1024 * 1024;
-const MAX_FILES_PER_UPLOAD = 20;
 const MAX_WRITTEN_CONTENT_CHARS = 1_500_000;
 
 class HttpError extends Error {
@@ -190,34 +183,6 @@ function formatFromFilename(
       return { format: 'txt', ext };
     default:
       return null;
-  }
-}
-
-function sizeLimitForFormat(format: ImportedFormat): number {
-  switch (format) {
-    case 'pdf':
-      return MAX_PDF_BYTES;
-    case 'epub':
-      return MAX_EPUB_BYTES;
-    case 'cbz':
-      return MAX_CBZ_BYTES;
-    case 'markdown':
-    case 'txt':
-      return MAX_TEXT_BYTES;
-  }
-}
-
-function sizeLimitMessage(format: ImportedFormat): string {
-  switch (format) {
-    case 'pdf':
-      return 'PDF dosyası 200 MB sınırını aşıyor.';
-    case 'epub':
-      return 'EPUB dosyası 200 MB sınırını aşıyor.';
-    case 'cbz':
-      return 'CBZ dosyası 512 MB sınırını aşıyor.';
-    case 'markdown':
-    case 'txt':
-      return 'Belge dosyası 10 MB sınırını aşıyor.';
   }
 }
 
@@ -508,7 +473,6 @@ const upload = multer({
     filename: (_req, _file, callback) => callback(null, `${randomUUID()}.upload`),
   }),
   defParamCharset: 'utf8',
-  limits: { fileSize: MAX_UPLOAD_BYTES, files: MAX_FILES_PER_UPLOAD },
 });
 
 const backupUpload = multer({
@@ -517,7 +481,6 @@ const backupUpload = multer({
     filename: (_req, _file, callback) => callback(null, `upload-${randomUUID()}.zip`),
   }),
   defParamCharset: 'utf8',
-  limits: { fileSize: MAX_BACKUP_ZIP_BYTES, files: 1 },
   fileFilter: (_req, file, callback) => {
     const looksLikeZip =
       /\.zip$/i.test(file.originalname) || file.mimetype === 'application/zip';
@@ -731,7 +694,7 @@ app.get(
 
 app.post(
   '/api/books/upload',
-  upload.array('files', MAX_FILES_PER_UPLOAD),
+  upload.array('files'),
   asyncRoute(async (req, res) => {
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
     if (files.length === 0) throw new HttpError(400, 'Yüklenecek bir dosya seç.');
@@ -767,11 +730,6 @@ app.post(
         continue;
       }
       const { format, ext } = detected;
-      if (file.size > sizeLimitForFormat(format)) {
-        await rm(file.path, { force: true }).catch(() => undefined);
-        errors.push({ filename: originalFilename, message: sizeLimitMessage(format) });
-        continue;
-      }
 
       let idForCleanup: string | undefined;
       try {
@@ -1338,7 +1296,10 @@ app.get(
 
 app.put(
   '/api/books/:id/cover',
-  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '6mb' }),
+  express.raw({
+    type: ['image/jpeg', 'image/png', 'image/webp'],
+    limit: Infinity,
+  }),
   asyncRoute(async (req, res) => {
     const book = store.get(routeIdFrom(req));
     if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
@@ -1633,17 +1594,7 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   }
 
   if (error instanceof multer.MulterError) {
-    const messages: Record<string, string> = {
-      LIMIT_FILE_SIZE:
-        error.field === 'file'
-          ? 'Yedek dosyası 4 GB sınırını aşıyor.'
-          : 'Dosya 512 MB sınırını aşıyor.',
-      LIMIT_FILE_COUNT: `Tek seferde en fazla ${MAX_FILES_PER_UPLOAD} dosya yükleyebilirsin.`,
-      LIMIT_UNEXPECTED_FILE: `Tek seferde en fazla ${MAX_FILES_PER_UPLOAD} dosya yükleyebilirsin.`,
-    };
-    res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
-      error: messages[error.code] ?? 'Dosya yüklenemedi.',
-    });
+    res.status(400).json({ error: 'Dosya yüklenemedi.' });
     return;
   }
 
@@ -1668,6 +1619,9 @@ const server = app.listen(PORT, HOST, () => {
     );
   }
 });
+// Local single-user app: large books and backups may take as long as they need.
+server.requestTimeout = 0;
+server.headersTimeout = 0;
 
 function shutdown(signal: string): void {
   console.log(`[kitaplik] ${signal} alındı, kapanıyor…`);

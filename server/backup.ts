@@ -24,10 +24,6 @@ import {
 } from './paths';
 import { isBookFormat, isReflowableFormat } from '../shared/types';
 
-export const MAX_BACKUP_ZIP_BYTES = 4 * 1024 * 1024 * 1024;
-const MAX_ARCHIVE_ENTRIES = 10_000;
-const MAX_UNCOMPRESSED_BYTES = 8 * 1024 * 1024 * 1024;
-const MAX_LIBRARY_JSON_BYTES = 150 * 1024 * 1024;
 const MAX_SAFETY_SNAPSHOTS = 5;
 
 function addDirectoryToZip(zip: yazl.ZipFile, directory: string, prefix: string): void {
@@ -188,8 +184,6 @@ export function extractBackupArchive(zipPath: string, stagingDir: string): Promi
           return;
         }
 
-        let entryCount = 0;
-        let totalBytes = 0;
         let libraryCount = 0;
         let settled = false;
         const seenFiles = new Set<string>();
@@ -217,13 +211,6 @@ export function extractBackupArchive(zipPath: string, stagingDir: string): Promi
         });
 
         zipfile.on('entry', (entry) => {
-          entryCount += 1;
-          totalBytes += entry.uncompressedSize;
-          if (entryCount > MAX_ARCHIVE_ENTRIES || totalBytes > MAX_UNCOMPRESSED_BYTES) {
-            fail(new Error('Yedek arşivi beklenenden büyük.'));
-            return;
-          }
-
           const classified = classifyEntry(entry.fileName);
           if (classified === null) {
             fail(new Error('Yedek arşivi beklenmeyen dosyalar içeriyor.'));
@@ -244,7 +231,7 @@ export function extractBackupArchive(zipPath: string, stagingDir: string): Promi
 
           if (classified.kind === 'library') {
             libraryCount += 1;
-            if (libraryCount > 1 || entry.uncompressedSize > MAX_LIBRARY_JSON_BYTES) {
+            if (libraryCount > 1) {
               fail(new Error('Yedekteki kitaplık verisi geçersiz.'));
               return;
             }
@@ -281,9 +268,6 @@ export function validateStagedBackup(stagingDir: string): void {
   const libraryPath = path.join(stagingDir, 'library.json');
   if (!existsSync(libraryPath)) {
     throw new Error('Yedekte kitaplık verisi (library.json) bulunamadı.');
-  }
-  if (statSync(libraryPath).size > MAX_LIBRARY_JSON_BYTES) {
-    throw new Error('Yedekteki kitaplık verisi çok büyük.');
   }
 
   let parsed: unknown;

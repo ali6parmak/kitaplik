@@ -1,4 +1,47 @@
-export type BookKind = 'pdf' | 'written';
+export type BookFormat = 'pdf' | 'epub' | 'cbz' | 'markdown' | 'txt' | 'written';
+
+export const BOOK_FORMATS: readonly BookFormat[] = [
+  'pdf',
+  'epub',
+  'cbz',
+  'markdown',
+  'txt',
+  'written',
+];
+
+export function isBookFormat(value: unknown): value is BookFormat {
+  return typeof value === 'string' && (BOOK_FORMATS as readonly string[]).includes(value);
+}
+
+export function isReflowableFormat(format: BookFormat): boolean {
+  return format === 'epub' || format === 'markdown' || format === 'txt';
+}
+
+export function isPaginatedFormat(format: BookFormat): boolean {
+  return format === 'pdf' || format === 'cbz';
+}
+
+export function isImportedFormat(format: BookFormat): boolean {
+  return format !== 'written';
+}
+
+/** Short label used in cover imprints and compact badges. */
+export function bookFormatCoverLabel(format: BookFormat): string {
+  switch (format) {
+    case 'pdf':
+      return 'PDF';
+    case 'epub':
+      return 'EPUB';
+    case 'cbz':
+      return 'CBZ';
+    case 'markdown':
+      return 'MD';
+    case 'txt':
+      return 'TXT';
+    case 'written':
+      return 'KİTAPLIK';
+  }
+}
 
 export const DEFAULT_LIBRARY_ID = 'genel';
 export const DEFAULT_LIBRARY_NAME = 'Genel';
@@ -101,6 +144,41 @@ export interface AnnotationInput {
   rects: AnnotationRect[];
 }
 
+export interface DocumentAnnotation {
+  id: string;
+  chapter: number;
+  start: number;
+  end: number;
+  kind: AnnotationKind;
+  color: AnnotationColor;
+  text: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type BookAnnotation = PdfAnnotation | DocumentAnnotation;
+
+export function isPdfAnnotation(annotation: BookAnnotation): annotation is PdfAnnotation {
+  return 'page' in annotation;
+}
+
+export function isDocumentAnnotation(
+  annotation: BookAnnotation,
+): annotation is DocumentAnnotation {
+  return 'chapter' in annotation;
+}
+
+export interface DocumentAnnotationInput {
+  chapter: number;
+  start: number;
+  end: number;
+  kind: AnnotationKind;
+  color: AnnotationColor;
+  text: string;
+  note?: string | null;
+}
+
 export interface AnnotationPatch {
   color?: AnnotationColor;
   note?: string;
@@ -109,6 +187,37 @@ export interface AnnotationPatch {
 export const MAX_ANNOTATION_TEXT_LENGTH = 2000;
 export const MAX_ANNOTATION_NOTE_LENGTH = 5000;
 export const MAX_ANNOTATION_RECTS = 200;
+export const MAX_BOOKMARKS = 200;
+export const MAX_DOCUMENT_ANNOTATIONS = 500;
+export const MAX_DOCUMENT_ANNOTATION_LENGTH = 20_000;
+export const MAX_DOCUMENT_BOOKMARKS = 200;
+
+export interface DocumentBookmark {
+  id: string;
+  chapter: number;
+  offset: number;
+  label: string;
+  createdAt: string;
+}
+
+export interface DocumentTocItem {
+  label: string;
+  chapter: number;
+  anchor: string | null;
+  children: DocumentTocItem[];
+}
+
+export interface DocumentChapter {
+  title: string;
+  html: string;
+}
+
+export interface ReflowableDocument {
+  format: 'epub' | 'markdown' | 'txt';
+  chapters: DocumentChapter[];
+  toc: DocumentTocItem[];
+  wordCount: number;
+}
 
 export const BOOK_PAGE_SIZES = {
   A4: {
@@ -196,12 +305,40 @@ export type WriterFontId = (typeof WRITER_FONTS)[number]['id'];
 
 export const FONT_SIZES = [14, 16, 18, 20, 22, 24, 28, 32, 40, 48] as const;
 
+export const MAX_BOOK_TAGS = 12;
+export const MAX_TAG_LENGTH = 24;
+
+export function normalizeBookTags(values: readonly unknown[]): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const tag = value
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^#+/, '')
+      .trim()
+      .slice(0, MAX_TAG_LENGTH)
+      .trim();
+    if (!tag) continue;
+    const key = tag.toLocaleLowerCase('tr-TR');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+    if (tags.length >= MAX_BOOK_TAGS) break;
+  }
+  return tags;
+}
+
 export interface BookMeta {
   id: string;
-  kind: BookKind;
+  format: BookFormat;
   libraryId: string;
   title: string;
   author: string;
+  favorite: boolean;
+  tags: string[];
   coverColor: CoverColor;
   createdAt: string;
   updatedAt: string;
@@ -218,7 +355,9 @@ export interface BookDetail extends BookMeta {
   lineHeight: LineHeightValue | null;
   paragraphSpacing: ParagraphSpacingValue | null;
   pageSize: BookPageSize | null;
-  annotations: PdfAnnotation[];
+  annotations: BookAnnotation[];
+  bookmarks: number[];
+  documentBookmarks: DocumentBookmark[];
 }
 
 export interface UploadResult {

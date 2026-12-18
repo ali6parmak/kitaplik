@@ -1,15 +1,18 @@
 import type {
   AnnotationInput,
   AnnotationPatch,
+  BookAnnotation,
   BookDetail,
   BookMeta,
   BookPageSize,
   BooksResponse,
   CoverColor,
+  DocumentAnnotationInput,
+  DocumentBookmark,
   LibrariesResponse,
   Library,
   LineHeightValue,
-  PdfAnnotation,
+  ReflowableDocument,
   UploadResult,
 } from '../../shared/types';
 
@@ -45,6 +48,18 @@ export interface UpdateBookPatch {
   pageSize?: BookPageSize;
   currentPage?: number;
   pageCount?: number;
+  bookmarks?: number[];
+  favorite?: boolean;
+  tags?: string[];
+  readingProgress?: number;
+  documentBookmarks?: DocumentBookmark[];
+}
+
+export interface BackupImportResult {
+  ok: boolean;
+  books: number;
+  libraries: number;
+  safetySnapshot?: string;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -86,7 +101,7 @@ function jsonInit(method: string, body: unknown): RequestInit {
   };
 }
 
-export function uploadPdfs(
+export function uploadFiles(
   files: File[],
   libraryId: string,
   onProgress?: (fraction: number) => void,
@@ -112,7 +127,7 @@ export function uploadPdfs(
         resolve(data);
         return;
       }
-      reject(new ApiError(data?.error ?? 'PDF yüklenemedi.', xhr.status));
+      reject(new ApiError(data?.error ?? 'Dosya yüklenemedi.', xhr.status));
     });
 
     xhr.addEventListener('error', () => {
@@ -192,8 +207,11 @@ export const api = {
     return response.blob();
   },
 
-  async createAnnotation(bookId: string, input: AnnotationInput): Promise<PdfAnnotation> {
-    const data = await request<{ annotation: PdfAnnotation }>(
+  async createAnnotation(
+    bookId: string,
+    input: AnnotationInput | DocumentAnnotationInput,
+  ): Promise<BookAnnotation> {
+    const data = await request<{ annotation: BookAnnotation }>(
       `/api/books/${encodeURIComponent(bookId)}/annotations`,
       jsonInit('POST', input),
     );
@@ -204,8 +222,8 @@ export const api = {
     bookId: string,
     annotationId: string,
     patch: AnnotationPatch,
-  ): Promise<PdfAnnotation> {
-    const data = await request<{ annotation: PdfAnnotation }>(
+  ): Promise<BookAnnotation> {
+    const data = await request<{ annotation: BookAnnotation }>(
       `/api/books/${encodeURIComponent(bookId)}/annotations/${encodeURIComponent(annotationId)}`,
       jsonInit('PATCH', patch),
     );
@@ -229,6 +247,51 @@ export const api = {
       },
     );
     return data.book;
+  },
+
+  async getDocument(id: string): Promise<ReflowableDocument> {
+    const data = await request<{ document: ReflowableDocument }>(
+      `/api/books/${encodeURIComponent(id)}/document`,
+    );
+    return data.document;
+  },
+
+  async exportBackup(): Promise<Blob> {
+    let response: Response;
+    try {
+      response = await fetch('/api/backup/export');
+    } catch {
+      throw new ApiError(
+        'Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol.',
+      );
+    }
+    if (!response.ok) {
+      throw new ApiError(await readError(response), response.status);
+    }
+    return response.blob();
+  },
+
+  async importBackup(file: File): Promise<BackupImportResult> {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    let response: Response;
+    try {
+      response = await fetch('/api/backup/import', {
+        method: 'POST',
+        body: formData,
+      });
+    } catch {
+      throw new ApiError(
+        'Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol.',
+      );
+    }
+    const data = (await response.json().catch(() => null)) as
+      | (BackupImportResult & { error?: string })
+      | null;
+    if (!response.ok || !data?.ok) {
+      throw new ApiError(data?.error ?? 'Yedek geri yüklenemedi.', response.status);
+    }
+    return data;
   },
 };
 

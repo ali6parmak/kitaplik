@@ -14,6 +14,9 @@ interface NoteEditorDialogProps {
   excerpt: string;
   initialNote?: string;
   initialColor?: AnnotationColor;
+  title?: string;
+  submitLabel?: string;
+  allowEmptyNote?: boolean;
   busy?: boolean;
   error?: string | null;
   onSave: (note: string, color: AnnotationColor) => void;
@@ -26,6 +29,9 @@ export function NoteEditorDialog({
   excerpt,
   initialNote = '',
   initialColor = DEFAULT_ANNOTATION_COLOR,
+  title,
+  submitLabel,
+  allowEmptyNote = false,
   busy = false,
   error,
   onSave,
@@ -79,7 +85,7 @@ export function NoteEditorDialog({
           event.preventDefault();
           if (busy) return;
           const trimmed = note.trim();
-          if (!trimmed) {
+          if (!trimmed && !allowEmptyNote) {
             setLocalError('Notuna bir şeyler yaz.');
             textareaRef.current?.focus();
             return;
@@ -88,7 +94,9 @@ export function NoteEditorDialog({
           onSave(trimmed, color);
         }}
       >
-        <h2 id={titleId}>{mode === 'create' ? 'Not ekle' : 'Notu düzenle'}</h2>
+        <h2 id={titleId}>
+          {mode === 'create' ? 'Not ekle' : (title ?? 'Notu düzenle')}
+        </h2>
 
         <blockquote
           className="note-editor__excerpt"
@@ -121,6 +129,13 @@ export function NoteEditorDialog({
             aria-describedby={shownError ? errorId : undefined}
           />
         </label>
+
+        {mode === 'edit' && allowEmptyNote && (
+          <p className="note-editor__hint">
+            Not alanını boş bırakırsan bu kayıt yalnızca renkli bir vurgu olarak
+            kalır.
+          </p>
+        )}
 
         <fieldset className="note-editor__colors">
           <legend>Vurgu rengi</legend>
@@ -156,7 +171,7 @@ export function NoteEditorDialog({
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            {mode === 'create' ? 'Notu kaydet' : 'Notu güncelle'}
+            {mode === 'create' ? 'Notu kaydet' : (submitLabel ?? 'Notu güncelle')}
           </button>
         </div>
       </form>

@@ -181,7 +181,7 @@ export interface DocumentAnnotationInput {
 
 export interface AnnotationPatch {
   color?: AnnotationColor;
-  note?: string;
+  note?: string | null;
 }
 
 export const MAX_ANNOTATION_TEXT_LENGTH = 2000;

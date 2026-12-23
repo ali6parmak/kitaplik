@@ -289,20 +289,22 @@ export function NotesPanel({
                     </button>
 
                     <div className="note-card__actions">
-                      {annotation.kind === 'note' && (
-                        <button
-                          type="button"
-                          className="note-card__action"
-                          onClick={() => {
-                            setEditError(null);
-                            setEditing(annotation);
-                          }}
-                          aria-label={`${annotation.text.slice(0, 50)} notunu düzenle`}
-                          title="Notu düzenle"
-                        >
-                          <Pencil size={14} aria-hidden="true" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="note-card__action"
+                        onClick={() => {
+                          setEditError(null);
+                          setEditing(annotation);
+                        }}
+                        aria-label={`${annotation.text.slice(0, 50)} kaydını düzenle`}
+                        title={
+                          annotation.kind === 'note'
+                            ? 'Notu düzenle'
+                            : 'Vurguyu düzenle'
+                        }
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                      </button>
                       <button
                         type="button"
                         className="note-card__action note-card__action--danger"
@@ -328,6 +330,9 @@ export function NotesPanel({
         excerpt={editing?.text ?? ''}
         initialNote={editing?.note ?? ''}
         initialColor={editing?.color ?? DEFAULT_ANNOTATION_COLOR}
+        title={editing?.kind === 'note' ? 'Notu düzenle' : 'Vurguyu düzenle'}
+        submitLabel={editing?.kind === 'note' ? 'Notu güncelle' : 'Kaydet'}
+        allowEmptyNote
         busy={editBusy}
         error={editError}
         onSave={(note, color) => void handleSaveEdit(note, color)}

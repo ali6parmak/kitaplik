@@ -2833,6 +2833,13 @@ dialog.modal::backdrop {
   border-color: var(--danger);
 }
 
+.note-editor__hint {
+  margin: 8px 0 0;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
 .note-editor .field-error {
   margin-top: 10px;
 }

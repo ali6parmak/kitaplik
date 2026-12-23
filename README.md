@@ -241,10 +241,12 @@ The screenshots use temporary demo data.
 - **Notlar** in the reader top bar (with a count badge) opens a drawer grouped by
   page. It lists every highlight and note with its selected-text excerpt and
   full note text; clicking an entry jumps to that page and briefly flashes the
-  passage. Notes can be edited (text and colour) and any entry can be deleted
-  from the drawer. The download button exports every highlight and note for the
-  book as a Markdown file. Clicking a note marker on the page opens the drawer
-  focused on that note.
+  passage. Every entry — highlight or note — can be edited in place: change its
+  colour, add note text to a highlight (it becomes a note and gets a page
+  marker), or clear a note's text to turn it back into a plain highlight. Any
+  entry can be deleted from the drawer. The download button exports every
+  highlight and note for the book as a Markdown file. Clicking a note marker on
+  the page opens the drawer focused on that note.
 - Zoom, fit-to-width, fullscreen and reading progress that is saved
   automatically in every mode.
 - The search button immediately left of **Tema** in the PDF reader top bar
@@ -295,8 +297,9 @@ The screenshots use temporary demo data.
   CSS Custom Highlight API, including a temporary flash when jumping to an
   entry from **Notlar** or search results.
 - **Notlar** groups highlights and notes by chapter (using chapter titles when
-  available), supports jumping, editing notes, deleting entries, and
-  downloading all annotations as Markdown.
+  available), supports jumping, editing every highlight/note (colour, note text,
+  adding a note to a highlight or clearing a note back to a highlight), deleting
+  entries, and downloading all annotations as Markdown.
 - The header search button (**Belge içinde ara**) expands into an inline search
   field just like PDF search. It folds Turkish case and diacritics, scans the
   chapters' text, shows progress and snippets with up to 3 matches per chapter
@@ -746,7 +749,7 @@ tests/             Unit tests for the store, migrations, format importers, backu
 | `GET` | `/api/books/:id/pages/:pageNumber` | Serve one extracted CBZ page image |
 | `GET` / `PUT` | `/api/books/:id/cover` | Read or replace a cover image |
 | `POST` | `/api/books/:id/annotations` | Create a highlight or note for a PDF (`page`, `rects`) or reflowable book (`chapter`, `start`, `end`) |
-| `PATCH` | `/api/books/:id/annotations/:annotationId` | Edit a note's text and/or colour |
+| `PATCH` | `/api/books/:id/annotations/:annotationId` | Edit colour and/or note text; a non-empty note makes the entry a note, an empty/null note turns it back into a highlight |
 | `DELETE` | `/api/books/:id/annotations/:annotationId` | Remove a highlight or note |
 | `POST` | `/api/books/:id/export-pdf` | Render a written book and return the PDF bytes |
 | `GET` | `/api/backup/export` | Download the whole library as a ZIP (`library.json`, `pdfs/`, `files/`, `covers/`, `documents/`, `assets/`, `cbz/`) |

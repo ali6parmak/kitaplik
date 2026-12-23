@@ -36,6 +36,7 @@ interface BookDto {
     kind: string;
     text: string;
     note?: string | null;
+    color?: string;
     chapter?: number;
   }>;
   progress: number | null;
@@ -1113,6 +1114,11 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           'belge vurgusunun kaydedilmesi',
           15_000,
         );
+        const highlightAnnotation = (await getBook(markdownBookId)).annotations.find(
+          (annotation) => annotation.kind === 'highlight',
+        );
+        if (!highlightAnnotation) throw new Error('Belge vurgusu bulunamadı.');
+        const highlightId = highlightAnnotation.id;
         await waitForValue(
           async () =>
             await page.evaluate(() => {
@@ -1153,6 +1159,82 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           .click();
         await page.waitForSelector('#reader-notes-panel .note-card');
         assert.equal(await page.locator('#reader-notes-panel .note-card').count(), 2);
+        const highlightCard = page.locator(
+          `#reader-notes-panel [data-note-id="${highlightId}"]`,
+        );
+        await highlightCard.locator('.note-card__action').first().click();
+        await page.waitForSelector('dialog[open] .note-editor__textarea');
+        assert.equal(
+          await page.locator('dialog[open] h2').innerText(),
+          'Vurguyu düzenle',
+        );
+        await page
+          .locator('dialog[open] .note-editor__textarea')
+          .fill('Vurguya eklenen not');
+        await page
+          .locator('dialog[open]')
+          .getByRole('button', { name: 'Yeşil', exact: true })
+          .click();
+        await page
+          .locator('dialog[open]')
+          .getByRole('button', { name: 'Kaydet', exact: true })
+          .click();
+        await waitForValue(
+          async () => {
+            const annotation = (await getBook(markdownBookId)).annotations.find(
+              (item) => item.id === highlightId,
+            );
+            return (
+              annotation?.kind === 'note' &&
+              annotation.note === 'Vurguya eklenen not' &&
+              annotation.color === 'green'
+            );
+          },
+          'vurguya not ve renk eklenmesi',
+          15_000,
+        );
+        await waitForValue(
+          async () => (await page.locator('dialog[open]').count()) === 0,
+          'vurgu düzenleme penceresinin kapanması',
+        );
+
+        await highlightCard.locator('.note-card__action').first().click();
+        await page.waitForSelector('dialog[open] .note-editor__textarea');
+        assert.equal(
+          await page.locator('dialog[open] h2').innerText(),
+          'Notu düzenle',
+        );
+        assert.equal(
+          await page.locator('dialog[open] .note-editor__textarea').inputValue(),
+          'Vurguya eklenen not',
+        );
+        await page.locator('dialog[open] .note-editor__textarea').fill('');
+        await page
+          .locator('dialog[open]')
+          .getByRole('button', { name: 'Mavi', exact: true })
+          .click();
+        await page
+          .locator('dialog[open]')
+          .getByRole('button', { name: 'Notu güncelle', exact: true })
+          .click();
+        await waitForValue(
+          async () => {
+            const annotation = (await getBook(markdownBookId)).annotations.find(
+              (item) => item.id === highlightId,
+            );
+            return (
+              annotation?.kind === 'highlight' &&
+              !annotation.note &&
+              annotation.color === 'blue'
+            );
+          },
+          'notun kaldırılıp vurguya dönülmesi',
+          15_000,
+        );
+        await waitForValue(
+          async () => (await page.locator('dialog[open]').count()) === 0,
+          'not düzenleme penceresinin kapanması',
+        );
         await page
           .locator('#reader-notes-panel .notes-panel__header-actions .notes-panel__close')
           .last()

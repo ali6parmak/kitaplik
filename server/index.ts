@@ -1443,7 +1443,7 @@ app.patch(
     if (!existing) throw new HttpError(404, 'Not bulunamadı.');
 
     const body = expectObjectBody(req);
-    const changes: Partial<Pick<BookAnnotation, 'color' | 'note'>> = {};
+    const changes: Partial<Pick<BookAnnotation, 'color' | 'note' | 'kind'>> = {};
 
     if ('color' in body) {
       if (!isAnnotationColor(body.color)) {
@@ -1453,10 +1453,9 @@ app.patch(
     }
 
     if ('note' in body) {
-      if (existing.kind !== 'note') {
-        throw new HttpError(400, 'Yalnızca notların metni düzenlenebilir.');
-      }
-      changes.note = cleanAnnotationNote(body.note, true);
+      const note = cleanAnnotationNote(body.note, false);
+      changes.note = note;
+      changes.kind = note ? 'note' : 'highlight';
     }
 
     if (Object.keys(changes).length === 0) {

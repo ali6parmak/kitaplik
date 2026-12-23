@@ -85,7 +85,7 @@ function buildRain(effect: ThemeEffect): Particle[] {
 
 function buildSnow(effect: ThemeEffect): Particle[] {
   return Array.from({ length: effect.density }, (_, index) => {
-    const size = randomBetween(5.5, 13);
+    const size = randomBetween(6, 15);
     const duration = randomBetween(10, 22) / effect.speed;
     const delay = randomBetween(0, duration);
     const start = randomBetween(-4, 100);
@@ -93,7 +93,7 @@ function buildSnow(effect: ThemeEffect): Particle[] {
     const sway = randomBetween(1.2, 4);
     const startRotate = randomBetween(-180, 180);
     const spin = randomBetween(20, 130) * (Math.random() < 0.5 ? -1 : 1);
-    const opacity = effect.opacity * randomBetween(0.35, 1);
+    const opacity = effect.opacity * randomBetween(0.45, 1);
 
     const style = {
       left: `${start}vw`,
@@ -147,7 +147,7 @@ function buildLeaves(effect: ThemeEffect): Particle[] {
 
 function buildDandelions(effect: ThemeEffect): Particle[] {
   return Array.from({ length: effect.density }, (_, index) => {
-    const size = randomBetween(14, 30);
+    const size = randomBetween(15, 32);
     const duration = randomBetween(18, 38) / effect.speed;
     const delay = randomBetween(0, duration);
     const start = randomBetween(-5, 105);
@@ -155,7 +155,7 @@ function buildDandelions(effect: ThemeEffect): Particle[] {
     const sway = randomBetween(3, 8);
     const startRotate = randomBetween(-80, 80);
     const spin = randomBetween(60, 220) * (Math.random() < 0.5 ? -1 : 1);
-    const opacity = effect.opacity * randomBetween(0.45, 1);
+    const opacity = effect.opacity * randomBetween(0.5, 1);
 
     const style = {
       left: `${start}vw`,
@@ -230,6 +230,239 @@ function buildShootingStars(effect: ThemeEffect): {
   return { stars, shooters };
 }
 
+interface FieldPlant {
+  x: number;
+  base: number;
+  top: number;
+  lean: number;
+  scale: number;
+  kind: 'puff' | 'bloom';
+}
+
+const DANDELION_PLANTS: readonly FieldPlant[] = [
+  { x: 80, base: 312, top: 206, lean: -10, scale: 0.92, kind: 'puff' },
+  { x: 168, base: 302, top: 236, lean: 12, scale: 0.78, kind: 'bloom' },
+  { x: 258, base: 314, top: 188, lean: -6, scale: 1.14, kind: 'puff' },
+  { x: 378, base: 306, top: 240, lean: 10, scale: 0.8, kind: 'bloom' },
+  { x: 472, base: 316, top: 210, lean: -14, scale: 0.9, kind: 'puff' },
+  { x: 612, base: 304, top: 168, lean: 8, scale: 1.25, kind: 'puff' },
+  { x: 744, base: 312, top: 232, lean: -10, scale: 0.84, kind: 'bloom' },
+  { x: 862, base: 300, top: 194, lean: 16, scale: 1.02, kind: 'puff' },
+  { x: 992, base: 310, top: 240, lean: -8, scale: 0.76, kind: 'bloom' },
+  { x: 1104, base: 304, top: 178, lean: 4, scale: 1.18, kind: 'puff' },
+  { x: 1230, base: 312, top: 232, lean: 10, scale: 0.86, kind: 'bloom' },
+  { x: 1352, base: 306, top: 200, lean: -12, scale: 0.94, kind: 'puff' },
+];
+
+const FIELD_BLADES = Array.from({ length: 38 }, (_, index) => {
+  const x = 10 + index * 38 + (index % 4) * 5;
+  const height = 18 + ((index * 17) % 30);
+  const lean = (index % 2 === 0 ? 1 : -1) * (4 + (index % 5) * 2.5);
+  return `M ${x} 322 Q ${x + lean * 0.25} ${322 - height * 0.6} ${x + lean} ${322 - height}`;
+});
+
+function DandelionPuff({
+  x,
+  y,
+  scale,
+}: {
+  x: number;
+  y: number;
+  scale: number;
+}) {
+  const spokes = Array.from({ length: 15 }, (_, index) => {
+    const angle = (Math.PI * 2 * index) / 15;
+    const radius = index % 2 === 0 ? 21 : 17.5;
+    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+  });
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <circle r="24" fill="rgba(255, 252, 238, 0.14)" />
+      <g stroke="#fffdf3" strokeWidth="1" strokeLinecap="round" opacity="0.88">
+        {spokes.map((spoke, index) => (
+          <line key={index} x1="0" y1="0" x2={spoke.x} y2={spoke.y} />
+        ))}
+      </g>
+      <g fill="#fffdf3">
+        {spokes.map((spoke, index) => (
+          <circle
+            key={index}
+            cx={spoke.x}
+            cy={spoke.y}
+            r={index % 3 === 0 ? 1.7 : 1.2}
+          />
+        ))}
+        {spokes.map((spoke, index) => (
+          <circle
+            key={`inner-${index}`}
+            cx={spoke.x * 0.52}
+            cy={spoke.y * 0.52}
+            r="0.75"
+            opacity="0.72"
+          />
+        ))}
+      </g>
+      <circle r="3" fill="#d9c17d" />
+    </g>
+  );
+}
+
+function DandelionBloom({
+  x,
+  y,
+  scale,
+}: {
+  x: number;
+  y: number;
+  scale: number;
+}) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <g fill="#f6cd44">
+        {Array.from({ length: 12 }, (_, index) => (
+          <ellipse
+            key={index}
+            cx="0"
+            cy="-6.2"
+            rx="2.7"
+            ry="5.2"
+            transform={`rotate(${index * 30})`}
+          />
+        ))}
+      </g>
+      <circle r="3.5" fill="#dea31a" />
+      <circle r="1.9" fill="#f9df75" opacity="0.85" />
+    </g>
+  );
+}
+
+function SummerSun() {
+  return (
+    <div className="theme-summer-sun">
+      <span className="theme-summer-sun__halo" />
+      <span className="theme-summer-sun__core" />
+    </div>
+  );
+}
+
+function DandelionField() {
+  return (
+    <div className="theme-dandelion-field" aria-hidden="true">
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" focusable="false">
+        <path
+          d="M0 205 C150 178 300 188 460 178 C640 168 780 205 980 185 C1160 167 1310 180 1440 168 L1440 320 L0 320 Z"
+          fill="#c6dfb7"
+          opacity="0.72"
+        />
+        <path
+          d="M0 238 C190 214 360 238 590 224 C830 210 1010 244 1220 222 C1310 212 1380 218 1440 210 L1440 320 L0 320 Z"
+          fill="#a4cd9d"
+          opacity="0.88"
+        />
+        <path
+          d="M0 272 C220 250 420 276 690 263 C960 250 1140 280 1440 258 L1440 320 L0 320 Z"
+          fill="#7fb489"
+        />
+        <path
+          d="M0 302 C240 286 470 304 720 294 C980 284 1200 304 1440 288 L1440 320 L0 320 Z"
+          fill="#6b9f77"
+        />
+        <g
+          fill="none"
+          stroke="#5d9657"
+          strokeLinecap="round"
+          opacity="0.9"
+        >
+          {DANDELION_PLANTS.map((plant, index) => (
+            <g key={index}>
+              <path
+                d={`M ${plant.x} ${plant.base} C ${plant.x + plant.lean * 0.2} ${
+                  plant.base - 32
+                }, ${plant.x + plant.lean * 0.78} ${plant.top + 26}, ${
+                  plant.x + plant.lean
+                } ${plant.top}`}
+                strokeWidth="2.2"
+              />
+              {index % 2 === 0 && (
+                <path
+                  d={`M ${plant.x} ${plant.base - 6} C ${plant.x - 8} ${
+                    plant.base - 28
+                  }, ${plant.x - 24} ${plant.base - 34}, ${plant.x - 38} ${
+                    plant.base - 24
+                  } C ${plant.x - 24} ${plant.base - 13}, ${plant.x - 10} ${
+                    plant.base - 5
+                  }, ${plant.x} ${plant.base - 2} Z`}
+                  fill="#5d9657"
+                  stroke="none"
+                />
+              )}
+            </g>
+          ))}
+        </g>
+        {DANDELION_PLANTS.map((plant, index) => {
+          const x = plant.x + plant.lean;
+          return plant.kind === 'puff' ? (
+            <DandelionPuff key={`puff-${index}`} x={x} y={plant.top} scale={plant.scale} />
+          ) : (
+            <DandelionBloom
+              key={`bloom-${index}`}
+              x={x}
+              y={plant.top}
+              scale={plant.scale}
+            />
+          );
+        })}
+        <g
+          fill="none"
+          stroke="#5f996c"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          opacity="0.8"
+        >
+          {FIELD_BLADES.map((blade, index) => (
+            <path key={index} d={blade} />
+          ))}
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+function SnowLandscape() {
+  return (
+    <div className="theme-snow-landscape" aria-hidden="true">
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none" focusable="false">
+        <path
+          d="M0 112 C170 76 290 100 430 88 C600 73 720 112 900 100 C1060 89 1210 66 1440 92 L1440 320 L0 320 Z"
+          fill="#e8f3fb"
+          opacity="0.72"
+        />
+        <path
+          d="M0 156 C180 126 330 148 530 136 C730 124 900 162 1110 144 C1260 131 1360 138 1440 128 L1440 320 L0 320 Z"
+          fill="#f7fbff"
+          stroke="#c4dcec"
+          strokeOpacity="0.55"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M0 204 C210 178 390 206 640 192 C900 178 1080 214 1290 196 C1360 190 1400 196 1440 186 L1440 320 L0 320 Z"
+          fill="#ffffff"
+          stroke="#d5e7f3"
+          strokeOpacity="0.8"
+          strokeWidth="1.4"
+        />
+        <g fill="#cfe4f3" opacity="0.65">
+          <circle cx="246" cy="267" r="1.7" />
+          <circle cx="512" cy="289" r="1.4" />
+          <circle cx="728" cy="273" r="1.5" />
+          <circle cx="982" cy="291" r="1.6" />
+          <circle cx="1218" cy="270" r="1.4" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export function ThemeAtmosphere() {
   const { theme, motionEnabled } = useAppTheme();
   const effect = theme.effect;
@@ -254,7 +487,79 @@ export function ThemeAtmosphere() {
     }
   }, [effect]);
 
-  if (!effect || !motionEnabled || !scene) return null;
+  if (!effect) return null;
+
+  if (effect.type === 'snow') {
+    return (
+      <div className="theme-atmosphere theme-atmosphere--snow" aria-hidden="true">
+        <SnowLandscape />
+        {motionEnabled &&
+          scene?.kind === 'snow' &&
+          scene.particles.map((particle, index) => (
+            <span
+              key={index}
+              className="theme-snowflake"
+              style={{ ...particle.style, color: particle.color }}
+            >
+              <svg viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M12 5.2 9.8 3.4M12 5.2l2.2-1.8M12 18.8l-2.2 1.8M12 18.8l2.2 1.8M6.8 8.9 4.7 8.7M6.8 8.9l-.9 2M17.2 15.1l2.1.2M17.2 15.1l.9-2M17.2 8.9l2.1-.2M17.2 8.9l.9 2M6.8 15.1l-2.1.2M6.8 15.1l-.9-2"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+                <circle cx="12" cy="12" r="1.25" fill="currentColor" />
+              </svg>
+            </span>
+          ))}
+      </div>
+    );
+  }
+
+  if (effect.type === 'dandelions') {
+    return (
+      <div
+        className="theme-atmosphere theme-atmosphere--dandelions"
+        aria-hidden="true"
+      >
+        <SummerSun />
+        <DandelionField />
+        {motionEnabled &&
+          scene?.kind === 'dandelions' &&
+          scene.particles.map((particle, index) => (
+            <span
+              key={index}
+              className="theme-dandelion"
+              style={{ ...particle.style, color: particle.color }}
+            >
+              <svg viewBox="0 0 32 32" fill="none">
+                <g stroke="currentColor" strokeWidth="1.1" strokeLinecap="round">
+                  <path d="M16 21 5.5 12.5M16 21 10 7.5M16 21V3.5M16 21l6-13.5M16 21l10.5-8.5M16 21l-13-2.5M16 21l13-2.5M16 21v9.5" />
+                </g>
+                <g fill="currentColor">
+                  <circle cx="5.5" cy="12.5" r="1" />
+                  <circle cx="10" cy="7.5" r="1" />
+                  <circle cx="16" cy="3.5" r="1" />
+                  <circle cx="22" cy="7.6" r="1" />
+                  <circle cx="26.5" cy="12.5" r="1" />
+                  <circle cx="3" cy="18.5" r="0.9" />
+                  <circle cx="29" cy="18.5" r="0.9" />
+                  <ellipse cx="16" cy="29.8" rx="1.4" ry="2" opacity="0.75" />
+                </g>
+              </svg>
+            </span>
+          ))}
+      </div>
+    );
+  }
+
+  if (!motionEnabled || !scene) return null;
 
   if (scene.kind === 'petals') {
     return (
@@ -286,36 +591,6 @@ export function ThemeAtmosphere() {
             className="theme-rain-streak"
             style={{ ...particle.style, background: `linear-gradient(180deg, transparent, ${particle.color})` }}
           />
-        ))}
-      </div>
-    );
-  }
-
-  if (scene.kind === 'snow') {
-    return (
-      <div className="theme-atmosphere theme-atmosphere--snow" aria-hidden="true">
-        {scene.particles.map((particle, index) => (
-          <span
-            key={index}
-            className="theme-snowflake"
-            style={{ ...particle.style, color: particle.color }}
-          >
-            <svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M12 5.2 9.8 3.4M12 5.2l2.2-1.8M12 18.8l-2.2 1.8M12 18.8l2.2 1.8M6.8 8.9 4.7 8.7M6.8 8.9l-.9 2M17.2 15.1l2.1.2M17.2 15.1l.9-2M17.2 8.9l2.1-.2M17.2 8.9l.9 2M6.8 15.1l-2.1.2M6.8 15.1l-.9-2"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-              <circle cx="12" cy="12" r="1.25" fill="currentColor" />
-            </svg>
-          </span>
         ))}
       </div>
     );
@@ -355,36 +630,7 @@ export function ThemeAtmosphere() {
     );
   }
 
-  if (scene.kind === 'dandelions') {
-    return (
-      <div className="theme-atmosphere theme-atmosphere--dandelions" aria-hidden="true">
-        {scene.particles.map((particle, index) => (
-          <span
-            key={index}
-            className="theme-dandelion"
-            style={{ ...particle.style, color: particle.color }}
-          >
-            <svg viewBox="0 0 32 32" fill="none">
-              <g stroke="currentColor" strokeWidth="1.1" strokeLinecap="round">
-                <path d="M16 21 5.5 12.5M16 21 10 7.5M16 21V3.5M16 21l6-13.5M16 21l10.5-8.5M16 21l-13-2.5M16 21l13-2.5M16 21v9.5" />
-              </g>
-              <g fill="currentColor">
-                <circle cx="5.5" cy="12.5" r="1" />
-                <circle cx="10" cy="7.5" r="1" />
-                <circle cx="16" cy="3.5" r="1" />
-                <circle cx="22" cy="7.6" r="1" />
-                <circle cx="26.5" cy="12.5" r="1" />
-                <circle cx="3" cy="18.5" r="0.9" />
-                <circle cx="29" cy="18.5" r="0.9" />
-                <ellipse cx="16" cy="29.8" rx="1.4" ry="2" opacity="0.75" />
-              </g>
-            </svg>
-          </span>
-        ))}
-      </div>
-    );
-  }
-
+  if (scene.kind !== 'shooting-stars') return null;
   return (
     <div className="theme-atmosphere theme-atmosphere--stars" aria-hidden="true">
       {scene.stars.map((star, index) => (

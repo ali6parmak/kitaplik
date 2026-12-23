@@ -19,11 +19,11 @@ The screenshots use temporary demo data.
 | **Sakura theme** | **Rain theme** |
 | ![Sakura theme](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
 | **Catppuccin Mocha theme** | **Kış theme** |
-| ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Kış theme with falling snow](docs/screenshots/theme-winter.png) |
+| ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Kış theme with falling snow and snowdrifts](docs/screenshots/theme-winter.png) |
 | **Yıldızlı Gece theme** | **Sonbahar theme** |
 | ![Yıldızlı Gece theme with stars and a shooting star](docs/screenshots/theme-starry-night.png) | ![Sonbahar theme with falling autumn leaves](docs/screenshots/theme-autumn.png) |
 | **Yaz theme** | **Choosing a theme** |
-| ![Yaz theme with drifting dandelion seeds](docs/screenshots/theme-summer.png) | ![Theme picker with all eight themes](docs/screenshots/theme-picker.png) |
+| ![Yaz theme with a sun and dandelion field](docs/screenshots/theme-summer.png) | ![Theme picker with all eight themes](docs/screenshots/theme-picker.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
@@ -111,14 +111,16 @@ The screenshots use temporary demo data.
   - **Catppuccin Mocha** — the official [Catppuccin](https://catppuccin.com/palette/)
     Mocha flavor: base, mantle and surface layers with pastel mauve, pink,
     peach, yellow and teal accents. It has no background animation.
-  - **Kış** — a pale icy-blue daytime palette with white snowflakes drifting
-    slowly across the background.
+  - **Kış** — an icy-blue sky fading to snowy white at the horizon, with white
+    snowflakes drifting down and soft snowdrifts settling along the bottom of
+    the screen.
   - **Yıldızlı Gece** — a deep midnight-navy palette with twinkling stars and
     occasional shooting stars crossing the sky.
   - **Sonbahar** — a warm ochre, cream and rust palette with rust, amber and
     maroon leaves tumbling down the page.
-  - **Yaz** — a bright sky-blue palette with dandelion seeds drifting upward on
-    the breeze.
+  - **Yaz** — a warm, sunlit sky fading into soft aqua, with a low golden sun in
+    the upper corner, a dandelion field silhouetted along the bottom and seeds
+    drifting upward on the breeze.
 - Themes with an effect expose an **Arka plan animasyonu** switch in the theme
   dialog. The preference is remembered separately from the theme. Effects are
   also turned off automatically when the system asks for reduced motion, and the
@@ -722,7 +724,10 @@ private.
   speed, opacity or particle
   colours is all data. A new kind of effect needs a renderer in
   `ThemeAtmosphere` and a new `type` on `ThemeEffect` (the built-in renderers are
-  `petals`, `rain`, `snow`, `shooting-stars`, `leaves` and `dandelions`). Book
+  `petals`, `rain`, `snow`, `shooting-stars`, `leaves` and `dandelions`). The
+  `snow` and `dandelions` renderers also draw a static landscape (snowdrifts, or
+  a sun and dandelion field) that stays visible when the motion switch is off,
+  so the theme still reads as winter or summer without animation. Book
   covers and the exported print document keep their own colours regardless of
   the app theme; PDF pages keep their original white paper unless **Görünüm**
   is set to **Temaya uyumlu**, **Sepya** or **Gece**.

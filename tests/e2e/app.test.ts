@@ -510,6 +510,95 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       await page.locator('.search-field__clear').click();
     });
 
+    await t.test('temalar: kış ve yaz manzara katmanları', async () => {
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelf-book');
+
+      const openThemeDialog = async () => {
+        await page.getByRole('button', { name: 'Temayı değiştir' }).click();
+        await page.waitForSelector('dialog[open] .theme-option');
+      };
+      const closeThemeDialog = async () => {
+        await page.keyboard.press('Escape');
+        await waitForValue(
+          async () => (await page.locator('dialog[open]').count()) === 0,
+          'tema penceresinin kapanması',
+        );
+      };
+      const chooseTheme = async (name: string, id: string) => {
+        await openThemeDialog();
+        await page.locator('.theme-option').filter({ hasText: name }).click();
+        await closeThemeDialog();
+        await waitForValue(
+          async () =>
+            await page.evaluate(
+              (themeId) => document.documentElement.dataset.theme === themeId,
+              id,
+            ),
+          `${name} temasının uygulanması`,
+        );
+      };
+
+      await chooseTheme('Kış', 'winter');
+      await waitForValue(
+        async () => (await page.locator('.theme-snow-landscape').count()) === 1,
+        'kış manzarasının görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-snowflake').count()) > 0,
+        'kar tanelerinin görünmesi',
+      );
+      assert.equal(
+        await page.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue('--background-start')
+            .trim(),
+        ),
+        '#9bc2df',
+      );
+
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () => (await page.locator('.theme-snowflake').count()) === 0,
+        'kar tanelerinin kapatılması',
+      );
+      assert.equal(await page.locator('.theme-snow-landscape').count(), 1);
+
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () => (await page.locator('.theme-snowflake').count()) > 0,
+        'kar tanelerinin yeniden açılması',
+      );
+
+      await chooseTheme('Yaz', 'summer');
+      await waitForValue(
+        async () => (await page.locator('.theme-summer-sun').count()) === 1,
+        'yaz güneşinin görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-dandelion-field').count()) === 1,
+        'karahindiba tarlasının görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-dandelion').count()) > 0,
+        'karahindiba tüylerinin görünmesi',
+      );
+      assert.equal(
+        await page.locator('.theme-snow-landscape').count(),
+        0,
+      );
+
+      await chooseTheme('Klasik', 'default');
+      await waitForValue(
+        async () => (await page.locator('.theme-atmosphere').count()) === 0,
+        'klasik temaya dönülmesi',
+      );
+    });
+
     await t.test('yazıcı: otomatik kayıt, gezinme koruması ve sayfalı okuma', async () => {
       await page.goto(`${base}/?library=${teknik.id}`, { waitUntil: 'networkidle' });
       await page

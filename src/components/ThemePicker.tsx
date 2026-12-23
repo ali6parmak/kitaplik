@@ -87,6 +87,8 @@ export function ThemePicker({ variant }: ThemePickerProps) {
               const active = option.id === theme.id;
               const previewStyle = {
                 '--preview-bg': option.tokens['--bg'],
+                '--preview-bg-start': option.tokens['--background-start'],
+                '--preview-bg-end': option.tokens['--background-end'],
                 '--preview-paper': option.tokens['--paper'],
                 '--preview-ink': option.tokens['--ink'],
                 '--preview-accent': option.tokens['--forest'],

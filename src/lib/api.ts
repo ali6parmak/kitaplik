@@ -15,6 +15,7 @@ import type {
   ReflowableDocument,
   UploadResult,
 } from '../../shared/types';
+import type { GlobalSearchResponse } from '../../shared/search';
 
 export class ApiError extends Error {
   constructor(
@@ -163,6 +164,12 @@ export const api = {
   async listLibraries(): Promise<Library[]> {
     const data = await request<LibrariesResponse>('/api/libraries');
     return data.libraries;
+  },
+
+  async searchGlobal(query: string): Promise<GlobalSearchResponse> {
+    return request<GlobalSearchResponse>(
+      `/api/search?q=${encodeURIComponent(query)}`,
+    );
   },
 
   async createLibrary(name: string): Promise<Library> {

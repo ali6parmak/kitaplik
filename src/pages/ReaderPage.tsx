@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Bookmark,
@@ -90,6 +90,7 @@ function formatLabel(format: BookDetail['format']): string {
 
 export default function ReaderPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   const { notify } = useToast();
   const [book, setBook] = useState<BookDetail | null>(null);
   const [status, setStatus] = useState<Status>('loading');
@@ -123,6 +124,7 @@ export default function ReaderPage() {
   const cbzJumpNonceRef = useRef(0);
   const pendingDocProgressRef = useRef<number | null>(null);
   const docProgressTimerRef = useRef<number | null>(null);
+  const deepLinkHandledRef = useRef<string | null>(null);
 
   useDocumentTitle(book ? `${book.title} — Kitaplık` : 'Kitap — Kitaplık');
 
@@ -378,6 +380,60 @@ export default function ReaderPage() {
     cbzJumpNonceRef.current += 1;
     setCbzJumpTarget({ page, nonce: cbzJumpNonceRef.current });
   }, []);
+
+  useEffect(() => {
+    if (status !== 'ready' || !book) return;
+    const key = searchParams.toString();
+    if (!key) {
+      deepLinkHandledRef.current = null;
+      return;
+    }
+    if (deepLinkHandledRef.current === key) return;
+    const annotationId = searchParams.get('annotation');
+    const pageParam = searchParams.get('page');
+    const chapterParam = searchParams.get('chapter');
+    if (!annotationId && pageParam === null && chapterParam === null) return;
+    if (book.format === 'pdf' && pdfDocument === null) return;
+    deepLinkHandledRef.current = key;
+
+    if (annotationId) {
+      const annotation = annotations.find((item) => item.id === annotationId);
+      if (annotation) {
+        handleJumpAnnotation(annotation);
+        handleOpenAnnotation(annotation.id);
+      } else {
+        setNotesOpen(true);
+      }
+      return;
+    }
+
+    if (pageParam !== null) {
+      const page = Number.parseInt(pageParam, 10);
+      if (Number.isFinite(page) && page >= 1) handlePdfJump(page);
+      return;
+    }
+
+    if (chapterParam !== null) {
+      const chapter = Number.parseInt(chapterParam, 10);
+      const offset = Number.parseInt(searchParams.get('offset') ?? '0', 10);
+      const end = Number.parseInt(searchParams.get('end') ?? '', 10);
+      if (Number.isFinite(chapter) && chapter >= 0) {
+        const start = Number.isFinite(offset) && offset >= 0 ? offset : 0;
+        const endOffset = Number.isFinite(end) && end > start ? end : start + 1;
+        handleDocumentSearchJump(chapter, start, endOffset);
+      }
+    }
+  }, [
+    annotations,
+    book,
+    handleDocumentSearchJump,
+    handleJumpAnnotation,
+    handleOpenAnnotation,
+    handlePdfJump,
+    pdfDocument,
+    searchParams,
+    status,
+  ]);
 
   const toggleBookmark = useCallback(
     async (page: number) => {

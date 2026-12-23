@@ -52,6 +52,10 @@ import { ThemePicker } from '../components/ThemePicker';
 import { BookInfoDialog, type BookInfoInput } from '../components/BookInfoDialog';
 import { TagsDialog } from '../components/TagsDialog';
 import { BulkMoveDialog } from '../components/BulkMoveDialog';
+import {
+  GlobalSearchDialog,
+  type GlobalSearchTarget,
+} from '../components/GlobalSearchDialog';
 
 type Filter = 'all' | 'books' | 'documents' | 'written' | 'favorites';
 type SortKey = 'recent' | 'title' | 'author' | 'progress';
@@ -108,11 +112,45 @@ export default function LibraryPage() {
   const [bulkDeleteBusy, setBulkDeleteBusy] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [pendingBackupFile, setPendingBackupFile] = useState<File | null>(null);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
   const rememberedLibraryIdRef = useRef<string | null>(loadRememberedActiveLibrary());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLocaleLowerCase('en-US') === 'k'
+      ) {
+        event.preventDefault();
+        setGlobalSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const openSearchTarget = useCallback(
+    (target: GlobalSearchTarget) => {
+      const params = new URLSearchParams();
+      if (target.annotationId) params.set('annotation', target.annotationId);
+      if (target.page !== undefined) params.set('page', String(target.page));
+      if (target.chapter !== undefined) {
+        params.set('chapter', String(target.chapter));
+        if (target.offset !== undefined) params.set('offset', String(target.offset));
+        if (target.endOffset !== undefined) params.set('end', String(target.endOffset));
+      }
+      const suffix = params.toString();
+      navigate(
+        `/read/${encodeURIComponent(target.bookId)}${suffix ? `?${suffix}` : ''}`,
+      );
+    },
+    [navigate],
+  );
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setStatus('loading');
@@ -866,6 +904,18 @@ export default function LibraryPage() {
         <div className="site-header__inner container">
           <Brand to={libraryHref(activeLibraryId)} />
           <div className="site-header__actions">
+            <button
+              type="button"
+              className="btn btn--soft site-header__search"
+              onClick={() => setGlobalSearchOpen(true)}
+              aria-label="Tüm içerikte ara"
+              aria-keyshortcuts="Control+K Meta+K"
+              title="Tüm içerikte ara (Ctrl+K)"
+            >
+              <Search size={17} aria-hidden="true" />
+              <span className="btn-label btn-label--long">Ara</span>
+              <span className="btn-label btn-label--short">Ara</span>
+            </button>
             <ThemePicker variant="library" />
             <button
               type="button"
@@ -1368,6 +1418,12 @@ export default function LibraryPage() {
           if (!backupBusy) setPendingBackupFile(null);
         }}
         onConfirm={() => void confirmBackupImport()}
+      />
+
+      <GlobalSearchDialog
+        open={globalSearchOpen}
+        onClose={() => setGlobalSearchOpen(false)}
+        onOpenTarget={openSearchTarget}
       />
     </div>
   );

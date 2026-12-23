@@ -38,6 +38,8 @@ The screenshots use temporary demo data.
 | ![EPUB reader showing a chapter with an illustration](docs/screenshots/reader-epub.png) | ![Markdown document with highlights and the notes drawer](docs/screenshots/reader-markdown.png) |
 | **Markdown – shared appearance and typography** | **Editing a Markdown/TXT document** |
 | ![Markdown appearance menu with paper modes and typography controls](docs/screenshots/reader-markdown-appearance.png) | ![Source editor for an imported Markdown document](docs/screenshots/document-editor.png) |
+| **Global search** | **Note filters** |
+| ![Global search dialog with book, note and text results](docs/screenshots/global-search.png) | ![Notes drawer with search, kind and colour filters](docs/screenshots/notes-filters.png) |
 | **Markdown – contents and bookmarks** | **CBZ – single page** |
 | ![Markdown study drawer with headings and bookmark controls](docs/screenshots/reader-markdown-tools.png) | ![CBZ comic reader showing a single page](docs/screenshots/reader-cbz.png) |
 | **CBZ – two-page spread** | |
@@ -72,6 +74,13 @@ The screenshots use temporary demo data.
   switched between the active library and **Tüm kütüphaneler**, and tags are
   searchable too. Cross-library results show which library each book belongs
   to.
+- **Ara** in the library top bar (or `Ctrl`/`Cmd` + `K`) opens global search across all
+  libraries. One query searches book titles, authors and tags, every highlight
+  and note, and book text. Text search covers EPUB, Markdown, TXT, your own
+  written books and PDF page text extracted on the server; results are grouped
+  under **Tümü**, **Kitaplar**, **Notlar** and **Metin** tabs. Clicking a book
+  opens it; clicking a note opens the reader focused on that annotation;
+  clicking a text result jumps to the matching chapter position or PDF page.
 - Sort the shelf by newest, title, author or reading progress. Books can be
   marked as favorites (star badge on the cover) and given up to 12 tags from
   the **⋯** menu (**Etiketler**); tags are searchable and suggested from tags
@@ -274,6 +283,11 @@ The screenshots use temporary demo data.
   entry can be deleted from the drawer. The download button exports every
   highlight and note for the book as a Markdown file. Clicking a note marker on
   the page opens the drawer focused on that note.
+- The notes drawer has its own quick filters: free-text search across selected
+  excerpts and note text, a **Tümü / Notlar / Vurgular** kind switch and
+  per-highlight colour filters. They can be combined, show the filtered/total
+  count, and clear back to the full list; edits and deletions immediately update
+  the filtered view.
 - Zoom, fit-to-width, fullscreen and reading progress that is saved
   automatically in every mode.
 - The search button immediately left of **Tema** in the PDF reader top bar
@@ -325,7 +339,8 @@ The screenshots use temporary demo data.
 - **Notlar** groups highlights and notes by chapter (using chapter titles when
   available), supports jumping, editing every highlight/note (colour, note text,
   adding a note to a highlight or clearing a note back to a highlight), deleting
-  entries, and downloading all annotations as Markdown.
+  entries, filtering by search text, kind and highlight colour, and downloading
+  all annotations as Markdown.
 - The header search button (**Belge içinde ara**) expands into an inline search
   field just like PDF search. It folds Turkish case and diacritics, scans the
   chapters' text, shows progress and snippets with up to 3 matches per chapter
@@ -630,6 +645,14 @@ private.
   longer exist, clears document bookmarks and reading progress, refreshes the
   book's file hash, and atomically replaces the source and document JSON files
   with rollback on failure. Only Markdown and TXT books expose these routes.
+- `GET /api/search?q=…` searches the whole library in one request. It matches
+  titles, authors and tags; annotation excerpts and note text; and book text
+  extracted from Markdown/TXT/EPUB documents, written books and PDF pages via
+  PDF.js. Text is whitespace-normalised and folded for Turkish case and
+  diacritics while retaining offsets for snippets. Extracted content is cached
+  per book until its update key changes, and results are capped per category
+  (with at most four text hits per book) for responsive typing. Globally,
+  queries shorter than two characters return no results.
 - CBZ import scans the archive twice with `yauzl`: the first pass collects
   metadata for supported image entries and sorts them; the second pass streams
   page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
@@ -787,15 +810,16 @@ server/
   pdf-tools.ts     Optional Poppler wrapper (pdfinfo / pdftoppm)
   pdf-export.ts    Headless Chromium PDF export
   document-edit.ts Relocates annotations across Markdown/TXT source edits
+  search.ts        Global search across metadata, annotations and book text (including PDF.js extraction)
   content.ts       Written-content sanitization and text cleanup
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
   lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping and document-edit annotation remapping
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping and global search
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```
@@ -809,6 +833,7 @@ tests/             Unit tests for the store, migrations, format importers, backu
 | `PATCH` | `/api/libraries/:id` | Rename a library (`name`) |
 | `DELETE` | `/api/libraries/:id` | Delete an empty, non-default library |
 | `GET` | `/api/books` | List books (metadata only, including `format`, `libraryId`, favorite, tags) |
+| `GET` | `/api/search?q=…` | Global search across book metadata, annotations and book text; returns grouped results, snippets and totals |
 | `POST` | `/api/books/upload` | Upload one or more PDF/EPUB/CBZ/Markdown/TXT files (`files` + optional `libraryId`) |
 | `POST` | `/api/books` | Create a written book (`libraryId`, `lineHeight`, `pageSize`, …) |
 | `GET` | `/api/books/:id` | Book details, including written content, spacing, page size, annotations, page bookmarks and `documentBookmarks` |

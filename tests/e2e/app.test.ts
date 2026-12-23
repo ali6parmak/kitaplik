@@ -1924,6 +1924,168 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       },
     );
 
+    await t.test('arama: global arama ve not filtreleri', async () => {
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelf-book');
+      await page.getByRole('button', { name: 'Tüm içerikte ara' }).click();
+      await page.waitForSelector('dialog[open] .global-search');
+      const searchInput = page.locator('.global-search__input');
+
+      await searchInput.fill('E2E Markdown Belgesi');
+      await waitForValue(
+        async () =>
+          (await page
+            .locator('.global-search-result--book')
+            .filter({ hasText: 'E2E Markdown Belgesi' })
+            .count()) > 0,
+        'kitap metadata sonucunun bulunması',
+        15_000,
+      );
+
+      await searchInput.fill('KitaplikBelgeAramasi');
+      await waitForValue(
+        async () => {
+          const result = page
+            .locator('.global-search-result--content')
+            .filter({ hasText: 'E2E Markdown Belgesi' })
+            .first();
+          return (
+            (await result.count()) > 0 &&
+            (await result.innerText()).includes('KitaplikBelgeAramasi')
+          );
+        },
+        'belge metni sonucunun bulunması',
+        15_000,
+      );
+      await page
+        .locator('.global-search-result--content')
+        .filter({ hasText: 'E2E Markdown Belgesi' })
+        .first()
+        .click();
+      await waitForValue(
+        async () =>
+          page.url().includes(`/read/${markdownBookId}`) &&
+          page.url().includes('chapter=0') &&
+          page.url().includes('offset='),
+        'metin sonucundan belge konumuna gidilmesi',
+      );
+      await page.waitForSelector('.reflow-chapter__body p');
+
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelf-book');
+      await page.getByRole('button', { name: 'Tüm içerikte ara' }).click();
+      await page.waitForSelector('dialog[open] .global-search');
+      await page.locator('.global-search__input').fill('E2E belge notu');
+      await waitForValue(
+        async () =>
+          (await page
+            .locator('.global-search-result--annotation')
+            .filter({ hasText: 'E2E belge notu' })
+            .count()) > 0,
+        'not sonucunun bulunması',
+        15_000,
+      );
+      await page
+        .locator('.global-search-result--annotation')
+        .filter({ hasText: 'E2E belge notu' })
+        .first()
+        .click();
+      await waitForValue(
+        async () =>
+          page.url().includes(`/read/${markdownBookId}`) &&
+          page.url().includes('annotation='),
+        'not sonucundan kayda gidilmesi',
+      );
+      await page.waitForSelector('#reader-notes-panel .note-card.is-focused', {
+        timeout: 15_000,
+      });
+
+      const noteCards = page.locator('#reader-notes-panel .note-card');
+      assert.equal(await noteCards.count(), 2);
+      await page.locator('.notes-filter-search input').fill('E2E belge notu');
+      await waitForValue(
+        async () =>
+          (await noteCards.count()) === 1 &&
+          (await page.locator('.notes-filter-meta').innerText()).includes('1 / 2'),
+        'not metni filtresinin uygulanması',
+      );
+      await page.getByRole('button', { name: 'Vurgular', exact: true }).click();
+      await waitForValue(
+        async () =>
+          (await page.locator('#reader-notes-panel').innerText()).includes(
+            'Eşleşen kayıt yok',
+          ),
+        'not türü filtresinin boş sonuç vermesi',
+      );
+      await page
+        .locator('#reader-notes-panel')
+        .getByRole('button', { name: 'Filtreleri temizle' })
+        .click();
+      await waitForValue(
+        async () => (await noteCards.count()) === 2,
+        'not filtrelerinin temizlenmesi',
+      );
+      await page.getByRole('button', { name: 'Vurgular', exact: true }).click();
+      await waitForValue(
+        async () => (await noteCards.count()) === 1,
+        'vurgu filtresinin uygulanması',
+      );
+      await page.getByRole('button', { name: 'Mavi rengi', exact: true }).click();
+      await waitForValue(
+        async () => (await noteCards.count()) === 1,
+        'renk filtresinin uygulanması',
+      );
+      await page.getByRole('button', { name: 'Notlar', exact: true }).click();
+      await waitForValue(
+        async () => (await noteCards.count()) === 0,
+        'tür ve renk filtresinin birlikte çalışması',
+      );
+      await page
+        .locator('#reader-notes-panel')
+        .getByRole('button', { name: 'Filtreleri temizle' })
+        .click();
+      await page
+        .locator('#reader-notes-panel .notes-panel__header-actions .notes-panel__close')
+        .last()
+        .click();
+
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelf-book');
+      await page.getByRole('button', { name: 'Tüm içerikte ara' }).click();
+      await page.waitForSelector('dialog[open] .global-search');
+      await page.locator('.global-search__input').fill('Ucuncu sayfa test metni');
+      await waitForValue(
+        async () =>
+          (await page.locator('.global-search-result--content').count()) > 0,
+        'PDF sayfa metninin global aramada bulunması',
+        20_000,
+      );
+      await page.locator('.global-search-result--content').first().click();
+      await waitForValue(
+        async () =>
+          page.url().includes(`/read/${pdfBookId}`) &&
+          page.url().includes('page=3'),
+        'PDF metin sonucundan sayfaya gidilmesi',
+      );
+      await waitForValue(
+        async () => {
+          if ((await page.locator('.pdf-page-input input').count()) > 0) {
+            return (
+              (await page.locator('.pdf-page-input input').inputValue()) === '3'
+            );
+          }
+          if ((await page.locator('.pdf-page-range').count()) > 0) {
+            return (await page.locator('.pdf-page-range').innerText())
+              .replace(/\s+/g, ' ')
+              .includes('3 / 3');
+          }
+          return false;
+        },
+        'PDF üçüncü sayfasının açılması',
+        20_000,
+      );
+    });
+
     await t.test('yedek: dışa aktarma ve geri yükleme', async () => {
       const exportResponse = await fetch(`${base}/api/backup/export`);
       assert.equal(exportResponse.status, 200);

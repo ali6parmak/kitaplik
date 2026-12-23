@@ -74,6 +74,7 @@ import { importCbz } from './import-cbz';
 import { buildTextDocument, importTextDocument } from './import-document';
 import { importEpub } from './import-epub';
 import { remapAnnotationsForEditedDocument } from './document-edit';
+import { searchLibrary } from './search';
 import {
   ImportError,
   decodeTextBuffer,
@@ -688,6 +689,15 @@ app.delete(
 app.get('/api/books', (_req, res) => {
   res.json({ books: store.list().map(toBookMeta) });
 });
+
+app.get(
+  '/api/search',
+  asyncRoute(async (req, res) => {
+    const rawQuery = Array.isArray(req.query.q) ? req.query.q[0] : req.query.q;
+    const query = typeof rawQuery === 'string' ? rawQuery : '';
+    res.json(await searchLibrary(store, query));
+  }),
+);
 
 app.get(
   '/api/books/:id',

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Download, Highlighter, Pencil, StickyNote, Trash2, X } from 'lucide-react';
+import { Download, Highlighter, Pencil, Search, StickyNote, Trash2, X } from 'lucide-react';
 import {
+  ANNOTATION_COLORS,
   DEFAULT_ANNOTATION_COLOR,
   getAnnotationColor,
   isPdfAnnotation,
@@ -9,6 +10,7 @@ import {
   type BookAnnotation,
 } from '../../shared/types';
 import { errorMessage } from '../lib/api';
+import { foldForSearch } from '../lib/format';
 import { useToast } from '../hooks/useToast';
 import { ConfirmDialog } from './ConfirmDialog';
 import { NoteEditorDialog } from './NoteEditorDialog';
@@ -54,10 +56,16 @@ export function NotesPanel({
   const [editError, setEditError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BookAnnotation | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [filterQuery, setFilterQuery] = useState('');
+  const [kindFilter, setKindFilter] = useState<'all' | 'note' | 'highlight'>('all');
+  const [colorFilter, setColorFilter] = useState<AnnotationColor | 'all'>('all');
 
   useEffect(() => {
     setFocusedId(focusId);
     if (!focusId) return;
+    setFilterQuery('');
+    setKindFilter('all');
+    setColorFilter('all');
 
     const scrollTimer = window.setTimeout(() => {
       const cards = panelRef.current?.querySelectorAll<HTMLElement>('[data-note-id]');
@@ -94,9 +102,27 @@ export function NotesPanel({
     [annotations],
   );
 
+  const foldedFilterQuery = foldForSearch(filterQuery.trim());
+  const filteredSorted = useMemo(
+    () =>
+      sorted.filter((annotation) => {
+        if (kindFilter !== 'all' && annotation.kind !== kindFilter) return false;
+        if (colorFilter !== 'all' && annotation.color !== colorFilter) return false;
+        if (!foldedFilterQuery) return true;
+        return (
+          foldForSearch(annotation.text).includes(foldedFilterQuery) ||
+          Boolean(
+            annotation.note &&
+              foldForSearch(annotation.note).includes(foldedFilterQuery),
+          )
+        );
+      }),
+    [colorFilter, foldedFilterQuery, kindFilter, sorted],
+  );
+
   const groups = useMemo(() => {
     const result: NoteGroup[] = [];
-    for (const annotation of sorted) {
+    for (const annotation of filteredSorted) {
       const key = groupNumber(annotation);
       const last = result[result.length - 1];
       if (last && last.key === key) last.items.push(annotation);
@@ -110,10 +136,17 @@ export function NotesPanel({
       }
     }
     return result;
-  }, [chapterTitles, sorted]);
+  }, [chapterTitles, filteredSorted]);
 
   const noteCount = annotations.filter((annotation) => annotation.kind === 'note').length;
   const highlightCount = annotations.length - noteCount;
+  const hasFilters =
+    filterQuery.trim().length > 0 || kindFilter !== 'all' || colorFilter !== 'all';
+  const clearFilters = () => {
+    setFilterQuery('');
+    setKindFilter('all');
+    setColorFilter('all');
+  };
 
   const handleSaveEdit = async (note: string, color: AnnotationColor) => {
     if (!editing) return;
@@ -242,84 +275,200 @@ export function NotesPanel({
             </p>
           </div>
         ) : (
-          groups.map((group) => (
-            <section
-              className="notes-group"
-              key={`${group.isPage ? 'p' : 'c'}-${group.key}`}
-            >
-              <h3 className="notes-group__title">{group.label}</h3>
-              {group.items.map((annotation) => {
-                const color = getAnnotationColor(annotation.color);
-                const focused = focusedId === annotation.id;
-                return (
-                  <article
-                    key={annotation.id}
-                    className={`note-card note-card--${annotation.kind} ${
-                      focused ? 'is-focused' : ''
-                    }`}
-                    data-note-id={annotation.id}
-                    style={{ '--annotation-color': color.value } as CSSProperties}
+          <>
+            <div className="notes-filters">
+              <label className="notes-filter-search">
+                <Search size={14} aria-hidden="true" />
+                <span className="sr-only">Notlarda ara</span>
+                <input
+                  type="search"
+                  value={filterQuery}
+                  onChange={(event) => setFilterQuery(event.target.value)}
+                  placeholder="Notlarda ve vurgularda ara"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                {filterQuery && (
+                  <button
+                    type="button"
+                    className="notes-filter-search__clear"
+                    onClick={() => setFilterQuery('')}
+                    aria-label="Not aramasını temizle"
                   >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </label>
+              <div className="notes-filter-row">
+                <div
+                  className="notes-filter-group"
+                  role="group"
+                  aria-label="Kayıt türü"
+                >
+                  {(
+                    [
+                      ['all', 'Tümü'],
+                      ['note', 'Notlar'],
+                      ['highlight', 'Vurgular'],
+                    ] as const
+                  ).map(([value, label]) => (
                     <button
+                      key={value}
                       type="button"
-                      className="note-card__main"
-                      onClick={() => onJump(annotation)}
-                      title="Konuma git"
+                      className={`notes-filter-chip ${
+                        kindFilter === value ? 'is-active' : ''
+                      }`}
+                      aria-pressed={kindFilter === value}
+                      onClick={() => setKindFilter(value)}
                     >
-                      <span className="note-card__meta">
-                        <span className="note-card__kind">
-                          {annotation.kind === 'note' ? (
-                            <>
-                              <StickyNote size={12} aria-hidden="true" />
-                              Not
-                            </>
-                          ) : (
-                            <>
-                              <Highlighter size={12} aria-hidden="true" />
-                              Vurgu
-                            </>
-                          )}
-                        </span>
-                        <span className="note-card__dot" aria-hidden="true" />
-                      </span>
-                      <span className="note-card__quote">{annotation.text}</span>
-                      {annotation.kind === 'note' && annotation.note && (
-                        <span className="note-card__note">{annotation.note}</span>
-                      )}
+                      {label}
                     </button>
+                  ))}
+                </div>
+                <div
+                  className="notes-filter-colors"
+                  role="group"
+                  aria-label="Renk filtresi"
+                >
+                  <button
+                    type="button"
+                    className={`notes-filter-color notes-filter-color--all ${
+                      colorFilter === 'all' ? 'is-active' : ''
+                    }`}
+                    aria-label="Tüm renkler"
+                    aria-pressed={colorFilter === 'all'}
+                    title="Tüm renkler"
+                    onClick={() => setColorFilter('all')}
+                  >
+                    <span aria-hidden="true" />
+                  </button>
+                  {ANNOTATION_COLORS.map((color) => (
+                    <button
+                      key={color.id}
+                      type="button"
+                      className={`notes-filter-color ${
+                        colorFilter === color.id ? 'is-active' : ''
+                      }`}
+                      style={{ '--swatch': color.value } as CSSProperties}
+                      aria-label={`${color.label} rengi`}
+                      aria-pressed={colorFilter === color.id}
+                      title={color.label}
+                      onClick={() => setColorFilter(color.id)}
+                    >
+                      <span style={{ background: color.value }} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="notes-filter-meta" aria-live="polite">
+                <span>
+                  {hasFilters
+                    ? `${filteredSorted.length} / ${annotations.length} kayıt gösteriliyor`
+                    : `${annotations.length} kayıt`}
+                </span>
+                {hasFilters && (
+                  <button
+                    type="button"
+                    className="notes-filter-clear"
+                    onClick={clearFilters}
+                  >
+                    Filtreleri temizle
+                  </button>
+                )}
+              </div>
+            </div>
 
-                    <div className="note-card__actions">
-                      <button
-                        type="button"
-                        className="note-card__action"
-                        onClick={() => {
-                          setEditError(null);
-                          setEditing(annotation);
-                        }}
-                        aria-label={`${annotation.text.slice(0, 50)} kaydını düzenle`}
-                        title={
-                          annotation.kind === 'note'
-                            ? 'Notu düzenle'
-                            : 'Vurguyu düzenle'
-                        }
+            {filteredSorted.length === 0 ? (
+              <div className="notes-panel__empty notes-panel__empty--compact">
+                <span className="notes-panel__empty-icon">
+                  <Search size={20} aria-hidden="true" />
+                </span>
+                <h3>Eşleşen kayıt yok</h3>
+                <p>Filtreleri değiştirip yeniden dene.</p>
+              </div>
+            ) : (
+              groups.map((group) => (
+                <section
+                  className="notes-group"
+                  key={`${group.isPage ? 'p' : 'c'}-${group.key}`}
+                >
+                  <h3 className="notes-group__title">{group.label}</h3>
+                  {group.items.map((annotation) => {
+                    const color = getAnnotationColor(annotation.color);
+                    const focused = focusedId === annotation.id;
+                    return (
+                      <article
+                        key={annotation.id}
+                        className={`note-card note-card--${annotation.kind} ${
+                          focused ? 'is-focused' : ''
+                        }`}
+                        data-note-id={annotation.id}
+                        style={{ '--annotation-color': color.value } as CSSProperties}
                       >
-                        <Pencil size={14} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="note-card__action note-card__action--danger"
-                        onClick={() => setPendingDelete(annotation)}
-                        aria-label={`${annotation.text.slice(0, 50)} kaydını sil`}
-                        title={annotation.kind === 'note' ? 'Notu sil' : 'Vurguyu kaldır'}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </section>
-          ))
+                        <button
+                          type="button"
+                          className="note-card__main"
+                          onClick={() => onJump(annotation)}
+                          title="Konuma git"
+                        >
+                          <span className="note-card__meta">
+                            <span className="note-card__kind">
+                              {annotation.kind === 'note' ? (
+                                <>
+                                  <StickyNote size={12} aria-hidden="true" />
+                                  Not
+                                </>
+                              ) : (
+                                <>
+                                  <Highlighter size={12} aria-hidden="true" />
+                                  Vurgu
+                                </>
+                              )}
+                            </span>
+                            <span className="note-card__dot" aria-hidden="true" />
+                          </span>
+                          <span className="note-card__quote">{annotation.text}</span>
+                          {annotation.kind === 'note' && annotation.note && (
+                            <span className="note-card__note">{annotation.note}</span>
+                          )}
+                        </button>
+
+                        <div className="note-card__actions">
+                          <button
+                            type="button"
+                            className="note-card__action"
+                            onClick={() => {
+                              setEditError(null);
+                              setEditing(annotation);
+                            }}
+                            aria-label={`${annotation.text.slice(0, 50)} kaydını düzenle`}
+                            title={
+                              annotation.kind === 'note'
+                                ? 'Notu düzenle'
+                                : 'Vurguyu düzenle'
+                            }
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="note-card__action note-card__action--danger"
+                            onClick={() => setPendingDelete(annotation)}
+                            aria-label={`${annotation.text.slice(0, 50)} kaydını sil`}
+                            title={
+                              annotation.kind === 'note' ? 'Notu sil' : 'Vurguyu kaldır'
+                            }
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              ))
+            )}
+          </>
         )}
       </div>
 

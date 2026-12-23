@@ -501,11 +501,6 @@ export function NotesPanel({
         excerpt={quoteTarget?.text ?? ''}
         bookTitle={bookTitle}
         bookAuthor={bookAuthor}
-        locationLabel={
-          quoteTarget && locationLabel(quoteTarget) !== bookTitle
-            ? locationLabel(quoteTarget)
-            : ''
-        }
         onClose={() => setQuoteTarget(null)}
       />
 

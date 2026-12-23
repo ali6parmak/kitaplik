@@ -18,7 +18,6 @@ interface QuoteCardDialogProps {
   excerpt: string;
   bookTitle: string;
   bookAuthor?: string;
-  locationLabel?: string;
   onClose: () => void;
 }
 
@@ -51,7 +50,6 @@ function drawQuoteCard(
     excerpt: string;
     bookTitle: string;
     bookAuthor: string;
-    locationLabel: string;
     styleId: QuoteCardStyleId;
   },
 ): void {
@@ -172,30 +170,6 @@ function drawQuoteCard(
     authorLines.forEach((line, index) => {
       ctx.fillText(line, padding, cursorTop + index * 36);
     });
-    cursorTop += authorLines.length * 36 + 4;
-  }
-
-  const location = input.locationLabel.trim();
-  const sameAsTitle =
-    location.toLocaleLowerCase('tr-TR') ===
-    input.bookTitle.trim().toLocaleLowerCase('tr-TR');
-  if (location && !sameAsTitle) {
-    const locationMeasure: QuoteCardMeasure = (text, fontSize) => {
-      ctx.font = `600 ${fontSize}px "Manrope Variable", system-ui, sans-serif`;
-      return ctx.measureText(text).width;
-    };
-    const locationLines = fitWrappedText(
-      location.toLocaleUpperCase('tr-TR'),
-      contentWidth,
-      1,
-      locationMeasure,
-      20,
-    );
-    ctx.font = '600 20px "Manrope Variable", system-ui, sans-serif';
-    ctx.fillStyle = style.accent;
-    locationLines.forEach((line, index) => {
-      ctx.fillText(line, padding, cursorTop + index * 28);
-    });
   }
 
   ctx.textAlign = 'center';
@@ -210,7 +184,6 @@ export function QuoteCardDialog({
   excerpt,
   bookTitle,
   bookAuthor = '',
-  locationLabel = '',
   onClose,
 }: QuoteCardDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -253,7 +226,6 @@ export function QuoteCardDialog({
           excerpt,
           bookTitle,
           bookAuthor,
-          locationLabel,
           styleId,
         });
         if (!cancelled) setReady(true);
@@ -264,7 +236,7 @@ export function QuoteCardDialog({
     return () => {
       cancelled = true;
     };
-  }, [bookAuthor, bookTitle, excerpt, locationLabel, open, styleId]);
+  }, [bookAuthor, bookTitle, excerpt, open, styleId]);
 
   const canvasBlob = async (): Promise<Blob> => {
     const canvas = canvasRef.current;

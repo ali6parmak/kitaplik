@@ -405,8 +405,7 @@ The screenshots use temporary demo data.
   action, and the text-selection toolbar in PDFs and reflowable books has an
   **Alıntı** action for creating a card directly from the current selection
   without saving a note or highlight. Both open a dialog with a live
-  1080 × 1350 preview of the selected excerpt, its book title and author, and
-  the page/chapter when it is useful.
+  1080 × 1350 preview of the selected excerpt with its book title and author.
 - Four card styles are available: **Krem**, **Gece**, **Sakura** and **Orman**.
   Long excerpts are whitespace-normalised, bounded and fitted with a smaller
   quote size; the card layout includes a quote mark, an attribution rule and a

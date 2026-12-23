@@ -521,10 +521,7 @@ export function PdfReader({
   const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
-  const [quoteTarget, setQuoteTarget] = useState<{
-    text: string;
-    locationLabel: string;
-  } | null>(null);
+  const [quoteText, setQuoteText] = useState<string | null>(null);
   const [annotationBusy, setAnnotationBusy] = useState(false);
 
   const { theme } = useAppTheme();
@@ -1004,10 +1001,7 @@ export function PdfReader({
 
   const openQuoteCard = () => {
     if (!selectionTarget) return;
-    setQuoteTarget({
-      text: selectionTarget.text,
-      locationLabel: `Sayfa ${selectionTarget.pageNumber}`,
-    });
+    setQuoteText(selectionTarget.text);
     setSelectionTarget(null);
     window.getSelection()?.removeAllRanges();
   };
@@ -1497,12 +1491,11 @@ export function PdfReader({
       />
 
       <QuoteCardDialog
-        open={Boolean(quoteTarget)}
-        excerpt={quoteTarget?.text ?? ''}
+        open={quoteText !== null}
+        excerpt={quoteText ?? ''}
         bookTitle={book.title}
         bookAuthor={book.author}
-        locationLabel={quoteTarget?.locationLabel ?? ''}
-        onClose={() => setQuoteTarget(null)}
+        onClose={() => setQuoteText(null)}
       />
 
       {ready && (

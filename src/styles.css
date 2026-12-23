@@ -5967,6 +5967,34 @@ dialog.modal.theme-dialog-modal {
   box-shadow: 0 0 42px rgba(255, 214, 142, 0.68);
 }
 
+.theme-sunset-scene.is-animated .theme-sunset-sun__halo {
+  animation: themeSunsetHalo 6s ease-in-out infinite alternate;
+}
+
+.theme-sunset-scene.is-animated .theme-sunset-sun__disc {
+  animation: themeSunsetSunPulse 5s ease-in-out infinite alternate;
+}
+
+@keyframes themeSunsetHalo {
+  from {
+    opacity: 0.82;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes themeSunsetSunPulse {
+  from {
+    box-shadow: 0 0 34px rgba(255, 214, 142, 0.55);
+  }
+  to {
+    box-shadow: 0 0 58px rgba(255, 226, 165, 0.92);
+  }
+}
+
 .theme-sunset-birds {
   position: absolute;
   top: 37%;
@@ -6022,6 +6050,66 @@ dialog.modal.theme-dialog-modal {
   );
 }
 
+.theme-sunset-sea::before,
+.theme-sunset-sea::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.theme-sunset-sea::before {
+  top: -36px;
+  bottom: -36px;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 13px,
+    rgba(255, 224, 174, 0.12) 13px 15px,
+    transparent 15px 32px
+  );
+  opacity: 0.55;
+}
+
+.theme-sunset-sea::after {
+  top: -72px;
+  bottom: -72px;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 27px,
+    rgba(255, 206, 146, 0.08) 27px 31px,
+    transparent 31px 64px
+  );
+  opacity: 0.7;
+}
+
+.theme-sunset-scene.is-animated .theme-sunset-sea::before {
+  animation: themeSunsetShimmer 11s linear infinite;
+}
+
+.theme-sunset-scene.is-animated .theme-sunset-sea::after {
+  animation: themeSunsetShimmerWide 19s linear infinite reverse;
+}
+
+@keyframes themeSunsetShimmer {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(32px);
+  }
+}
+
+@keyframes themeSunsetShimmerWide {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(64px);
+  }
+}
+
 .theme-sunset-reflection {
   position: absolute;
   top: 0;
@@ -6045,12 +6133,52 @@ dialog.modal.theme-dialog-modal {
   opacity: 0.65;
 }
 
+.theme-sunset-scene.is-animated .theme-sunset-reflection {
+  animation: themeSunsetReflection 4.6s ease-in-out infinite;
+}
+
+@keyframes themeSunsetReflection {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: translateX(-50%) scaleX(0.94);
+  }
+  50% {
+    opacity: 0.86;
+    transform: translateX(-50%) scaleX(1.07);
+  }
+}
+
 .theme-sunset-waves {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: -28px;
+  bottom: 0;
+  left: -28px;
   display: block;
-  width: 100%;
+  width: auto;
   height: 100%;
+  pointer-events: none;
+}
+
+.theme-sunset-swell {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.theme-sunset-scene.is-animated .theme-sunset-swell {
+  animation: themeSunsetSwell var(--swell-duration, 8s) ease-in-out
+    var(--swell-delay, 0s) infinite alternate;
+  will-change: transform;
+}
+
+@keyframes themeSunsetSwell {
+  from {
+    transform: translate(-7px, -2px);
+  }
+  to {
+    transform: translate(7px, 2px);
+  }
 }
 
 .theme-sunset-shore {

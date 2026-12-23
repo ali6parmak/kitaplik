@@ -747,9 +747,12 @@ export function AutumnScene() {
   );
 }
 
-export function SunsetScene() {
+export function SunsetScene({ motionEnabled }: { motionEnabled: boolean }) {
   return (
-    <div className="theme-sunset-scene" aria-hidden="true">
+    <div
+      className={`theme-sunset-scene ${motionEnabled ? 'is-animated' : ''}`}
+      aria-hidden="true"
+    >
       <div className="theme-sunset-sky" />
       <div className="theme-sunset-sun">
         <span className="theme-sunset-sun__halo" />
@@ -811,15 +814,43 @@ export function SunsetScene() {
           focusable="false"
         >
           <g fill="none" stroke="#ffd9a8" strokeWidth="1.6" opacity="0.22">
-            <path d="M0 26 C180 18 300 32 480 24 C660 16 800 30 960 22 C1120 14 1280 28 1440 20" />
-            <path d="M0 68 C200 60 340 76 540 64 C760 52 920 72 1120 60 C1260 52 1360 62 1440 56" />
-            <path d="M0 112 C180 104 330 120 520 108 C720 96 900 118 1100 104 C1240 96 1350 108 1440 100" />
-            <path d="M0 154 C220 146 380 162 580 150 C800 138 960 158 1160 146 C1300 138 1380 146 1440 140" />
+            <path
+              className="theme-sunset-swell"
+              style={{ '--swell-duration': '8.5s', '--swell-delay': '-2s' } as CSSProperties}
+              d="M0 26 C180 18 300 32 480 24 C660 16 800 30 960 22 C1120 14 1280 28 1440 20"
+            />
+            <path
+              className="theme-sunset-swell"
+              style={{ '--swell-duration': '7.2s', '--swell-delay': '-4.5s' } as CSSProperties}
+              d="M0 68 C200 60 340 76 540 64 C760 52 920 72 1120 60 C1260 52 1360 62 1440 56"
+            />
+            <path
+              className="theme-sunset-swell"
+              style={{ '--swell-duration': '9.4s', '--swell-delay': '-1s' } as CSSProperties}
+              d="M0 112 C180 104 330 120 520 108 C720 96 900 118 1100 104 C1240 96 1350 108 1440 100"
+            />
+            <path
+              className="theme-sunset-swell"
+              style={{ '--swell-duration': '8s', '--swell-delay': '-3.5s' } as CSSProperties}
+              d="M0 154 C220 146 380 162 580 150 C800 138 960 158 1160 146 C1300 138 1380 146 1440 140"
+            />
           </g>
           <g fill="none" stroke="#9fb3db" strokeWidth="1.3" opacity="0.12">
-            <path d="M120 46 C300 38 420 50 620 42 C820 34 980 48 1180 40" />
-            <path d="M80 90 C260 82 440 98 640 86 C860 74 1020 92 1260 82" />
-            <path d="M160 132 C340 124 520 140 720 128 C920 116 1080 134 1320 124" />
+            <path
+              className="theme-sunset-swell"
+              style={{ '--swell-duration': '10.5s', '--swell-delay': '-5s' } as CSSProperties}
+              d="M120 46 C300 38 420 50 620 42 C820 34 980 48 1180 40"
+            />
+            <path
+              className="theme-sunset-swell"
+              style={{ '--swell-duration': '7.8s', '--swell-delay': '-2.5s' } as CSSProperties}
+              d="M80 90 C260 82 440 98 640 86 C860 74 1020 92 1260 82"
+            />
+            <path
+              className="theme-sunset-swell"
+              style={{ '--swell-duration': '9s', '--swell-delay': '-6s' } as CSSProperties}
+              d="M160 132 C340 124 520 140 720 128 C920 116 1080 134 1320 124"
+            />
           </g>
         </svg>
       </div>
@@ -1128,7 +1159,7 @@ export function ThemeSceneryView({
     case 'autumn':
       return <AutumnScene />;
     case 'sunset':
-      return <SunsetScene />;
+      return <SunsetScene motionEnabled={motionEnabled} />;
     case 'spring':
       return <SpringScene />;
     case 'under-sky':

@@ -72,7 +72,14 @@ export type ThemeTokens = Record<ThemeTokenName, string>;
 
 export interface ThemeEffect {
   /** Renderers in ThemeAtmosphere. */
-  type: 'petals' | 'rain' | 'snow' | 'shooting-stars' | 'leaves' | 'dandelions';
+  type:
+    | 'petals'
+    | 'rain'
+    | 'snow'
+    | 'shooting-stars'
+    | 'leaves'
+    | 'dandelions'
+    | 'sunset-glints';
   label: string;
   description: string;
   /** Number of particles/stars. */
@@ -639,7 +646,15 @@ export const APP_THEMES: AppTheme[] = [
       '--reader-elevated-background': 'rgba(54, 34, 52, 0.86)',
     },
     scenery: 'sunset',
-    effect: null,
+    effect: {
+      type: 'sunset-glints',
+      label: 'Deniz ve güneş ışığı',
+      description: 'Dalgalar kıyıya vursun, güneş ışığı suda titresin.',
+      density: 20,
+      speed: 1,
+      opacity: 0.65,
+      colors: ['#ffd79c', '#ffbe83', '#ffe9bd', '#f5a36d'],
+    },
   },
   {
     id: 'spring',

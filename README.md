@@ -128,7 +128,10 @@ The screenshots use temporary demo data.
     drifting upward on the breeze.
   - **Günbatımı** — a dark dusk palette framing a landscape with a glowing sun
     sinking into the sea, mountain silhouettes on both sides, wave glints and a
-    shimmering reflection on the water. It has no background animation.
+    shimmering reflection on the water. The waves gently drift and bob, the
+    sun's halo breathes and its reflection flickers on the sea; the **Arka plan
+    animasyonu** switch pauses this movement while keeping the landscape
+    visible.
   - **Bahar** — a fresh green palette with rolling grassy hills, a leafy tree, a
     blossoming tree, wild flowers along the bottom and a light drift of blossom
     petals.
@@ -739,8 +742,9 @@ private.
   `colorScheme`, an optional effect and an optional static scenery. `ThemeProvider`
   applies those tokens to the root element, remembers the selection and exposes
   the current theme. `ThemeAtmosphere` renders the selected effect particles
-  (`petals`, `rain`, `snow`, `shooting-stars`, `leaves` or `dandelions`) and,
-  when a theme names a scenery, its illustrated landscape: one large sakura tree
+  (`petals`, `rain`, `snow`, `shooting-stars`, `leaves` or `dandelions`) — or,
+  for `sunset-glints`, starts the waves and sun shimmer in the sunset scene —
+  and, when a theme names a scenery, its illustrated landscape: one large sakura tree
   on a hill, autumn trees around a footpath, a sunset over the sea and
   mountains, spring hills with flowers, winter pines behind snowdrifts, the
   summer sun and dandelion field, or the two night groves with their young

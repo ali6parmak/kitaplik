@@ -22,7 +22,8 @@ type AtmosphereScene =
   | { kind: 'snow'; particles: Particle[] }
   | { kind: 'shooting-stars'; stars: StarParticle[]; shooters: ShootingStarParticle[] }
   | { kind: 'leaves'; particles: Particle[] }
-  | { kind: 'dandelions'; particles: Particle[] };
+  | { kind: 'dandelions'; particles: Particle[] }
+  | { kind: 'sunset-glints' };
 
 function randomBetween(min: number, max: number): number {
   return min + Math.random() * (max - min);
@@ -841,6 +842,8 @@ function SnowLandscape() {
 }
 
 function EffectParticles({ scene }: { scene: AtmosphereScene }) {
+  if (scene.kind === 'sunset-glints') return null;
+
   if (scene.kind === 'petals') {
     return (
       <>
@@ -1014,6 +1017,8 @@ export function ThemeAtmosphere() {
         return { kind: 'leaves', particles: buildLeaves(effect) };
       case 'dandelions':
         return { kind: 'dandelions', particles: buildDandelions(effect) };
+      case 'sunset-glints':
+        return { kind: 'sunset-glints' };
     }
   }, [effect]);
 

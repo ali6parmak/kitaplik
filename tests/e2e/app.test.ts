@@ -727,9 +727,53 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       await openThemeDialog();
       assert.equal(
         await page.locator('dialog[open]').getByRole('switch').count(),
-        0,
+        1,
       );
       await closeThemeDialog();
+      await waitForValue(
+        async () =>
+          (await page.locator('.theme-sunset-scene.is-animated').count()) === 1 &&
+          (await page
+            .locator('.theme-sunset-reflection')
+            .evaluate((element) => getComputedStyle(element).animationName)) ===
+            'themeSunsetReflection' &&
+          (await page
+            .locator('.theme-sunset-swell')
+            .first()
+            .evaluate((element) => getComputedStyle(element).animationName)) ===
+            'themeSunsetSwell',
+        'günbatımı dalga ve ışık animasyonlarının çalışması',
+      );
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () =>
+          (await page.locator('.theme-sunset-scene.is-animated').count()) === 0 &&
+          (await page
+            .locator('.theme-sunset-reflection')
+            .evaluate((element) => getComputedStyle(element).animationName)) ===
+            'none' &&
+          (await page
+            .locator('.theme-sunset-swell')
+            .first()
+            .evaluate((element) => getComputedStyle(element).animationName)) ===
+            'none',
+        'günbatımı animasyonlarının kapatılması',
+      );
+      assert.equal(await page.locator('.theme-sunset-scene').count(), 1);
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () =>
+          (await page
+            .locator('.theme-sunset-swell')
+            .first()
+            .evaluate((element) => getComputedStyle(element).animationName)) ===
+          'themeSunsetSwell',
+        'günbatımı animasyonlarının yeniden açılması',
+      );
 
       await chooseTheme('Bahar', 'spring');
       await waitForValue(

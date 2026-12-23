@@ -510,7 +510,7 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       await page.locator('.search-field__clear').click();
     });
 
-    await t.test('temalar: kış ve yaz manzara katmanları', async () => {
+    await t.test('temalar: kış, sakura ve yaz manzara katmanları', async () => {
       await page.goto(base, { waitUntil: 'networkidle' });
       await page.waitForSelector('.shelf-book');
 
@@ -557,6 +557,22 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           }).length;
           return { count: plants.length, outside };
         });
+      const visibleTreeBounds = async (selector: string) =>
+        await page.evaluate((treeSelector) => {
+          const trees = Array.from(
+            document.querySelectorAll(treeSelector),
+          ).filter((element) => getComputedStyle(element).display !== 'none');
+          const clipped = trees.filter((element) => {
+            const rect = element.getBoundingClientRect();
+            return (
+              rect.left < -0.5 ||
+              rect.right > window.innerWidth + 0.5 ||
+              rect.top < -0.5 ||
+              rect.bottom > window.innerHeight + 0.5
+            );
+          }).length;
+          return { count: trees.length, clipped };
+        }, selector);
 
       await chooseTheme('Kış', 'winter');
       await waitForValue(
@@ -566,6 +582,17 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       await waitForValue(
         async () => (await page.locator('.theme-snowflake').count()) > 0,
         'kar tanelerinin görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-winter-forest').count()) === 1,
+        'kış ağaçlarının görünmesi',
+      );
+      await waitForValue(
+        async () => {
+          const info = await visibleTreeBounds('.theme-winter-tree');
+          return info.count >= 10 && info.clipped === 0;
+        },
+        'kış ağaçlarının geniş ekranda tam görünmesi',
       );
       assert.equal(
         await page.evaluate(() =>
@@ -584,6 +611,7 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         'kar tanelerinin kapatılması',
       );
       assert.equal(await page.locator('.theme-snow-landscape').count(), 1);
+      assert.equal(await page.locator('.theme-winter-forest').count(), 1);
 
       await openThemeDialog();
       await page.getByRole('switch').click();
@@ -591,6 +619,68 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       await waitForValue(
         async () => (await page.locator('.theme-snowflake').count()) > 0,
         'kar tanelerinin yeniden açılması',
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await waitForValue(
+        async () => {
+          const info = await visibleTreeBounds('.theme-winter-tree');
+          return info.count >= 4 && info.clipped === 0;
+        },
+        'kış ağaçlarının dar ekranda tam görünmesi',
+      );
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await waitForValue(
+        async () => {
+          const info = await visibleTreeBounds('.theme-winter-tree');
+          return info.count >= 10 && info.clipped === 0;
+        },
+        'kış ağaçlarının geniş görünüme dönmesi',
+      );
+
+      await chooseTheme('Sakura', 'sakura');
+      await waitForValue(
+        async () => (await page.locator('.theme-sakura-forest').count()) === 1,
+        'sakura ağaçlarının görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-sakura-ground').count()) === 1,
+        'sakura zemininin görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-petal').count()) > 0,
+        'sakura yapraklarının görünmesi',
+      );
+      await waitForValue(
+        async () => {
+          const info = await visibleTreeBounds('.theme-sakura-tree');
+          return info.count >= 8 && info.clipped === 0;
+        },
+        'sakura ağaçlarının geniş ekranda tam görünmesi',
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await waitForValue(
+        async () => {
+          const info = await visibleTreeBounds('.theme-sakura-tree');
+          return info.count >= 4 && info.clipped === 0;
+        },
+        'sakura ağaçlarının dar ekranda tam görünmesi',
+      );
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () => (await page.locator('.theme-petal').count()) === 0,
+        'sakura yapraklarının kapatılması',
+      );
+      assert.equal(await page.locator('.theme-sakura-forest').count(), 1);
+      assert.equal(await page.locator('.theme-sakura-ground').count(), 1);
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () => (await page.locator('.theme-petal').count()) > 0,
+        'sakura yapraklarının yeniden açılması',
       );
 
       await chooseTheme('Yaz', 'summer');

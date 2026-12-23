@@ -17,9 +17,9 @@ The screenshots use temporary demo data.
 | --- | --- |
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
 | **Sakura theme** | **Rain theme** |
-| ![Sakura theme](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
+| ![Sakura theme with blossom trees](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
 | **Catppuccin Mocha theme** | **Kış theme** |
-| ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Kış theme with falling snow and snowdrifts](docs/screenshots/theme-winter.png) |
+| ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Kış theme with snow-laden pines and snowdrifts](docs/screenshots/theme-winter.png) |
 | **Yıldızlı Gece theme** | **Sonbahar theme** |
 | ![Yıldızlı Gece theme with stars and a shooting star](docs/screenshots/theme-starry-night.png) | ![Sonbahar theme with falling autumn leaves](docs/screenshots/theme-autumn.png) |
 | **Yaz theme** | **Choosing a theme** |
@@ -103,7 +103,8 @@ The screenshots use temporary demo data.
   is remembered in this browser:
   - **Klasik** — the original warm paper, forest green and brass palette; no
     background animation.
-  - **Sakura** — a soft pink and plum palette with slow-falling sakura petals. Its
+  - **Sakura** — a soft pink and plum palette with slow-falling sakura petals,
+    blossom trees rising along the bottom and a pale, petal-strewn ground. Its
     tagline, *“Saniyede beş santimetre”*, is a small nod to *5 Centimeters per
     Second*.
   - **Yağmur** — a darker storm-blue palette with fine rain streaks behind the
@@ -113,7 +114,7 @@ The screenshots use temporary demo data.
     peach, yellow and teal accents. It has no background animation.
   - **Kış** — an icy-blue sky fading to snowy white at the horizon, with white
     snowflakes drifting down and soft snowdrifts settling along the bottom of
-    the screen.
+    the screen, backed by snow-laden pines.
   - **Yıldızlı Gece** — a deep midnight-navy palette with twinkling stars and
     occasional shooting stars crossing the sky.
   - **Sonbahar** — a warm ochre, cream and rust palette with rust, amber and
@@ -725,9 +726,10 @@ private.
   colours is all data. A new kind of effect needs a renderer in
   `ThemeAtmosphere` and a new `type` on `ThemeEffect` (the built-in renderers are
   `petals`, `rain`, `snow`, `shooting-stars`, `leaves` and `dandelions`). The
-  `snow` and `dandelions` renderers also draw a static landscape (snowdrifts, or
-  a sun and dandelion field) that stays visible when the motion switch is off,
-  so the theme still reads as winter or summer without animation. Book
+  `petals`, `snow` and `dandelions` renderers also draw static scenery (sakura
+  trees and a petal-strewn ground, snow-laden pines behind snowdrifts, or a sun
+  and dandelion field) that stays visible when the motion switch is off, so the
+  theme still reads as itself without animation. Book
   covers and the exported print document keep their own colours regardless of
   the app theme; PDF pages keep their original white paper unless **Görünüm**
   is set to **Temaya uyumlu**, **Sepya** or **Gece**.

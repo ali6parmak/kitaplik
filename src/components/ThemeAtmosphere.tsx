@@ -485,6 +485,325 @@ function DandelionField() {
   );
 }
 
+interface TreePlacement {
+  height: number;
+  variant: number;
+  flip: boolean;
+}
+
+interface WinterTreeColors {
+  foliage: string;
+  foliageShade: string;
+  snow: string;
+  snowShade: string;
+  trunk: string;
+}
+
+const WINTER_NEAR_COLORS: WinterTreeColors = {
+  foliage: '#3f6c82',
+  foliageShade: '#315a6f',
+  snow: '#ffffff',
+  snowShade: '#e2f0f9',
+  trunk: '#4e6573',
+};
+
+const WINTER_FAR_COLORS: WinterTreeColors = {
+  foliage: '#7398ad',
+  foliageShade: '#668ca1',
+  snow: '#f4fbff',
+  snowShade: '#e3f2fb',
+  trunk: '#7a919f',
+};
+
+const WINTER_NEAR_TREES: readonly TreePlacement[] = [
+  { height: 72, variant: 0, flip: false },
+  { height: 88, variant: 2, flip: true },
+  { height: 100, variant: 1, flip: false },
+  { height: 82, variant: 0, flip: true },
+  { height: 68, variant: 2, flip: false },
+];
+
+const WINTER_FAR_TREES: readonly TreePlacement[] = [
+  { height: 54, variant: 1, flip: false },
+  { height: 66, variant: 0, flip: true },
+  { height: 60, variant: 2, flip: false },
+  { height: 72, variant: 1, flip: true },
+  { height: 58, variant: 0, flip: false },
+  { height: 64, variant: 2, flip: true },
+  { height: 52, variant: 1, flip: false },
+];
+
+function WinterPine({
+  colors,
+  variant,
+  flip,
+}: {
+  colors: WinterTreeColors;
+  variant: number;
+  flip: boolean;
+}) {
+  const widthScale = [1, 0.9, 1.1][Math.abs(variant) % 3] ?? 1;
+  return (
+    <svg viewBox="0 0 140 240" preserveAspectRatio="xMidYMax meet" focusable="false">
+      <g transform={flip ? 'translate(140 0) scale(-1 1)' : undefined}>
+        <rect x="63" y="188" width="14" height="52" rx="5" fill={colors.trunk} />
+        <g
+          transform={`translate(70 0) scale(${widthScale} 1) translate(-70 0)`}
+        >
+          <g fill={colors.foliage}>
+            <path d="M70 8 L100 72 L40 72 Z" />
+            <path d="M70 48 L114 126 L26 126 Z" />
+            <path d="M70 96 L126 180 L14 180 Z" />
+            <path d="M70 142 L136 224 L4 224 Z" />
+          </g>
+          <g fill={colors.foliageShade} opacity="0.55">
+            <path d="M70 48 L114 126 L70 126 Z" />
+            <path d="M70 96 L126 180 L70 180 Z" />
+            <path d="M70 142 L136 224 L70 224 Z" />
+          </g>
+          <g fill={colors.snowShade}>
+            <path d="M70 8 L98 60 C90 54 84 58 78 51 C73 55 66 50 60 57 C54 53 48 59 42 66 Z" />
+            <path d="M70 48 L111 110 C103 103 96 107 88 99 C81 103 73 97 66 105 C58 101 50 107 30 116 Z" />
+            <path d="M70 96 L123 162 C114 154 105 159 97 150 C88 155 78 147 69 157 C58 151 46 157 18 170 Z" />
+          </g>
+          <g fill={colors.snow}>
+            <path d="M70 8 L94 51 C88 46 83 49 78 43 C73 47 67 42 62 49 C57 45 52 51 47 56 Z" />
+            <path d="M70 48 L106 100 C100 94 94 98 88 90 C82 95 75 89 68 97 C62 93 55 99 36 108 Z" />
+            <path d="M70 96 L118 151 C111 144 104 148 97 139 C90 144 81 137 73 146 C63 141 52 147 24 158 Z" />
+            <path d="M70 142 L123 200 C115 193 107 197 99 189 C91 194 81 187 72 195 C62 190 53 195 41 202 Z" />
+          </g>
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+function WinterForest() {
+  return (
+    <div className="theme-winter-forest" aria-hidden="true">
+      <div className="theme-winter-row theme-winter-row--far">
+        {WINTER_FAR_TREES.map((tree, index) => (
+          <span
+            key={index}
+            className="theme-winter-tree"
+            data-winter-tree={index}
+            style={{ height: `${tree.height}%` }}
+          >
+            <WinterPine
+              colors={WINTER_FAR_COLORS}
+              variant={tree.variant}
+              flip={tree.flip}
+            />
+          </span>
+        ))}
+      </div>
+      <div className="theme-winter-row theme-winter-row--near">
+        {WINTER_NEAR_TREES.map((tree, index) => (
+          <span
+            key={index}
+            className="theme-winter-tree"
+            data-winter-tree={index}
+            style={{ height: `${tree.height}%` }}
+          >
+            <WinterPine
+              colors={WINTER_NEAR_COLORS}
+              variant={tree.variant}
+              flip={tree.flip}
+            />
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface SakuraTreeColors {
+  trunk: string;
+  blossomDeep: string;
+  blossomMid: string;
+  blossomLight: string;
+  blossomHighlight: string;
+}
+
+const SAKURA_NEAR_COLORS: SakuraTreeColors = {
+  trunk: '#6e4b54',
+  blossomDeep: '#e993ae',
+  blossomMid: '#f3b9cc',
+  blossomLight: '#fadce6',
+  blossomHighlight: '#fff2f7',
+};
+
+const SAKURA_FAR_COLORS: SakuraTreeColors = {
+  trunk: '#a18189',
+  blossomDeep: '#f0bccd',
+  blossomMid: '#f7d7e1',
+  blossomLight: '#fceaf0',
+  blossomHighlight: '#fff8fb',
+};
+
+const SAKURA_NEAR_TREES: readonly TreePlacement[] = [
+  { height: 70, variant: 0, flip: false },
+  { height: 84, variant: 1, flip: true },
+  { height: 92, variant: 2, flip: false },
+  { height: 74, variant: 0, flip: true },
+];
+
+const SAKURA_FAR_TREES: readonly TreePlacement[] = [
+  { height: 45, variant: 1, flip: false },
+  { height: 55, variant: 0, flip: true },
+  { height: 50, variant: 2, flip: false },
+  { height: 60, variant: 1, flip: true },
+  { height: 47, variant: 0, flip: false },
+  { height: 56, variant: 2, flip: true },
+];
+
+function SakuraTree({
+  colors,
+  variant,
+  flip,
+}: {
+  colors: SakuraTreeColors;
+  variant: number;
+  flip: boolean;
+}) {
+  const widthScale = [1, 0.92, 1.08][Math.abs(variant) % 3] ?? 1;
+  return (
+    <svg viewBox="0 0 240 280" preserveAspectRatio="xMidYMax meet" focusable="false">
+      <g transform={flip ? 'translate(240 0) scale(-1 1)' : undefined}>
+        <g
+          transform={`translate(120 0) scale(${widthScale} 1) translate(-120 0)`}
+        >
+          <g
+            fill="none"
+            stroke={colors.trunk}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M118 282 C116 242 121 212 118 178" strokeWidth="11" />
+            <path d="M118 206 C100 180 78 164 50 148" strokeWidth="6.5" />
+            <path d="M118 198 C138 174 164 158 194 138" strokeWidth="6" />
+            <path d="M118 174 C114 144 107 118 96 92" strokeWidth="5.5" />
+            <path d="M118 170 C134 144 154 122 176 102" strokeWidth="5" />
+            <path d="M118 186 C94 162 78 145 58 126" strokeWidth="4.6" />
+            <path d="M118 158 C130 132 140 110 146 84" strokeWidth="4.2" />
+            <path d="M117 152 C104 130 92 112 76 94" strokeWidth="4" />
+          </g>
+          <g fill={colors.blossomDeep} opacity="0.85">
+            <circle cx="58" cy="112" r="43" />
+            <circle cx="104" cy="78" r="48" />
+            <circle cx="154" cy="82" r="44" />
+            <circle cx="190" cy="118" r="42" />
+            <circle cx="126" cy="126" r="52" />
+            <circle cx="82" cy="148" r="30" />
+            <circle cx="170" cy="146" r="28" />
+          </g>
+          <g fill={colors.blossomMid} opacity="0.9">
+            <circle cx="48" cy="102" r="29" />
+            <circle cx="92" cy="62" r="34" />
+            <circle cx="142" cy="64" r="30" />
+            <circle cx="192" cy="102" r="31" />
+            <circle cx="120" cy="108" r="34" />
+            <circle cx="68" cy="140" r="22" />
+            <circle cx="164" cy="132" r="24" />
+          </g>
+          <g fill={colors.blossomLight} opacity="0.92">
+            <circle cx="42" cy="88" r="18" />
+            <circle cx="84" cy="46" r="22" />
+            <circle cx="138" cy="50" r="20" />
+            <circle cx="188" cy="86" r="20" />
+            <circle cx="114" cy="94" r="22" />
+            <circle cx="64" cy="128" r="14" />
+            <circle cx="156" cy="122" r="15" />
+          </g>
+          <g fill={colors.blossomHighlight} opacity="0.85">
+            <circle cx="36" cy="80" r="7" />
+            <circle cx="76" cy="38" r="8" />
+            <circle cx="128" cy="40" r="7" />
+            <circle cx="178" cy="76" r="7.5" />
+            <circle cx="106" cy="82" r="8" />
+            <circle cx="144" cy="116" r="6" />
+            <circle cx="70" cy="120" r="5" />
+          </g>
+          <g fill={colors.blossomLight} opacity="0.78">
+            <circle cx="22" cy="64" r="4" />
+            <circle cx="214" cy="74" r="4" />
+            <circle cx="204" cy="154" r="3.5" />
+            <circle cx="30" cy="150" r="3" />
+            <circle cx="228" cy="126" r="2.8" />
+          </g>
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+function SakuraTrees() {
+  return (
+    <div className="theme-sakura-forest" aria-hidden="true">
+      <div className="theme-sakura-row theme-sakura-row--far">
+        {SAKURA_FAR_TREES.map((tree, index) => (
+          <span
+            key={index}
+            className="theme-sakura-tree"
+            data-sakura-tree={index}
+            style={{ height: `${tree.height}%` }}
+          >
+            <SakuraTree
+              colors={SAKURA_FAR_COLORS}
+              variant={tree.variant}
+              flip={tree.flip}
+            />
+          </span>
+        ))}
+      </div>
+      <div className="theme-sakura-row theme-sakura-row--near">
+        {SAKURA_NEAR_TREES.map((tree, index) => (
+          <span
+            key={index}
+            className="theme-sakura-tree"
+            data-sakura-tree={index}
+            style={{ height: `${tree.height}%` }}
+          >
+            <SakuraTree
+              colors={SAKURA_NEAR_COLORS}
+              variant={tree.variant}
+              flip={tree.flip}
+            />
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SakuraGround() {
+  return (
+    <div className="theme-sakura-ground" aria-hidden="true">
+      <svg viewBox="0 0 1440 140" preserveAspectRatio="none" focusable="false">
+        <path
+          d="M0 72 C180 48 340 68 540 58 C760 46 920 76 1130 60 C1280 48 1370 58 1440 50 L1440 140 L0 140 Z"
+          fill="#f6d6e1"
+          opacity="0.86"
+        />
+        <path
+          d="M0 98 C220 80 390 100 620 88 C850 76 1060 104 1280 90 C1360 84 1410 88 1440 82 L1440 140 L0 140 Z"
+          fill="#fdeef3"
+          opacity="0.92"
+        />
+        <g fill="#efb0c5" opacity="0.55">
+          <ellipse cx="210" cy="112" rx="7" ry="3" transform="rotate(-18 210 112)" />
+          <ellipse cx="390" cy="92" rx="5" ry="2.2" transform="rotate(12 390 92)" />
+          <ellipse cx="580" cy="116" rx="8" ry="3" transform="rotate(-8 580 116)" />
+          <ellipse cx="770" cy="96" rx="6" ry="2.5" transform="rotate(18 770 96)" />
+          <ellipse cx="950" cy="118" rx="7" ry="3" transform="rotate(-14 950 118)" />
+          <ellipse cx="1140" cy="94" rx="5" ry="2.2" transform="rotate(10 1140 94)" />
+          <ellipse cx="1320" cy="112" rx="7" ry="3" transform="rotate(-20 1320 112)" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 function SnowLandscape() {
   return (
     <div className="theme-snow-landscape" aria-hidden="true">
@@ -549,6 +868,7 @@ export function ThemeAtmosphere() {
   if (effect.type === 'snow') {
     return (
       <div className="theme-atmosphere theme-atmosphere--snow" aria-hidden="true">
+        <WinterForest />
         <SnowLandscape />
         {motionEnabled &&
           scene?.kind === 'snow' &&
@@ -616,28 +936,32 @@ export function ThemeAtmosphere() {
     );
   }
 
-  if (!motionEnabled || !scene) return null;
-
-  if (scene.kind === 'petals') {
+  if (effect.type === 'petals') {
     return (
       <div className="theme-atmosphere theme-atmosphere--petals" aria-hidden="true">
-        {scene.particles.map((particle, index) => (
-          <span
-            key={index}
-            className="theme-petal"
-            style={{ ...particle.style, color: particle.color }}
-          >
-            <svg viewBox="0 0 24 16" fill="none">
-              <path
-                d="M2.2 8.7C4.8 3.6 11 1.2 18.2 3.5c2.3.8 3.2 2 2.7 3.8l-1.7 3.3 1.4 2.2c-2.6 2.4-6.5 3.5-10.8 3.1-4.3-.4-6.6-2.9-6.1-6.2l-1.5-1Z"
-                fill="currentColor"
-              />
-            </svg>
-          </span>
-        ))}
+        <SakuraTrees />
+        <SakuraGround />
+        {motionEnabled &&
+          scene?.kind === 'petals' &&
+          scene.particles.map((particle, index) => (
+            <span
+              key={index}
+              className="theme-petal"
+              style={{ ...particle.style, color: particle.color }}
+            >
+              <svg viewBox="0 0 24 16" fill="none">
+                <path
+                  d="M2.2 8.7C4.8 3.6 11 1.2 18.2 3.5c2.3.8 3.2 2 2.7 3.8l-1.7 3.3 1.4 2.2c-2.6 2.4-6.5 3.5-10.8 3.1-4.3-.4-6.6-2.9-6.1-6.2l-1.5-1Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </span>
+          ))}
       </div>
     );
   }
+
+  if (!motionEnabled || !scene) return null;
 
   if (scene.kind === 'rain') {
     return (

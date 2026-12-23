@@ -162,7 +162,7 @@ export const APP_THEMES: AppTheme[] = [
     effect: {
       type: 'petals',
       label: 'Sakura yaprakları',
-      description: 'Pembe taç yaprakları usulca düşsün.',
+      description: 'Pembe taç yaprakları usulca düşsün; sakura ağaçları altta salınsın.',
       density: 26,
       speed: 0.8,
       opacity: 0.85,
@@ -355,7 +355,7 @@ export const APP_THEMES: AppTheme[] = [
     effect: {
       type: 'snow',
       label: 'Kar taneleri',
-      description: 'Kar taneleri usulca süzülsün; ufukta kar biriksin.',
+      description: 'Kar taneleri usulca süzülsün; karla kaplı ağaçlar ufukta beklesin.',
       density: 60,
       speed: 0.78,
       opacity: 1,

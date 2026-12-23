@@ -36,7 +36,7 @@ import { api, errorMessage } from '../lib/api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { libraryHref } from '../lib/libraryRoutes';
 import { PdfReader, type AnnotationJumpTarget } from '../components/PdfReader';
-import { PdfAppearanceMenu } from '../components/PdfAppearanceMenu';
+import { ReaderAppearanceMenu } from '../components/ReaderAppearanceMenu';
 import { ThemePicker } from '../components/ThemePicker';
 import { NotesPanel } from '../components/NotesPanel';
 import { PdfStudyPanel } from '../components/PdfStudyPanel';
@@ -55,12 +55,17 @@ import {
   type PdfViewMode,
 } from '../lib/readerPrefs';
 import {
-  clampPdfAppearanceStrength,
-  loadPdfAppearanceSettings,
-  savePdfAppearanceMode,
-  savePdfAppearanceStrength,
-} from '../lib/pdfAppearance';
-import type { PdfAppearanceMode } from '../../shared/pdfAppearance';
+  clampReaderAppearanceStrength,
+  loadReaderAppearanceSettings,
+  loadReaderTypographySettings,
+  saveReaderAppearanceMode,
+  saveReaderAppearanceStrength,
+  saveReaderTypographySettings,
+} from '../lib/readerAppearance';
+import type {
+  ReaderAppearanceMode,
+  ReaderTypographySettings,
+} from '../../shared/readerAppearance';
 import { useToast } from '../hooks/useToast';
 
 type Status = 'loading' | 'ready' | 'error';
@@ -90,8 +95,11 @@ export default function ReaderPage() {
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
   const [viewMode, setViewMode] = useState<PdfViewMode>(() => loadPdfViewMode());
-  const [pdfAppearance, setPdfAppearance] = useState(() =>
-    loadPdfAppearanceSettings(),
+  const [appearanceSettings, setAppearanceSettings] = useState(() =>
+    loadReaderAppearanceSettings(),
+  );
+  const [typographySettings, setTypographySettings] = useState(() =>
+    loadReaderTypographySettings(),
   );
   const [annotations, setAnnotations] = useState<BookAnnotation[]>([]);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -196,15 +204,20 @@ export default function ReaderPage() {
     savePdfViewMode(mode);
   };
 
-  const changePdfAppearanceMode = useCallback((mode: PdfAppearanceMode) => {
-    setPdfAppearance((current) => ({ ...current, mode }));
-    savePdfAppearanceMode(mode);
+  const changeAppearanceMode = useCallback((mode: ReaderAppearanceMode) => {
+    setAppearanceSettings((current) => ({ ...current, mode }));
+    saveReaderAppearanceMode(mode);
   }, []);
 
-  const changePdfAppearanceStrength = useCallback((strength: number) => {
-    const next = clampPdfAppearanceStrength(strength);
-    setPdfAppearance((current) => ({ ...current, strength: next }));
-    savePdfAppearanceStrength(next);
+  const changeAppearanceStrength = useCallback((strength: number) => {
+    const next = clampReaderAppearanceStrength(strength);
+    setAppearanceSettings((current) => ({ ...current, strength: next }));
+    saveReaderAppearanceStrength(next);
+  }, []);
+
+  const changeTypography = useCallback((next: ReaderTypographySettings) => {
+    setTypographySettings(next);
+    saveReaderTypographySettings(next);
   }, []);
 
   const closePanels = useCallback(() => {
@@ -516,12 +529,15 @@ export default function ReaderPage() {
             />
           )}
           <ThemePicker variant="reader" />
-          {isPdf && (
-            <PdfAppearanceMenu
-              mode={pdfAppearance.mode}
-              strength={pdfAppearance.strength}
-              onChangeMode={changePdfAppearanceMode}
-              onChangeStrength={changePdfAppearanceStrength}
+          {(isPdf || isReflowable) && (
+            <ReaderAppearanceMenu
+              variant={isPdf ? 'pdf' : 'reflowable'}
+              mode={appearanceSettings.mode}
+              strength={isPdf ? appearanceSettings.strength : undefined}
+              typography={isReflowable ? typographySettings : undefined}
+              onChangeMode={changeAppearanceMode}
+              onChangeStrength={isPdf ? changeAppearanceStrength : undefined}
+              onChangeTypography={isReflowable ? changeTypography : undefined}
               onOpen={closePanels}
             />
           )}
@@ -614,8 +630,8 @@ export default function ReaderPage() {
             key={book.id}
             book={book}
             viewMode={viewMode}
-            appearanceMode={pdfAppearance.mode}
-            appearanceStrength={pdfAppearance.strength}
+            appearanceMode={appearanceSettings.mode}
+            appearanceStrength={appearanceSettings.strength}
             onPageCountKnown={handlePageCountKnown}
             backHref={backHref}
             annotations={annotations.filter(isPdfAnnotation)}
@@ -665,6 +681,8 @@ export default function ReaderPage() {
                 book={book}
                 document={document}
                 annotations={annotations}
+                appearance={appearanceSettings.mode}
+                typography={typographySettings}
                 jumpTarget={docJumpTarget}
                 onCreateAnnotation={createAnnotation}
                 onLocationChange={handleDocLocation}

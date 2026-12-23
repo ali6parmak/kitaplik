@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DEFAULT_READER_TYPOGRAPHY,
   NIGHT_PALETTE,
   SEPIA_PALETTE,
+  normalizeReaderTypographySettings,
   parseColorToRgb,
   recolorPdfImageData,
-  resolvePdfAppearancePalette,
-} from '../shared/pdfAppearance';
+  readerFontFamilyCss,
+  readerFontScale,
+  readerLineHeight,
+  readerMeasureWidth,
+  resolveReaderAppearanceAccents,
+  resolveReaderAppearancePalette,
+} from '../shared/readerAppearance';
 
 test('parseColorToRgb understands hex and rgb theme tokens', () => {
   assert.deepEqual(parseColorToRgb('#fff'), [255, 255, 255]);
@@ -17,8 +24,8 @@ test('parseColorToRgb understands hex and rgb theme tokens', () => {
   assert.equal(parseColorToRgb('not-a-colour'), null);
 });
 
-test('resolvePdfAppearancePalette selects fixed, theme and fallback colours', () => {
-  const sepia = resolvePdfAppearancePalette('sepia', {
+test('resolveReaderAppearancePalette selects fixed, theme and fallback colours', () => {
+  const sepia = resolveReaderAppearancePalette('sepia', {
     paper: '#ffffff',
     ink: '#000000',
   });
@@ -26,14 +33,14 @@ test('resolvePdfAppearancePalette selects fixed, theme and fallback colours', ()
   assert.equal(sepia.ink, SEPIA_PALETTE.ink);
   assert.deepEqual(sepia.paperRgb, [242, 228, 201]);
 
-  const night = resolvePdfAppearancePalette('night', {
+  const night = resolveReaderAppearancePalette('night', {
     paper: '#ffffff',
     ink: '#000000',
   });
   assert.equal(night.paper, NIGHT_PALETTE.paper);
   assert.equal(night.ink, NIGHT_PALETTE.ink);
 
-  const theme = resolvePdfAppearancePalette('theme', {
+  const theme = resolveReaderAppearancePalette('theme', {
     paper: '#182a35',
     ink: '#e7f0f4',
   });
@@ -42,7 +49,7 @@ test('resolvePdfAppearancePalette selects fixed, theme and fallback colours', ()
   assert.deepEqual(theme.paperRgb, [24, 42, 53]);
   assert.deepEqual(theme.inkRgb, [231, 240, 244]);
 
-  const fallback = resolvePdfAppearancePalette('theme', {
+  const fallback = resolveReaderAppearancePalette('theme', {
     paper: 'invalid',
     ink: 'invalid',
   });
@@ -233,5 +240,51 @@ test('recolorPdfImageData protects neutral pixels inside coloured regions', () =
   const pageIndex = (40 * width + 40) * 4;
   assert.deepEqual(Array.from(pixels.slice(pageIndex, pageIndex + 4)), [
     242, 228, 201, 255,
-  ]);
+ ]);
+});
+
+test('reader typography settings normalise invalid values to defaults', () => {
+  assert.deepEqual(normalizeReaderTypographySettings(null), DEFAULT_READER_TYPOGRAPHY);
+  assert.deepEqual(
+    normalizeReaderTypographySettings({
+      fontFamily: 'sans',
+      fontSize: 'large',
+      lineHeight: 'relaxed',
+      measure: 'wide',
+    }),
+    {
+      fontFamily: 'sans',
+      fontSize: 'large',
+      lineHeight: 'relaxed',
+      measure: 'wide',
+    },
+  );
+  assert.deepEqual(
+    normalizeReaderTypographySettings({
+      fontFamily: 'comic-sans',
+      fontSize: 'huge',
+      lineHeight: 'double',
+      measure: 'ultra',
+    }),
+    DEFAULT_READER_TYPOGRAPHY,
+  );
+});
+
+test('reader typography helpers resolve the chosen styles', () => {
+  assert.equal(readerFontFamilyCss('serif'), 'var(--font-serif)');
+  assert.equal(readerFontFamilyCss('sans'), 'var(--font-ui)');
+  assert.equal(readerFontFamilyCss('editorial'), 'var(--font-display)');
+  assert.equal(readerFontScale('small'), 0.9);
+  assert.equal(readerFontScale('xlarge'), 1.28);
+  assert.equal(readerLineHeight('compact'), 1.55);
+  assert.equal(readerLineHeight('relaxed'), 1.9);
+  assert.equal(readerMeasureWidth('narrow'), 620);
+  assert.equal(readerMeasureWidth('wide'), 940);
+});
+
+test('appearance accents are only supplied for non-theme palettes', () => {
+  assert.equal(resolveReaderAppearanceAccents('theme'), null);
+  assert.ok(resolveReaderAppearanceAccents('original')?.link);
+  assert.ok(resolveReaderAppearanceAccents('sepia')?.gold);
+  assert.ok(resolveReaderAppearanceAccents('night')?.terracotta);
 });

@@ -669,20 +669,20 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         'sepia',
       );
       assert.equal(
-        await page.evaluate(() => localStorage.getItem('kitaplik.pdfAppearance')),
+        await page.evaluate(() => localStorage.getItem('kitaplik.readerAppearance')),
         'sepia',
       );
       await page.getByRole('radio', { name: 'Yumuşak' }).click();
       assert.equal(
         await page.evaluate(() =>
-          localStorage.getItem('kitaplik.pdfAppearanceStrength'),
+          localStorage.getItem('kitaplik.readerAppearanceStrength'),
         ),
         '0.55',
       );
       await page.getByRole('radio', { name: 'Tam' }).click();
       assert.equal(
         await page.evaluate(() =>
-          localStorage.getItem('kitaplik.pdfAppearanceStrength'),
+          localStorage.getItem('kitaplik.readerAppearanceStrength'),
         ),
         '1',
       );
@@ -964,6 +964,119 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         assert.match(
           await page.locator('.reflow-content').innerText(),
           /Kitaplık belgelerini okumak/,
+        );
+
+        await page.getByRole('button', { name: /^Belge görünümü:/ }).click();
+        await page.waitForSelector('.pdf-appearance-menu');
+        await page.waitForSelector('.reader-appearance-typography');
+        assert.equal(
+          await page.locator('.reader-appearance-section__label').count(),
+          4,
+        );
+        assert.equal(
+          await page
+            .locator('.reader-appearance-section__label')
+            .first()
+            .textContent(),
+          'Yazı tipi',
+        );
+        const paperBackground = () =>
+          page
+            .locator('.reflow-paper')
+            .evaluate((element) => getComputedStyle(element).backgroundColor);
+        await page.locator('.pdf-appearance-option').filter({ hasText: 'Sepya' }).click();
+        await waitForValue(
+          async () => (await paperBackground()) === 'rgb(242, 228, 201)',
+          'Sepya belge görünümünün reflow belgesine uygulanması',
+        );
+        const fontSizeBefore = await page
+          .locator('.reflow-content')
+          .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+        const paperWidthBefore = await page
+          .locator('.reflow-paper')
+          .evaluate((element) => element.getBoundingClientRect().width);
+        await page
+          .getByRole('radiogroup', { name: 'Yazı tipi' })
+          .getByRole('radio', { name: 'Sans' })
+          .click();
+        await waitForValue(
+          async () =>
+            await page
+              .locator('.reflow-content')
+              .evaluate((element) =>
+                getComputedStyle(element).fontFamily.includes('Manrope'),
+              ),
+          'yazı tipinin değişmesi',
+        );
+        await page
+          .getByRole('radiogroup', { name: 'Yazı boyutu' })
+          .getByRole('radio', { name: 'Büyük', exact: true })
+          .click();
+        await waitForValue(
+          async () =>
+            (await page
+              .locator('.reflow-content')
+              .evaluate((element) =>
+                Number.parseFloat(getComputedStyle(element).fontSize),
+              )) > fontSizeBefore,
+          'yazı boyutunun büyümesi',
+        );
+        await page
+          .getByRole('radiogroup', { name: 'Sayfa genişliği' })
+          .getByRole('radio', { name: 'Geniş' })
+          .click();
+        await waitForValue(
+          async () =>
+            (await page
+              .locator('.reflow-paper')
+              .evaluate((element) => element.getBoundingClientRect().width)) >
+            paperWidthBefore,
+          'okuma genişliğinin artması',
+        );
+        const typography = await page.evaluate(() =>
+          JSON.parse(localStorage.getItem('kitaplik.readerTypography') ?? '{}'),
+        );
+        assert.equal(typography.fontFamily, 'sans');
+        assert.equal(typography.fontSize, 'large');
+        assert.equal(typography.measure, 'wide');
+
+        await page
+          .locator('.pdf-appearance-option')
+          .filter({ hasText: 'Temaya uyumlu' })
+          .click();
+        await waitForValue(
+          async () => (await paperBackground()) === 'rgb(255, 253, 248)',
+          'tema kâğıdının reflow belgesine uygulanması',
+        );
+        await page.locator('.pdf-appearance-option').filter({ hasText: 'Belge' }).click();
+        await waitForValue(
+          async () => (await paperBackground()) === 'rgb(255, 255, 255)',
+          'temasız belge kâğıdına dönülmesi',
+        );
+        assert.equal(
+          await page.evaluate(() => localStorage.getItem('kitaplik.readerAppearance')),
+          'original',
+        );
+        await page.getByRole('button', { name: 'Varsayılana dön' }).click();
+        await waitForValue(
+          async () => {
+            const raw = await page.evaluate(() =>
+              localStorage.getItem('kitaplik.readerTypography'),
+            );
+            const saved = JSON.parse(raw ?? '{}') as Record<string, unknown>;
+            return (
+              saved.fontFamily === 'serif' &&
+              saved.fontSize === 'normal' &&
+              saved.lineHeight === 'normal' &&
+              saved.measure === 'normal'
+            );
+          },
+          'yazı ayarlarının varsayılana dönmesi',
+        );
+        await page.keyboard.press('Escape');
+        await waitForValue(
+          async () => (await page.locator('.pdf-appearance-menu').count()) === 0,
+          'belge görünümü menüsünün kapanması',
         );
 
         const selectParagraph = async (index: number) => {

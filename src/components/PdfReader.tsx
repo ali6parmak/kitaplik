@@ -40,10 +40,10 @@ import type { BookDetail } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import { describePdfError, loadPdfJs } from '../lib/pdf';
 import {
-  resolvePdfAppearancePalette,
-  type PdfAppearanceMode,
-} from '../../shared/pdfAppearance';
-import { applyPdfAppearanceToCanvas } from '../lib/pdfAppearance';
+  resolveReaderAppearancePalette,
+  type ReaderAppearanceMode,
+} from '../../shared/readerAppearance';
+import { applyPdfAppearanceToCanvas } from '../lib/readerAppearance';
 import type { PdfViewMode } from '../lib/readerPrefs';
 import { useAppTheme } from '../hooks/useTheme';
 import { useToast } from '../hooks/useToast';
@@ -58,7 +58,7 @@ export interface AnnotationJumpTarget {
 interface PdfReaderProps {
   book: BookDetail;
   viewMode: PdfViewMode;
-  appearanceMode: PdfAppearanceMode;
+  appearanceMode: ReaderAppearanceMode;
   appearanceStrength: number;
   onPageCountKnown?: (pageCount: number) => void;
   backHref: string;
@@ -202,7 +202,7 @@ interface PdfPageViewProps {
   annotations: PdfAnnotation[];
   activeAnnotationId: string | null;
   onOpenAnnotation: (annotationId: string) => void;
-  appearanceMode: PdfAppearanceMode;
+  appearanceMode: ReaderAppearanceMode;
   appearanceStrength: number;
   pagePaper: string;
   pageInk: string;
@@ -554,7 +554,7 @@ export function PdfReader({
 
   const appearancePalette = useMemo(
     () =>
-      resolvePdfAppearancePalette(appearanceMode, {
+      resolveReaderAppearancePalette(appearanceMode, {
         paper: theme.tokens['--paper'],
         ink: theme.tokens['--ink'],
       }),

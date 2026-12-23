@@ -1,28 +1,28 @@
-export type PdfAppearanceMode = 'original' | 'theme' | 'sepia' | 'night';
+export type ReaderAppearanceMode = 'original' | 'theme' | 'sepia' | 'night';
 
-export const PDF_APPEARANCE_MODES: readonly PdfAppearanceMode[] = [
+export const READER_APPEARANCE_MODES: readonly ReaderAppearanceMode[] = [
   'original',
   'theme',
   'sepia',
   'night',
 ];
 
-export function isPdfAppearanceMode(value: unknown): value is PdfAppearanceMode {
+export function isReaderAppearanceMode(value: unknown): value is ReaderAppearanceMode {
   return (
     typeof value === 'string' &&
-    (PDF_APPEARANCE_MODES as readonly string[]).includes(value)
+    (READER_APPEARANCE_MODES as readonly string[]).includes(value)
   );
 }
 
-export const PDF_APPEARANCE_STRENGTH_OPTIONS = [
+export const READER_APPEARANCE_STRENGTH_OPTIONS = [
   { value: 0.55, label: 'Yumuşak' },
   { value: 0.8, label: 'Dengeli' },
   { value: 1, label: 'Tam' },
 ] as const;
 
-export const DEFAULT_PDF_APPEARANCE_MODE: PdfAppearanceMode = 'original';
-export const DEFAULT_PDF_APPEARANCE_STRENGTH = 1;
-export const MIN_PDF_APPEARANCE_STRENGTH = 0.35;
+export const DEFAULT_READER_APPEARANCE_MODE: ReaderAppearanceMode = 'original';
+export const DEFAULT_READER_APPEARANCE_STRENGTH = 1;
+export const MIN_READER_APPEARANCE_STRENGTH = 0.35;
 
 export const SEPIA_PALETTE = {
   paper: '#f2e4c9',
@@ -41,12 +41,12 @@ const FALLBACK_THEME_PALETTE = {
 
 export type RgbColor = [number, number, number];
 
-export interface PdfAppearanceThemeColors {
+export interface ReaderAppearanceThemeColors {
   paper: string;
   ink: string;
 }
 
-export interface PdfAppearancePalette {
+export interface ReaderAppearancePalette {
   paper: string;
   ink: string;
   paperRgb: RgbColor;
@@ -100,10 +100,10 @@ export function parseColorToRgb(value: string): RgbColor | null {
   ];
 }
 
-export function resolvePdfAppearancePalette(
-  mode: PdfAppearanceMode,
-  themeColors: PdfAppearanceThemeColors,
-): PdfAppearancePalette {
+export function resolveReaderAppearancePalette(
+  mode: ReaderAppearanceMode,
+  themeColors: ReaderAppearanceThemeColors,
+): ReaderAppearancePalette {
   let paper: string;
   let ink: string;
 
@@ -136,6 +136,156 @@ export function resolvePdfAppearancePalette(
     parseColorToRgb(ink) ?? parseColorToRgb(FALLBACK_THEME_PALETTE.ink)!;
 
   return { paper, ink, paperRgb, inkRgb };
+}
+
+export type ReaderFontFamily = 'serif' | 'sans' | 'editorial';
+export type ReaderFontSize = 'small' | 'normal' | 'large' | 'xlarge';
+export type ReaderLineHeight = 'compact' | 'normal' | 'relaxed';
+export type ReaderMeasure = 'narrow' | 'normal' | 'wide';
+
+export interface ReaderTypographySettings {
+  fontFamily: ReaderFontFamily;
+  fontSize: ReaderFontSize;
+  lineHeight: ReaderLineHeight;
+  measure: ReaderMeasure;
+}
+
+export const READER_FONT_FAMILY_OPTIONS = [
+  { value: 'serif', label: 'Serif' },
+  { value: 'sans', label: 'Sans' },
+  { value: 'editorial', label: 'Editoryal' },
+] as const satisfies readonly { value: ReaderFontFamily; label: string }[];
+
+export const READER_FONT_SIZE_OPTIONS = [
+  { value: 'small', label: 'Küçük', scale: 0.9 },
+  { value: 'normal', label: 'Normal', scale: 1 },
+  { value: 'large', label: 'Büyük', scale: 1.14 },
+  { value: 'xlarge', label: 'Çok büyük', scale: 1.28 },
+] as const satisfies readonly {
+  value: ReaderFontSize;
+  label: string;
+  scale: number;
+}[];
+
+export const READER_LINE_HEIGHT_OPTIONS = [
+  { value: 'compact', label: 'Sık', lineHeight: 1.55 },
+  { value: 'normal', label: 'Normal', lineHeight: 1.72 },
+  { value: 'relaxed', label: 'Geniş', lineHeight: 1.9 },
+] as const satisfies readonly {
+  value: ReaderLineHeight;
+  label: string;
+  lineHeight: number;
+}[];
+
+export const READER_MEASURE_OPTIONS = [
+  { value: 'narrow', label: 'Dar', width: 620 },
+  { value: 'normal', label: 'Normal', width: 780 },
+  { value: 'wide', label: 'Geniş', width: 940 },
+] as const satisfies readonly { value: ReaderMeasure; label: string; width: number }[];
+
+export const DEFAULT_READER_TYPOGRAPHY: ReaderTypographySettings = {
+  fontFamily: 'serif',
+  fontSize: 'normal',
+  lineHeight: 'normal',
+  measure: 'normal',
+};
+
+function isOptionValue<T extends string>(
+  value: unknown,
+  options: readonly { value: T }[],
+): value is T {
+  return typeof value === 'string' && options.some((option) => option.value === value);
+}
+
+export function normalizeReaderTypographySettings(
+  value: unknown,
+): ReaderTypographySettings {
+  const record =
+    value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  return {
+    fontFamily: isOptionValue(record.fontFamily, READER_FONT_FAMILY_OPTIONS)
+      ? record.fontFamily
+      : DEFAULT_READER_TYPOGRAPHY.fontFamily,
+    fontSize: isOptionValue(record.fontSize, READER_FONT_SIZE_OPTIONS)
+      ? record.fontSize
+      : DEFAULT_READER_TYPOGRAPHY.fontSize,
+    lineHeight: isOptionValue(record.lineHeight, READER_LINE_HEIGHT_OPTIONS)
+      ? record.lineHeight
+      : DEFAULT_READER_TYPOGRAPHY.lineHeight,
+    measure: isOptionValue(record.measure, READER_MEASURE_OPTIONS)
+      ? record.measure
+      : DEFAULT_READER_TYPOGRAPHY.measure,
+  };
+}
+
+export function readerFontFamilyCss(fontFamily: ReaderFontFamily): string {
+  switch (fontFamily) {
+    case 'sans':
+      return 'var(--font-ui)';
+    case 'editorial':
+      return 'var(--font-display)';
+    case 'serif':
+    default:
+      return 'var(--font-serif)';
+  }
+}
+
+export function readerFontScale(fontSize: ReaderFontSize): number {
+  return (
+    READER_FONT_SIZE_OPTIONS.find((option) => option.value === fontSize)?.scale ?? 1
+  );
+}
+
+export function readerLineHeight(lineHeight: ReaderLineHeight): number {
+  return (
+    READER_LINE_HEIGHT_OPTIONS.find((option) => option.value === lineHeight)
+      ?.lineHeight ?? 1.72
+  );
+}
+
+export function readerMeasureWidth(measure: ReaderMeasure): number {
+  return (
+    READER_MEASURE_OPTIONS.find((option) => option.value === measure)?.width ?? 780
+  );
+}
+
+export interface ReaderAppearanceAccents {
+  link: string;
+  gold: string;
+  goldSoft: string;
+  terracotta: string;
+  terracottaDeep: string;
+}
+
+const APPEARANCE_ACCENTS: Record<'original' | 'sepia' | 'night', ReaderAppearanceAccents> = {
+  original: {
+    link: '#1e5f8a',
+    gold: '#a97a35',
+    goldSoft: '#d9b982',
+    terracotta: '#a85032',
+    terracottaDeep: '#834026',
+  },
+  sepia: {
+    link: '#7a5230',
+    gold: '#8a6a3d',
+    goldSoft: '#d5b98a',
+    terracotta: '#9a5230',
+    terracottaDeep: '#743b22',
+  },
+  night: {
+    link: '#8fc7e8',
+    gold: '#d8b879',
+    goldSoft: '#e3cd9f',
+    terracotta: '#d99a75',
+    terracottaDeep: '#edb89b',
+  },
+};
+
+export function resolveReaderAppearanceAccents(
+  mode: ReaderAppearanceMode,
+): ReaderAppearanceAccents | null {
+  if (mode === 'theme') return null;
+  return APPEARANCE_ACCENTS[mode];
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {

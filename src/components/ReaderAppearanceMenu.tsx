@@ -7,12 +7,23 @@ import {
   Moon,
   Palette,
   Paintbrush,
+  RotateCcw,
 } from 'lucide-react';
 import {
-  PDF_APPEARANCE_STRENGTH_OPTIONS,
-  resolvePdfAppearancePalette,
-  type PdfAppearanceMode,
-} from '../../shared/pdfAppearance';
+  DEFAULT_READER_TYPOGRAPHY,
+  READER_APPEARANCE_STRENGTH_OPTIONS,
+  READER_FONT_FAMILY_OPTIONS,
+  READER_FONT_SIZE_OPTIONS,
+  READER_LINE_HEIGHT_OPTIONS,
+  READER_MEASURE_OPTIONS,
+  resolveReaderAppearancePalette,
+  type ReaderAppearanceMode,
+  type ReaderFontFamily,
+  type ReaderFontSize,
+  type ReaderLineHeight,
+  type ReaderMeasure,
+  type ReaderTypographySettings,
+} from '../../shared/readerAppearance';
 import { useAppTheme } from '../hooks/useTheme';
 import { useDismiss } from '../hooks/useDismiss';
 
@@ -43,21 +54,64 @@ const MODE_OPTIONS = [
   },
 ] as const;
 
-interface PdfAppearanceMenuProps {
-  mode: PdfAppearanceMode;
-  strength: number;
-  onChangeMode: (mode: PdfAppearanceMode) => void;
-  onChangeStrength: (strength: number) => void;
+interface ChoiceGroupProps<T extends string> {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}
+
+function ChoiceGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: ChoiceGroupProps<T>) {
+  return (
+    <div className="reader-appearance-section">
+      <span className="reader-appearance-section__label">{label}</span>
+      <div className="reader-appearance-choices" role="radiogroup" aria-label={label}>
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              className={`reader-appearance-choice ${active ? 'is-active' : ''}`}
+              onClick={() => onChange(option.value)}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface ReaderAppearanceMenuProps {
+  variant: 'pdf' | 'reflowable';
+  mode: ReaderAppearanceMode;
+  onChangeMode: (mode: ReaderAppearanceMode) => void;
+  strength?: number;
+  onChangeStrength?: (strength: number) => void;
+  typography?: ReaderTypographySettings;
+  onChangeTypography?: (typography: ReaderTypographySettings) => void;
   onOpen?: () => void;
 }
 
-export function PdfAppearanceMenu({
+export function ReaderAppearanceMenu({
+  variant,
   mode,
-  strength,
   onChangeMode,
+  strength = 1,
   onChangeStrength,
+  typography,
+  onChangeTypography,
   onOpen,
-}: PdfAppearanceMenuProps) {
+}: ReaderAppearanceMenuProps) {
   const { theme } = useAppTheme();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -70,17 +124,32 @@ export function PdfAppearanceMenu({
     ink: theme.tokens['--ink'],
   };
   const activeStrength =
-    PDF_APPEARANCE_STRENGTH_OPTIONS.reduce((closest, option) =>
+    READER_APPEARANCE_STRENGTH_OPTIONS.reduce((closest, option) =>
       Math.abs(option.value - strength) < Math.abs(closest.value - strength)
         ? option
         : closest,
     ).value;
+  const showStrength =
+    variant === 'pdf' && mode !== 'original' && onChangeStrength !== undefined;
+  const showTypography =
+    variant === 'reflowable' && typography !== undefined && onChangeTypography !== undefined;
+  const typographyIsDefault =
+    !typography ||
+    (typography.fontFamily === DEFAULT_READER_TYPOGRAPHY.fontFamily &&
+      typography.fontSize === DEFAULT_READER_TYPOGRAPHY.fontSize &&
+      typography.lineHeight === DEFAULT_READER_TYPOGRAPHY.lineHeight &&
+      typography.measure === DEFAULT_READER_TYPOGRAPHY.measure);
 
   const toggle = () => {
     setOpen((currentOpen) => {
       if (!currentOpen) onOpen?.();
       return !currentOpen;
     });
+  };
+
+  const updateTypography = (patch: Partial<ReaderTypographySettings>) => {
+    if (!typography || !onChangeTypography) return;
+    onChangeTypography({ ...typography, ...patch });
   };
 
   return (
@@ -113,7 +182,11 @@ export function PdfAppearanceMenu({
         >
           <div className="pdf-appearance-menu__head">
             <strong>Belge görünümü</strong>
-            <small>PDF sayfasının görünümü; dosya değişmez.</small>
+            <small>
+              {variant === 'pdf'
+                ? 'PDF sayfasının görünümü; dosya değişmez.'
+                : 'Okuma görünümü ve yazı ayarları; dosya değişmez.'}
+            </small>
           </div>
 
           <div
@@ -123,11 +196,13 @@ export function PdfAppearanceMenu({
           >
             {MODE_OPTIONS.map(({ mode: optionMode, label, description, Icon }) => {
               const active = mode === optionMode;
-              const palette = resolvePdfAppearancePalette(optionMode, themeColors);
+              const palette = resolveReaderAppearancePalette(optionMode, themeColors);
               const shownDescription =
                 optionMode === 'theme'
                   ? `${theme.name} temasının kâğıt ve yazı renkleri`
-                  : description;
+                  : optionMode === 'original' && variant === 'reflowable'
+                    ? 'Temadan bağımsız, sade beyaz sayfa'
+                    : description;
               return (
                 <button
                   key={optionMode}
@@ -168,7 +243,7 @@ export function PdfAppearanceMenu({
             })}
           </div>
 
-          {mode !== 'original' && (
+          {showStrength && onChangeStrength && (
             <div className="pdf-appearance-menu__footer">
               <span className="pdf-appearance-strength__label">Tema yoğunluğu</span>
               <div
@@ -176,7 +251,7 @@ export function PdfAppearanceMenu({
                 role="radiogroup"
                 aria-label="Tema yoğunluğu"
               >
-                {PDF_APPEARANCE_STRENGTH_OPTIONS.map((option) => {
+                {READER_APPEARANCE_STRENGTH_OPTIONS.map((option) => {
                   const active = Math.abs(option.value - activeStrength) < 0.01;
                   return (
                     <button
@@ -197,6 +272,46 @@ export function PdfAppearanceMenu({
               <p className="pdf-appearance-menu__hint">
                 Renkli görseller korunur; kâğıt ve yazı seçilen tona uyar.
               </p>
+            </div>
+          )}
+
+          {showTypography && typography && onChangeTypography && (
+            <div className="pdf-appearance-menu__footer reader-appearance-typography">
+              <ChoiceGroup<ReaderFontFamily>
+                label="Yazı tipi"
+                options={READER_FONT_FAMILY_OPTIONS}
+                value={typography.fontFamily}
+                onChange={(fontFamily) => updateTypography({ fontFamily })}
+              />
+              <ChoiceGroup<ReaderFontSize>
+                label="Yazı boyutu"
+                options={READER_FONT_SIZE_OPTIONS}
+                value={typography.fontSize}
+                onChange={(fontSize) => updateTypography({ fontSize })}
+              />
+              <ChoiceGroup<ReaderLineHeight>
+                label="Satır aralığı"
+                options={READER_LINE_HEIGHT_OPTIONS}
+                value={typography.lineHeight}
+                onChange={(lineHeight) => updateTypography({ lineHeight })}
+              />
+              <ChoiceGroup<ReaderMeasure>
+                label="Sayfa genişliği"
+                options={READER_MEASURE_OPTIONS}
+                value={typography.measure}
+                onChange={(measure) => updateTypography({ measure })}
+              />
+              <button
+                type="button"
+                className="reader-appearance-reset"
+                onClick={() =>
+                  onChangeTypography({ ...DEFAULT_READER_TYPOGRAPHY })
+                }
+                disabled={typographyIsDefault}
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+                Varsayılana dön
+              </button>
             </div>
           )}
         </div>

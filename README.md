@@ -204,8 +204,9 @@ The screenshots use temporary demo data.
     arrow keys to move between spreads.
 - **Görünüm** (document appearance) in the reader top bar is an optional visual
   treatment for PDF pages; **Belge** is the default and shows the original white
-  page. The other modes repaint the rendered page without changing its layout
-  or the file:
+  page. The same mode choice is shared with EPUB, Markdown and TXT readers,
+  where it styles the paper and ink instead of repainting pixels. The other
+  modes never change the page layout or the file:
   - **Temaya uyumlu** uses the active app theme's `--paper` and `--ink` colours,
     and updates automatically when you switch themes.
   - **Sepya** uses a warm parchment paper and dark brown ink.
@@ -262,10 +263,23 @@ The screenshots use temporary demo data.
 ### EPUB, Markdown and TXT reading
 
 - EPUB, Markdown and TXT books share a reflowable reader: chapters flow into a
-  single centered paper sheet with theme-aware typography, responsive images,
-  block quotes, lists, links, tables and code blocks. The paper and text follow
-  the selected app theme, while EPUB stylesheets and fonts are intentionally
+  single centered paper sheet with responsive images, block quotes, lists,
+  links, tables and code blocks. EPUB stylesheets and fonts are intentionally
   dropped so every book stays consistent and safe to read.
+- The shared **Görünüm** menu chooses the paper and ink independently of the
+  app theme: **Belge** gives a plain white page with dark type, **Temaya
+  uyumlu** follows the active theme's `--paper`/`--ink` (the default behavior
+  of earlier versions), **Sepya** warms the page like parchment and **Gece**
+  uses dark paper with light type. The same menu also personalises reading
+  typography:
+  - **Yazı tipi:** Serif (Lora), Sans (Manrope) or Editoryal (Fraunces).
+  - **Yazı boyutu:** Küçük, Normal, Büyük or Çok büyük.
+  - **Satır aralığı:** Sık, Normal or Geniş.
+  - **Sayfa genişliği:** Dar (620 px), Normal (780 px) or Geniş (940 px).
+  - **Varsayılana dön** resets all four typography choices. The theme mode and
+    typography are working independently: changing the app theme only affects
+    the page when **Temaya uyumlu** is selected, while typography always
+    applies.
 - **Araçlar** opens the study drawer with two tabs:
   - **İçindekiler** — EPUB 3 nav / EPUB 2 NCX entries (including nested
     sections, or the chapter list as a fallback), or Markdown headings with
@@ -507,10 +521,12 @@ kept in `backups/` when the regular snapshot interval allows.
 | `KITAPLIK_APP_URL` | API server URL | Base URL the headless exporter loads the print page from |
 
 Appearance preferences are browser-local and stored in `localStorage` under
-`kitaplik.theme` and `kitaplik.themeMotion`; the PDF document appearance mode
-and strength are stored under `kitaplik.pdfAppearance` and
-`kitaplik.pdfAppearanceStrength`. They are not part of `library.json`, which
-keeps documents and their metadata on disk. An unsaved new-book draft is kept under
+`kitaplik.theme` and `kitaplik.themeMotion`; the shared reader appearance mode
+and PDF theme strength are stored under `kitaplik.readerAppearance` and
+`kitaplik.readerAppearanceStrength` (older `kitaplik.pdfAppearance*` values are
+read once as a fallback). Reflowable typography is stored under
+`kitaplik.readerTypography`. They are not part of `library.json`, which keeps
+documents and their metadata on disk. An unsaved new-book draft is kept under
 `kitaplik.newBookDraft.v1` and removed after saving or discarding.
 
 There is no login and no encryption at rest. The server binds to localhost by
@@ -669,20 +685,23 @@ private.
   the app theme; PDF pages keep their original white paper unless **Görünüm**
   is set to **Temaya uyumlu**, **Sepya** or **Gece**.
 - Each PDF page is drawn by PDF.js exactly as before, then the rendered canvas
-  is post-processed for a chosen document appearance. `shared/pdfAppearance.ts`
+  is post-processed for a chosen document appearance. `shared/readerAppearance.ts`
   builds a tone curve from the target paper/ink colours and remaps neutral
   pixels; strongly saturated pixels are preserved, colour-dominated pages are
   skipped entirely, and a summed-area neighbourhood check protects white/dark
   text over coloured regions. The preferences live in `localStorage`, the
   renderer re-runs on theme or preference changes, and no server route or file
-  on disk changes.
+  on disk changes. Reflowable readers use the same appearance mode and palette
+  as CSS variables on their paper element; typography choices become
+  `--reflow-font-family`, `--reflow-font-scale`, `--reflow-line-height` and
+  `--reflow-measure` custom properties.
 - Cover art for written books is drawn in CSS from the title, author and one of
   six cover themes, so no image generation is needed.
 
 ### Project layout
 
 ```text
-shared/            Types, spacing defaults/ranges, annotation colours, PDF appearance tone mapping, cover themes and editor fonts
+shared/            Types, spacing defaults/ranges, annotation colours, reader appearance/typography defaults and PDF tone mapping, cover themes and editor fonts
 server/
   index.ts         Express app, routes and validation
   store.ts         JSON-backed library store, v1/v2→v3 migration, backups and format-specific serializers
@@ -698,8 +717,8 @@ server/
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, PdfReader, PdfAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, PDF appearance preferences/canvas pass, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  components/      LibraryNav, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
 tests/             Unit tests for the store, migrations, format importers, backups, sanitizer and PDF appearance mapping
@@ -781,8 +800,8 @@ tests/             Unit tests for the store, migrations, format importers, backu
   text printed over them. Grayscale photos/illustrations on text pages may
   become duotone; **Belge** or a softer **Tema yoğunluğu** keeps more of their
   original tones. CBZ/comic pages are not recoloured, and the appearance menu
-  is shown only for PDFs because EPUB, Markdown and TXT already use the active
-  theme's paper and ink.
+  is shown for PDFs and for reflowable EPUB/Markdown/TXT documents; CBZ/comic
+  pages use their own original artwork.
 - The PDF reader has no thumbnail sidebar; continuous mode lays out all pages but
   renders them lazily as they approach the viewport.
 - Writing uses automatic pagination, but page breaks are not manual yet, and

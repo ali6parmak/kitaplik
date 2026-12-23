@@ -29,6 +29,17 @@ import {
 } from '../lib/cssHighlights';
 import { formatDate, formatNumber, readingMinutes } from '../lib/format';
 import { useToast } from '../hooks/useToast';
+import { useAppTheme } from '../hooks/useTheme';
+import {
+  readerFontFamilyCss,
+  readerFontScale,
+  readerLineHeight,
+  readerMeasureWidth,
+  resolveReaderAppearanceAccents,
+  resolveReaderAppearancePalette,
+  type ReaderAppearanceMode,
+  type ReaderTypographySettings,
+} from '../../shared/readerAppearance';
 import { NoteEditorDialog } from './NoteEditorDialog';
 
 export interface ReflowJumpTarget {
@@ -67,6 +78,8 @@ interface ReflowableReaderProps {
   book: BookDetail;
   document: ReflowableDocument;
   annotations: BookAnnotation[];
+  appearance: ReaderAppearanceMode;
+  typography: ReaderTypographySettings;
   jumpTarget: ReflowJumpTarget | null;
   onCreateAnnotation: (input: DocumentAnnotationInput) => Promise<BookAnnotation>;
   onLocationChange: (location: DocLocation) => void;
@@ -156,10 +169,13 @@ export function ReflowableReader({
   book,
   document: bookDocument,
   annotations,
+  appearance,
+  typography,
   jumpTarget,
   onCreateAnnotation,
   onLocationChange,
 }: ReflowableReaderProps) {
+  const { theme } = useAppTheme();
   const { notify } = useToast();
   const containerRef = useRef<HTMLDivElement>(null);
   const restoredRef = useRef(false);
@@ -179,6 +195,38 @@ export function ReflowableReader({
     start: number;
     end: number;
   } | null>(null);
+
+  const appearanceStyle = useMemo(() => {
+    const style: Record<string, string> = {
+      '--reflow-font-family': readerFontFamilyCss(typography.fontFamily),
+      '--reflow-font-scale': String(readerFontScale(typography.fontSize)),
+      '--reflow-line-height': String(readerLineHeight(typography.lineHeight)),
+      '--reflow-measure': `${readerMeasureWidth(typography.measure)}px`,
+    };
+    if (appearance !== 'theme') {
+      const palette = resolveReaderAppearancePalette(appearance, {
+        paper: theme.tokens['--paper'],
+        ink: theme.tokens['--ink'],
+      });
+      const accents = resolveReaderAppearanceAccents(appearance);
+      if (accents) {
+        style['--paper'] = palette.paper;
+        style['--ink'] = palette.ink;
+        style['--ink-soft'] = `color-mix(in srgb, ${palette.ink} 76%, ${palette.paper})`;
+        style['--ink-faint'] = `color-mix(in srgb, ${palette.ink} 54%, ${palette.paper})`;
+        style['--line'] = `color-mix(in srgb, ${palette.ink} 15%, transparent)`;
+        style['--line-strong'] = `color-mix(in srgb, ${palette.ink} 27%, transparent)`;
+        style['--forest'] = accents.link;
+        style['--gold'] = accents.gold;
+        style['--gold-soft'] = accents.goldSoft;
+        style['--terracotta'] = accents.terracotta;
+        style['--terracotta-deep'] = accents.terracottaDeep;
+        style['--page-upper-glow'] = 'transparent';
+        style['--page-corner-tint'] = 'transparent';
+      }
+    }
+    return style as CSSProperties;
+  }, [appearance, theme, typography]);
 
   const chapters = useMemo(
     () =>
@@ -569,7 +617,11 @@ export function ReflowableReader({
 
   return (
     <div ref={containerRef} className="reflow-reader">
-      <article className="reader-paper reflow-paper">
+      <article
+        className="reader-paper reflow-paper"
+        style={appearanceStyle}
+        data-appearance={appearance}
+      >
         <header className="reader-paper__header">
           <span className="reader-paper__imprint">
             {bookFormatCoverLabel(book.format)} · {formatDate(book.createdAt)}

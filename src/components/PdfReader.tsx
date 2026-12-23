@@ -22,6 +22,7 @@ import {
   LoaderCircle,
   Maximize2,
   Minimize2,
+  Quote,
   RefreshCw,
   StickyNote,
   ZoomIn,
@@ -48,6 +49,7 @@ import type { PdfViewMode } from '../lib/readerPrefs';
 import { useAppTheme } from '../hooks/useTheme';
 import { useToast } from '../hooks/useToast';
 import { NoteEditorDialog } from './NoteEditorDialog';
+import { QuoteCardDialog } from './QuoteCardDialog';
 
 export interface AnnotationJumpTarget {
   annotationId?: string;
@@ -79,7 +81,7 @@ interface SelectionTarget {
   toolbar: { left: number; top: number };
 }
 
-const SELECTION_TOOLBAR_WIDTH = 244;
+const SELECTION_TOOLBAR_WIDTH = 328;
 const SELECTION_TOOLBAR_HEIGHT = 44;
 const SELECTION_TOOLBAR_GAP = 8;
 const SELECTION_TOOLBAR_MARGIN = 12;
@@ -519,6 +521,10 @@ export function PdfReader({
   const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [quoteTarget, setQuoteTarget] = useState<{
+    text: string;
+    locationLabel: string;
+  } | null>(null);
   const [annotationBusy, setAnnotationBusy] = useState(false);
 
   const { theme } = useAppTheme();
@@ -996,6 +1002,16 @@ export function PdfReader({
     window.getSelection()?.removeAllRanges();
   };
 
+  const openQuoteCard = () => {
+    if (!selectionTarget) return;
+    setQuoteTarget({
+      text: selectionTarget.text,
+      locationLabel: `Sayfa ${selectionTarget.pageNumber}`,
+    });
+    setSelectionTarget(null);
+    window.getSelection()?.removeAllRanges();
+  };
+
   const handleNoteSave = async (note: string, color: AnnotationColor) => {
     if (!noteTarget) return;
     setNoteBusy(true);
@@ -1442,13 +1458,27 @@ export function PdfReader({
           <span className="pdf-selection-toolbar__divider" aria-hidden="true" />
           <button
             type="button"
+            className="pdf-selection-quote"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={openQuoteCard}
+            disabled={annotationBusy}
+            aria-label="Seçili metinden alıntı kartı oluştur"
+            title="Alıntı kartı oluştur"
+          >
+            <Quote size={15} aria-hidden="true" />
+            <span className="pdf-selection-action__label">Alıntı</span>
+          </button>
+          <button
+            type="button"
             className="pdf-selection-note"
             onMouseDown={(event) => event.preventDefault()}
             onClick={openNoteComposer}
             disabled={annotationBusy}
+            aria-label="Not ekle"
+            title="Not ekle"
           >
             <StickyNote size={15} aria-hidden="true" />
-            Not ekle
+            <span className="pdf-selection-action__label">Not ekle</span>
           </button>
         </div>
       )}
@@ -1459,10 +1489,20 @@ export function PdfReader({
         excerpt={noteTarget?.text ?? ''}
         initialNote=""
         initialColor={DEFAULT_ANNOTATION_COLOR}
+        allowEmptyNote
         busy={noteBusy}
         error={noteError}
         onSave={(note, color) => void handleNoteSave(note, color)}
         onCancel={closeNoteComposer}
+      />
+
+      <QuoteCardDialog
+        open={Boolean(quoteTarget)}
+        excerpt={quoteTarget?.text ?? ''}
+        bookTitle={book.title}
+        bookAuthor={book.author}
+        locationLabel={quoteTarget?.locationLabel ?? ''}
+        onClose={() => setQuoteTarget(null)}
       />
 
       {ready && (

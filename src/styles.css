@@ -3338,7 +3338,8 @@ dialog.modal::backdrop {
   background: color-mix(in srgb, var(--reader-ink) 16%, transparent);
 }
 
-.pdf-selection-note {
+.pdf-selection-note,
+.pdf-selection-quote {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3357,14 +3358,31 @@ dialog.modal::backdrop {
     border-color 0.15s ease;
 }
 
-.pdf-selection-note:hover:not(:disabled) {
+.pdf-selection-note:hover:not(:disabled),
+.pdf-selection-quote:hover:not(:disabled) {
   background: color-mix(in srgb, var(--reader-ink) 14%, transparent);
   border-color: color-mix(in srgb, var(--reader-ink) 28%, transparent);
 }
 
-.pdf-selection-note:disabled {
+.pdf-selection-note:disabled,
+.pdf-selection-quote:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.pdf-selection-action__label {
+  display: inline;
+}
+
+@media (max-width: 420px) {
+  .pdf-selection-action__label {
+    display: none;
+  }
+
+  .pdf-selection-note,
+  .pdf-selection-quote {
+    padding: 0 8px;
+  }
 }
 
 .pdf-side {

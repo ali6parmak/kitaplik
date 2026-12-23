@@ -42,6 +42,8 @@ The screenshots use temporary demo data.
 | ![Global search dialog with book, note and text results](docs/screenshots/global-search.png) | ![Notes drawer with search, kind and colour filters](docs/screenshots/notes-filters.png) |
 | **Quote card** | **Quote card dialog** |
 | ![Cream quote card with excerpt, book title and author](docs/screenshots/quote-card.png) | ![Quote card dialog with style picker, copy and PNG download controls](docs/screenshots/quote-card-dialog.png) |
+| **Selection actions** | **Blank note** |
+| ![Text selection toolbar with highlight colours, Alıntı and Not ekle actions](docs/screenshots/selection-toolbar.png) | ![Note editor explaining that leaving the note empty saves a blank note marker](docs/screenshots/blank-note.png) |
 | **Markdown – contents and bookmarks** | **CBZ – single page** |
 | ![Markdown study drawer with headings and bookmark controls](docs/screenshots/reader-markdown-tools.png) | ![CBZ comic reader showing a single page](docs/screenshots/reader-cbz.png) |
 | **CBZ – two-page spread** | |
@@ -265,11 +267,13 @@ The screenshots use temporary demo data.
   invisible text layer over the rendered canvas. Dragging over text selects it
   and double-click selects a word without changing pages or spreads.
 - Highlights and notes: select text inside a page and a floating toolbar offering
-  four highlight colours plus **Not ekle** appears. A colour click saves a
-  highlight immediately; **Not ekle** opens a small editor for note text and
-  anchor colour. Notes get a small marker on the page. Highlight and note
-  anchors are stored as page-relative rectangles, so they stay aligned when the
-  zoom or view mode changes.
+  four highlight colours, **Alıntı** and **Not ekle** appears. A colour click
+  saves a highlight immediately without requiring note text; **Alıntı** opens a
+  quote card for the selection without saving an annotation; **Not ekle** opens
+  a small editor for note text and anchor colour. Leaving the note text empty
+  saves a blank note marker. Notes get a small marker on the page. Highlight and
+  note anchors are stored as page-relative rectangles, so they stay aligned
+  when the zoom or view mode changes.
 - The selection toolbar survives scrolling and touch-swiping: it follows the
   selected passage, pins to the top or bottom of the reader when the passage
   scrolls out of view, and clears when you click elsewhere, press `Escape`,
@@ -332,12 +336,14 @@ The screenshots use temporary demo data.
     the nearest heading above the reading line. Bookmarks list their heading
     and chapter number, can be jumped to, and can be removed. They are stored in
     `library.json` as chapter index, character offset and label.
-- Text selection shows the same four-colour floating toolbar as PDFs, with
-  **Not ekle** for writing a note. Highlights and notes are stored as chapter
-  index plus character offsets — not screen rectangles — so they stay attached
-  when the window, font rendering or theme changes. They are painted with the
-  CSS Custom Highlight API, including a temporary flash when jumping to an
-  entry from **Notlar** or search results.
+- Text selection shows the same floating toolbar as PDFs: four colour swatches
+  for highlights, **Alıntı** for a direct quote card without saving anything,
+  and **Not ekle** for notes (which may also be saved with empty text as a blank
+  note marker). Highlights and notes are stored as chapter index plus character
+  offsets — not screen rectangles — so they stay attached when the window, font
+  rendering or theme changes. They are painted with the CSS Custom Highlight
+  API, including a temporary flash when jumping to an entry from **Notlar** or
+  search results.
 - **Notlar** groups highlights and notes by chapter (using chapter titles when
   available), supports jumping, editing every highlight/note (colour, note text,
   adding a note to a highlight or clearing a note back to a highlight), deleting
@@ -396,8 +402,11 @@ The screenshots use temporary demo data.
 ### Quote cards
 
 - Every highlight and note card in **Notlar** has an **Alıntı kartı oluştur**
-  action. It opens a dialog with a live 1080 × 1350 preview of the selected
-  excerpt, its book title and author, and the page/chapter when it is useful.
+  action, and the text-selection toolbar in PDFs and reflowable books has an
+  **Alıntı** action for creating a card directly from the current selection
+  without saving a note or highlight. Both open a dialog with a live
+  1080 × 1350 preview of the selected excerpt, its book title and author, and
+  the page/chapter when it is useful.
 - Four card styles are available: **Krem**, **Gece**, **Sakura** and **Orman**.
   Long excerpts are whitespace-normalised, bounded and fitted with a smaller
   quote size; the card layout includes a quote mark, an attribution rule and a

@@ -1528,6 +1528,80 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           'belge vurgusunun CSS ile çizilmesi',
         );
 
+        await selectParagraph(2);
+        const annotationCountBeforeQuote = (await getBook(markdownBookId))
+          .annotations.length;
+        await page.locator('.pdf-selection-quote').click();
+        await page.waitForSelector('dialog[open] .quote-card-dialog');
+        await waitForValue(
+          async () => {
+            const download = page
+              .locator('dialog[open] .quote-card-dialog')
+              .getByRole('button', { name: 'PNG indir', exact: true });
+            return (
+              (await page
+                .locator('dialog[open] .quote-card-dialog__canvas')
+                .count()) === 1 &&
+              !(await download.isDisabled())
+            );
+          },
+          'seçili metinden doğrudan alıntı kartı hazırlanması',
+          15_000,
+        );
+        assert.equal(
+          (await getBook(markdownBookId)).annotations.length,
+          annotationCountBeforeQuote,
+          'Alıntı kartı açmak yeni bir not veya vurgu kaydetmemeli.',
+        );
+        await page
+          .getByRole('button', { name: 'Alıntı kartını kapat' })
+          .click();
+        await waitForValue(
+          async () => (await page.locator('dialog[open]').count()) === 0,
+          'doğrudan alıntı kartının kapanması',
+        );
+
+        await selectParagraph(3);
+        await page.locator('.pdf-selection-note').click();
+        await page.waitForSelector('dialog[open] .note-editor__textarea');
+        await waitForValue(
+          async () =>
+            (await page.locator('dialog[open] .note-editor__hint').innerText())
+              .includes('boş bir not'),
+          'boş not ipucunun gösterilmesi',
+        );
+        await page
+          .locator('dialog[open]')
+          .getByRole('button', { name: 'Notu kaydet', exact: true })
+          .click();
+        const blankNote = await waitForValue(
+          async () =>
+            (await getBook(markdownBookId)).annotations.find(
+              (annotation) =>
+                annotation.kind === 'note' && annotation.note === null,
+            ),
+          'boş notun kaydedilmesi',
+          15_000,
+        );
+        await waitForValue(
+          async () => (await page.locator('dialog[open]').count()) === 0,
+          'boş not penceresinin kapanması',
+        );
+        const blankDeleteResponse = await fetch(
+          `${base}/api/books/${markdownBookId}/annotations/${blankNote.id}`,
+          { method: 'DELETE' },
+        );
+        assert.equal(blankDeleteResponse.status, 200);
+        await waitForValue(
+          async () =>
+            !(await getBook(markdownBookId)).annotations.some(
+              (annotation) => annotation.id === blankNote.id,
+            ),
+          'geçici boş notun temizlenmesi',
+        );
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.waitForSelector('.reflow-chapter__body p');
+
         await selectParagraph(1);
         await page.locator('.pdf-selection-note').click();
         await page.waitForSelector('dialog[open] .note-editor__textarea');

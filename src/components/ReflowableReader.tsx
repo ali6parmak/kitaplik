@@ -8,7 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import DOMPurify from 'dompurify';
-import { StickyNote } from 'lucide-react';
+import { Quote, StickyNote } from 'lucide-react';
 import {
   ANNOTATION_COLORS,
   DEFAULT_ANNOTATION_COLOR,
@@ -41,6 +41,7 @@ import {
   type ReaderTypographySettings,
 } from '../../shared/readerAppearance';
 import { NoteEditorDialog } from './NoteEditorDialog';
+import { QuoteCardDialog } from './QuoteCardDialog';
 
 export interface ReflowJumpTarget {
   nonce: number;
@@ -85,7 +86,7 @@ interface ReflowableReaderProps {
   onLocationChange: (location: DocLocation) => void;
 }
 
-const SELECTION_TOOLBAR_WIDTH = 244;
+const SELECTION_TOOLBAR_WIDTH = 328;
 const SELECTION_TOOLBAR_HEIGHT = 44;
 const SELECTION_TOOLBAR_GAP = 8;
 const SELECTION_TOOLBAR_MARGIN = 12;
@@ -189,6 +190,10 @@ export function ReflowableReader({
   const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [quoteTarget, setQuoteTarget] = useState<{
+    text: string;
+    locationLabel: string;
+  } | null>(null);
   const [annotationBusy, setAnnotationBusy] = useState(false);
   const [activeHighlight, setActiveHighlight] = useState<{
     chapter: number;
@@ -586,6 +591,19 @@ export function ReflowableReader({
     window.getSelection()?.removeAllRanges();
   };
 
+  const openQuoteCard = () => {
+    if (!selectionTarget) return;
+    const chapterTitle =
+      chapters[selectionTarget.chapter]?.title ||
+      `Bölüm ${selectionTarget.chapter + 1}`;
+    setQuoteTarget({
+      text: selectionTarget.text,
+      locationLabel: chapterTitle,
+    });
+    setSelectionTarget(null);
+    window.getSelection()?.removeAllRanges();
+  };
+
   const handleNoteSave = async (note: string, color: AnnotationColor) => {
     if (!noteTarget) return;
     setNoteBusy(true);
@@ -703,13 +721,27 @@ export function ReflowableReader({
           <span className="pdf-selection-toolbar__divider" aria-hidden="true" />
           <button
             type="button"
+            className="pdf-selection-quote"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={openQuoteCard}
+            disabled={annotationBusy}
+            aria-label="Seçili metinden alıntı kartı oluştur"
+            title="Alıntı kartı oluştur"
+          >
+            <Quote size={15} aria-hidden="true" />
+            <span className="pdf-selection-action__label">Alıntı</span>
+          </button>
+          <button
+            type="button"
             className="pdf-selection-note"
             onMouseDown={(event) => event.preventDefault()}
             onClick={openNoteComposer}
             disabled={annotationBusy}
+            aria-label="Not ekle"
+            title="Not ekle"
           >
             <StickyNote size={15} aria-hidden="true" />
-            Not ekle
+            <span className="pdf-selection-action__label">Not ekle</span>
           </button>
         </div>
       )}
@@ -720,10 +752,20 @@ export function ReflowableReader({
         excerpt={noteTarget?.text ?? ''}
         initialNote=""
         initialColor={DEFAULT_ANNOTATION_COLOR}
+        allowEmptyNote
         busy={noteBusy}
         error={noteError}
         onSave={(note, color) => void handleNoteSave(note, color)}
         onCancel={closeNoteComposer}
+      />
+
+      <QuoteCardDialog
+        open={Boolean(quoteTarget)}
+        excerpt={quoteTarget?.text ?? ''}
+        bookTitle={book.title}
+        bookAuthor={book.author}
+        locationLabel={quoteTarget?.locationLabel ?? ''}
+        onClose={() => setQuoteTarget(null)}
       />
     </div>
   );

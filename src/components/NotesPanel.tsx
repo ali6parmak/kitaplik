@@ -283,8 +283,10 @@ export function NotesPanel({
             </span>
             <h3>Henüz not ya da vurgu yok</h3>
             <p>
-              Bir metin seç. Açılan araç çubuğundan bir renge tıklayarak vurgula ya
-              da <strong>Not ekle</strong> ile notunu yaz.
+              Bir metin seç. Açılan araç çubuğundan bir renge tıklayarak notsuz
+              işaretle, <strong>Alıntı</strong> ile kart oluştur ya da{' '}
+              <strong>Not ekle</strong> ile notunu yaz; boş bırakırsan boş bir
+              not işareti kaydedilir.
             </p>
           </div>
         ) : (

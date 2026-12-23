@@ -136,6 +136,13 @@ export function NoteEditorDialog({
             kalır.
           </p>
         )}
+        {mode === 'create' && allowEmptyNote && (
+          <p className="note-editor__hint">
+            Not alanını boş bırakırsan seçim, not metni olmayan boş bir not
+            işareti olarak kaydedilir. Yalnızca renkli vurgu için araç
+            çubuğundaki renklerden birini seçebilirsin.
+          </p>
+        )}
 
         <fieldset className="note-editor__colors">
           <legend>Vurgu rengi</legend>

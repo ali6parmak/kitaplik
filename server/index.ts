@@ -1505,7 +1505,7 @@ app.post(
     }
 
     const text = cleanAnnotationExcerpt(body.text);
-    const note = kind === 'note' ? cleanAnnotationNote(body.note, true) : null;
+    const note = kind === 'note' ? cleanAnnotationNote(body.note, false) : null;
     const now = new Date().toISOString();
     if ((book.annotations?.length ?? 0) >= MAX_DOCUMENT_ANNOTATIONS) {
       throw new HttpError(

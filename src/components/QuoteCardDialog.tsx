@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Copy, Download, LoaderCircle, X } from 'lucide-react';
 import {
   QUOTE_CARD_HEIGHT,
@@ -176,7 +176,10 @@ function drawQuoteCard(
   }
 
   const location = input.locationLabel.trim();
-  if (location) {
+  const sameAsTitle =
+    location.toLocaleLowerCase('tr-TR') ===
+    input.bookTitle.trim().toLocaleLowerCase('tr-TR');
+  if (location && !sameAsTitle) {
     const locationMeasure: QuoteCardMeasure = (text, fontSize) => {
       ctx.font = `600 ${fontSize}px "Manrope Variable", system-ui, sans-serif`;
       return ctx.measureText(text).width;
@@ -212,6 +215,7 @@ export function QuoteCardDialog({
 }: QuoteCardDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const titleId = useId();
   const { notify } = useToast();
   const [styleId, setStyleId] = useState<QuoteCardStyleId>('cream');
   const [ready, setReady] = useState(false);
@@ -316,11 +320,13 @@ export function QuoteCardDialog({
 
   const state = !ready ? 'Kart hazırlanıyor…' : 'Kart hazır';
 
+  if (!open) return null;
+
   return (
     <dialog
       ref={dialogRef}
       className="modal quote-card-modal"
-      aria-labelledby="quote-card-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -339,7 +345,7 @@ export function QuoteCardDialog({
         <header className="quote-card-dialog__head">
           <div>
             <span className="quote-card-dialog__eyebrow">Paylaşılabilir alıntı</span>
-            <h2 id="quote-card-title">Alıntı kartı</h2>
+            <h2 id={titleId}>Alıntı kartı</h2>
           </div>
           <button
             type="button"

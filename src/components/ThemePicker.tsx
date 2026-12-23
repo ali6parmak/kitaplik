@@ -85,6 +85,8 @@ export function ThemePicker({ variant }: ThemePickerProps) {
           >
             {themes.map((option) => {
               const active = option.id === theme.id;
+              const previewKind =
+                option.scenery ?? option.effect?.type ?? 'plain';
               const previewStyle = {
                 '--preview-bg': option.tokens['--bg'],
                 '--preview-bg-start': option.tokens['--background-start'],
@@ -105,7 +107,7 @@ export function ThemePicker({ variant }: ThemePickerProps) {
                   onClick={() => setThemeId(option.id)}
                 >
                   <span
-                    className={`theme-option__preview theme-option__preview--${option.effect?.type ?? 'plain'}`}
+                    className={`theme-option__preview theme-option__preview--${previewKind}`}
                     style={previewStyle}
                     aria-hidden="true"
                   >

@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties } from 'react';
 import { useAppTheme } from '../hooks/useTheme';
 import type { ThemeEffect } from '../lib/themes';
+import { ThemeSceneryView } from './ThemeScenery';
 
 interface Particle {
   style: CSSProperties;
@@ -839,6 +840,159 @@ function SnowLandscape() {
   );
 }
 
+function EffectParticles({ scene }: { scene: AtmosphereScene }) {
+  if (scene.kind === 'petals') {
+    return (
+      <>
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-petal"
+            style={{ ...particle.style, color: particle.color }}
+          >
+            <svg viewBox="0 0 24 16" fill="none">
+              <path
+                d="M2.2 8.7C4.8 3.6 11 1.2 18.2 3.5c2.3.8 3.2 2 2.7 3.8l-1.7 3.3 1.4 2.2c-2.6 2.4-6.5 3.5-10.8 3.1-4.3-.4-6.6-2.9-6.1-6.2l-1.5-1Z"
+                fill="currentColor"
+              />
+            </svg>
+          </span>
+        ))}
+      </>
+    );
+  }
+
+  if (scene.kind === 'snow') {
+    return (
+      <>
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-snowflake"
+            style={{ ...particle.style, color: particle.color }}
+          >
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M12 5.2 9.8 3.4M12 5.2l2.2-1.8M12 18.8l-2.2 1.8M12 18.8l2.2 1.8M6.8 8.9 4.7 8.7M6.8 8.9l-.9 2M17.2 15.1l2.1.2M17.2 15.1l.9-2M17.2 8.9l2.1-.2M17.2 8.9l.9 2M6.8 15.1l-2.1.2M6.8 15.1l-.9-2"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+              <circle cx="12" cy="12" r="1.25" fill="currentColor" />
+            </svg>
+          </span>
+        ))}
+      </>
+    );
+  }
+
+  if (scene.kind === 'rain') {
+    return (
+      <>
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-rain-streak"
+            style={{
+              ...particle.style,
+              background: `linear-gradient(180deg, transparent, ${particle.color})`,
+            }}
+          />
+        ))}
+      </>
+    );
+  }
+
+  if (scene.kind === 'leaves') {
+    return (
+      <>
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-leaf"
+            style={{ ...particle.style, color: particle.color }}
+          >
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"
+                fill="currentColor"
+              />
+              <path
+                d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M11.2 20 18.2 9.2"
+                stroke="currentColor"
+                strokeWidth="0.8"
+                strokeLinecap="round"
+                strokeOpacity="0.45"
+              />
+            </svg>
+          </span>
+        ))}
+      </>
+    );
+  }
+
+  if (scene.kind === 'dandelions') {
+    return (
+      <>
+        {scene.particles.map((particle, index) => (
+          <span
+            key={index}
+            className="theme-dandelion"
+            style={{ ...particle.style, color: particle.color }}
+          >
+            <svg viewBox="0 0 32 32" fill="none">
+              <g stroke="currentColor" strokeWidth="1.1" strokeLinecap="round">
+                <path d="M16 21 5.5 12.5M16 21 10 7.5M16 21V3.5M16 21l6-13.5M16 21l10.5-8.5M16 21l-13-2.5M16 21l13-2.5M16 21v9.5" />
+              </g>
+              <g fill="currentColor">
+                <circle cx="5.5" cy="12.5" r="1" />
+                <circle cx="10" cy="7.5" r="1" />
+                <circle cx="16" cy="3.5" r="1" />
+                <circle cx="22" cy="7.6" r="1" />
+                <circle cx="26.5" cy="12.5" r="1" />
+                <circle cx="3" cy="18.5" r="0.9" />
+                <circle cx="29" cy="18.5" r="0.9" />
+                <ellipse cx="16" cy="29.8" rx="1.4" ry="2" opacity="0.75" />
+              </g>
+            </svg>
+          </span>
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {scene.stars.map((star, index) => (
+        <span
+          key={`star-${index}`}
+          className={`theme-star ${star.bright ? 'theme-star--bright' : ''}`}
+          style={{ ...star.style, color: star.color }}
+        />
+      ))}
+      {scene.shooters.map((shooter, index) => (
+        <span
+          key={`shooting-${index}`}
+          className="theme-shooting-star"
+          style={shooter.style}
+        />
+      ))}
+    </>
+  );
+}
+
 export function ThemeAtmosphere() {
   const { theme, motionEnabled } = useAppTheme();
   const effect = theme.effect;
@@ -862,6 +1016,42 @@ export function ThemeAtmosphere() {
         return { kind: 'dandelions', particles: buildDandelions(effect) };
     }
   }, [effect]);
+
+  const scenery = theme.scenery;
+  const sceneParticles =
+    motionEnabled && scene ? <EffectParticles scene={scene} /> : null;
+
+  if (scenery === 'winter') {
+    return (
+      <div className="theme-atmosphere theme-atmosphere--winter" aria-hidden="true">
+        <WinterForest />
+        <SnowLandscape />
+        {sceneParticles}
+      </div>
+    );
+  }
+
+  if (scenery === 'summer') {
+    return (
+      <div className="theme-atmosphere theme-atmosphere--summer" aria-hidden="true">
+        <SummerSun />
+        <DandelionField />
+        {sceneParticles}
+      </div>
+    );
+  }
+
+  if (scenery) {
+    return (
+      <div
+        className={`theme-atmosphere theme-atmosphere--${scenery}`}
+        aria-hidden="true"
+      >
+        <ThemeSceneryView scenery={scenery} motionEnabled={motionEnabled} />
+        {sceneParticles}
+      </div>
+    );
+  }
 
   if (!effect) return null;
 

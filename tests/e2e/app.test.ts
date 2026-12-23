@@ -510,7 +510,9 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       await page.locator('.search-field__clear').click();
     });
 
-    await t.test('temalar: kış, sakura ve yaz manzara katmanları', async () => {
+    await t.test(
+      'temalar: kış, sakura, sonbahar, günbatımı, bahar ve gece manzaraları',
+      async () => {
       await page.goto(base, { waitUntil: 'networkidle' });
       await page.waitForSelector('.shelf-book');
 
@@ -527,7 +529,15 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       };
       const chooseTheme = async (name: string, id: string) => {
         await openThemeDialog();
-        await page.locator('.theme-option').filter({ hasText: name }).click();
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        await page
+          .locator('.theme-option')
+          .filter({
+            has: page.locator('.theme-option__text strong', {
+              hasText: new RegExp(`^${escaped}$`),
+            }),
+          })
+          .click();
         await closeThemeDialog();
         await waitForValue(
           async () =>
@@ -639,12 +649,15 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
 
       await chooseTheme('Sakura', 'sakura');
       await waitForValue(
-        async () => (await page.locator('.theme-sakura-forest').count()) === 1,
-        'sakura ağaçlarının görünmesi',
+        async () => (await page.locator('.theme-sakura-scene').count()) === 1,
+        'sakura manzarasının görünmesi',
       );
       await waitForValue(
-        async () => (await page.locator('.theme-sakura-ground').count()) === 1,
-        'sakura zemininin görünmesi',
+        async () =>
+          (await page.locator('.theme-sakura-main-tree').count()) === 1 &&
+          (await page.locator('.theme-sakura-hill').count()) === 1 &&
+          (await page.locator('.theme-sakura-path').count()) === 1,
+        'sakura ağacının tepe ve patika ile görünmesi',
       );
       await waitForValue(
         async () => (await page.locator('.theme-petal').count()) > 0,
@@ -652,18 +665,18 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       );
       await waitForValue(
         async () => {
-          const info = await visibleTreeBounds('.theme-sakura-tree');
-          return info.count >= 8 && info.clipped === 0;
+          const info = await visibleTreeBounds('.theme-sakura-hill');
+          return info.count === 1 && info.clipped === 0;
         },
-        'sakura ağaçlarının geniş ekranda tam görünmesi',
+        'sakura tepesinin geniş ekranda tam görünmesi',
       );
       await page.setViewportSize({ width: 390, height: 844 });
       await waitForValue(
         async () => {
-          const info = await visibleTreeBounds('.theme-sakura-tree');
-          return info.count >= 4 && info.clipped === 0;
+          const info = await visibleTreeBounds('.theme-sakura-hill');
+          return info.count === 1 && info.clipped === 0;
         },
-        'sakura ağaçlarının dar ekranda tam görünmesi',
+        'sakura tepesinin dar ekranda tam görünmesi',
       );
       await page.setViewportSize({ width: 1280, height: 900 });
       await openThemeDialog();
@@ -673,14 +686,129 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         async () => (await page.locator('.theme-petal').count()) === 0,
         'sakura yapraklarının kapatılması',
       );
-      assert.equal(await page.locator('.theme-sakura-forest').count(), 1);
-      assert.equal(await page.locator('.theme-sakura-ground').count(), 1);
+      assert.equal(await page.locator('.theme-sakura-scene').count(), 1);
+      assert.equal(await page.locator('.theme-sakura-main-tree').count(), 1);
       await openThemeDialog();
       await page.getByRole('switch').click();
       await closeThemeDialog();
       await waitForValue(
         async () => (await page.locator('.theme-petal').count()) > 0,
         'sakura yapraklarının yeniden açılması',
+      );
+
+      await chooseTheme('Sonbahar', 'autumn');
+      await waitForValue(
+        async () =>
+          (await page.locator('.theme-autumn-scene').count()) === 1 &&
+          (await page.locator('.theme-autumn-path').count()) === 1,
+        'sonbahar manzarasının patika ile görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-leaf').count()) > 0,
+        'sonbahar yapraklarının görünmesi',
+      );
+      await waitForValue(
+        async () => {
+          const info = await visibleTreeBounds('.theme-autumn-tree');
+          return info.count >= 4 && info.clipped === 0;
+        },
+        'sonbahar ağaçlarının tam görünmesi',
+      );
+
+      await chooseTheme('Günbatımı', 'sunset');
+      await waitForValue(
+        async () =>
+          (await page.locator('.theme-sunset-scene').count()) === 1 &&
+          (await page.locator('.theme-sunset-sun').count()) === 1 &&
+          (await page.locator('.theme-sunset-sea').count()) === 1 &&
+          (await page.locator('.theme-sunset-mountain').count()) === 2,
+        'günbatımı manzarasının görünmesi',
+      );
+      await openThemeDialog();
+      assert.equal(
+        await page.locator('dialog[open]').getByRole('switch').count(),
+        0,
+      );
+      await closeThemeDialog();
+
+      await chooseTheme('Bahar', 'spring');
+      await waitForValue(
+        async () =>
+          (await page.locator('.theme-spring-scene').count()) === 1 &&
+          (await page.locator('.theme-spring-tree').count()) === 2 &&
+          (await page.locator('.theme-spring-flower').count()) === 12,
+        'bahar manzarasının ağaç ve çiçeklerle görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-petal').count()) > 0,
+        'bahar yapraklarının görünmesi',
+      );
+
+      await chooseTheme('Başka Bir Gökyüzünün Altında', 'other-sky');
+      await waitForValue(
+        async () =>
+          (await page.locator('.theme-other-sky-scene--moon').count()) === 1 &&
+          (await page.locator('.theme-other-sky-moon').count()) === 1 &&
+          (await page.locator('.theme-other-sky-child').count()) === 1 &&
+          (await page.locator('.theme-other-sky-girl').count()) === 0 &&
+          (await page.locator('.theme-other-sky-bird').count()) === 0,
+        'aylı gece manzarasının görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-sky-star').count()) >= 80,
+        'gece yıldızlarının görünmesi',
+      );
+      await waitForValue(
+        async () =>
+          (await page
+            .locator('.theme-sky-star')
+            .first()
+            .evaluate((element) => getComputedStyle(element).animationName)) ===
+          'themeSkyTwinkle',
+        'yıldızların parlayıp solması',
+      );
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () => (await page.locator('.theme-petal').count()) === 0,
+        'gece yapraklarının kapatılması',
+      );
+      assert.equal(
+        await page
+          .locator('.theme-sky-star')
+          .first()
+          .evaluate((element) => getComputedStyle(element).animationName),
+        'none',
+      );
+      assert.equal(await page.locator('.theme-other-sky-moon').count(), 1);
+      assert.equal(await page.locator('.theme-other-sky-child').count(), 1);
+      await openThemeDialog();
+      await page.getByRole('switch').click();
+      await closeThemeDialog();
+      await waitForValue(
+        async () =>
+          (await page
+            .locator('.theme-sky-star')
+            .first()
+            .evaluate((element) => getComputedStyle(element).animationName)) ===
+          'themeSkyTwinkle',
+        'yıldızların yeniden parlaması',
+      );
+
+      await chooseTheme('Başka Bir Gökyüzünün Altında 2', 'other-sky-2');
+      await waitForValue(
+        async () =>
+          (await page.locator('.theme-other-sky-scene--pair').count()) === 1 &&
+          (await page.locator('.theme-other-sky-child').count()) === 1 &&
+          (await page.locator('.theme-other-sky-girl').count()) === 1 &&
+          (await page.locator('.theme-other-sky-bird').count()) === 1 &&
+          (await page.locator('.theme-other-sky-moon').count()) === 0,
+        'iki kişinin ve mavi kuşun görünmesi',
+      );
+      await waitForValue(
+        async () => (await page.locator('.theme-petal').count()) > 0,
+        'gece sakura yapraklarının görünmesi',
       );
 
       await chooseTheme('Yaz', 'summer');

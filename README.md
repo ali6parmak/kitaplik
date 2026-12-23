@@ -17,13 +17,17 @@ The screenshots use temporary demo data.
 | --- | --- |
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
 | **Sakura theme** | **Rain theme** |
-| ![Sakura theme with blossom trees](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
+| ![Sakura theme with one large sakura tree on a grassy hill](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
 | **Catppuccin Mocha theme** | **Kış theme** |
 | ![Catppuccin Mocha theme](docs/screenshots/theme-mocha.png) | ![Kış theme with snow-laden pines and snowdrifts](docs/screenshots/theme-winter.png) |
 | **Yıldızlı Gece theme** | **Sonbahar theme** |
-| ![Yıldızlı Gece theme with stars and a shooting star](docs/screenshots/theme-starry-night.png) | ![Sonbahar theme with falling autumn leaves](docs/screenshots/theme-autumn.png) |
-| **Yaz theme** | **Choosing a theme** |
-| ![Yaz theme with a sun and dandelion field](docs/screenshots/theme-summer.png) | ![Theme picker with all eight themes](docs/screenshots/theme-picker.png) |
+| ![Yıldızlı Gece theme with stars and a shooting star](docs/screenshots/theme-starry-night.png) | ![Sonbahar theme with autumn trees around a footpath](docs/screenshots/theme-autumn.png) |
+| **Yaz theme** | **Günbatımı theme** |
+| ![Yaz theme with a sun and dandelion field](docs/screenshots/theme-summer.png) | ![Günbatımı theme with setting sun, sea and mountains](docs/screenshots/theme-sunset.png) |
+| **Bahar theme** | **Başka Bir Gökyüzünün Altında** |
+| ![Bahar theme with green hills, trees and flowers](docs/screenshots/theme-spring.png) | ![Snowy night grove with a crescent moon, sakura tree and child](docs/screenshots/theme-other-sky.png) |
+| **Başka Bir Gökyüzünün Altında 2** | **Choosing a theme** |
+| ![Snowy night grove with child, girl and blue bird](docs/screenshots/theme-other-sky-2.png) | ![Theme picker with all twelve themes](docs/screenshots/theme-picker.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
@@ -98,15 +102,15 @@ The screenshots use temporary demo data.
 
 ### Themes
 
-- Eight built-in themes, selectable from the **Tema** button in the library,
+- Twelve built-in themes, selectable from the **Tema** button in the library,
   reader and writer top bars. The choice updates the whole app immediately and
   is remembered in this browser:
   - **Klasik** — the original warm paper, forest green and brass palette; no
     background animation.
-  - **Sakura** — a soft pink and plum palette with slow-falling sakura petals,
-    blossom trees rising along the bottom and a pale, petal-strewn ground. Its
-    tagline, *“Saniyede beş santimetre”*, is a small nod to *5 Centimeters per
-    Second*.
+  - **Sakura** — a soft pink and plum palette with slow-falling sakura petals
+    and one large, spreading sakura tree on a small grassy hill at the right,
+    reached by a pale winding footpath. Its tagline, *“Saniyede beş santimetre”*,
+    is a small nod to *5 Centimeters per Second*.
   - **Yağmur** — a darker storm-blue palette with fine rain streaks behind the
     interface.
   - **Catppuccin Mocha** — the official [Catppuccin](https://catppuccin.com/palette/)
@@ -117,15 +121,30 @@ The screenshots use temporary demo data.
     the screen, backed by snow-laden pines.
   - **Yıldızlı Gece** — a deep midnight-navy palette with twinkling stars and
     occasional shooting stars crossing the sky.
-  - **Sonbahar** — a warm ochre, cream and rust palette with rust, amber and
-    maroon leaves tumbling down the page.
+  - **Sonbahar** — a warm ochre, cream and rust palette with autumn trees in
+    red, amber and gold shedding leaves around a winding footpath.
   - **Yaz** — a warm, sunlit sky fading into soft aqua, with a low golden sun in
     the upper corner, a dandelion field silhouetted along the bottom and seeds
     drifting upward on the breeze.
+  - **Günbatımı** — a dark dusk palette framing a landscape with a glowing sun
+    sinking into the sea, mountain silhouettes on both sides, wave glints and a
+    shimmering reflection on the water. It has no background animation.
+  - **Bahar** — a fresh green palette with rolling grassy hills, a leafy tree, a
+    blossoming tree, wild flowers along the bottom and a light drift of blossom
+    petals.
+  - **Başka Bir Gökyüzünün Altında** — a starry night sky with coloured stars
+    that slowly brighten and dim, a large crescent moon, snow-covered ground and
+    a small hill on the right with a sakura tree; a child sits against the trunk
+    looking up while occasional petals drift down.
+  - **Başka Bir Gökyüzünün Altında 2** — the same snowy night grove without the
+    moon, with more coloured stars, the child joined by a girl under the tree
+    and a small blue bird perched on a branch.
 - Themes with an effect expose an **Arka plan animasyonu** switch in the theme
   dialog. The preference is remembered separately from the theme. Effects are
   also turned off automatically when the system asks for reduced motion, and the
-  switch is disabled in that case.
+  switch is disabled in that case. Static scenery remains visible when motion is
+  off; in the two night groves the switch pauses both the falling petals and the
+  star twinkle while the stars, moon, tree and figures stay in place.
 - Palettes, reader colours, surfaces, shadows and effect settings all live in
   `src/lib/themes.ts`. A new theme is one object in `APP_THEMES`; the picker,
   persistence and background layer pick it up automatically. See **How it
@@ -439,7 +458,7 @@ The screenshots use temporary demo data.
 | Markdown import | `markdown-it` |
 | Reflowable annotations | CSS Custom Highlight API (`CSS.highlights`) with DOMPurify-sanitized chapter HTML |
 | Writing editor | Tiptap 3 (ProseMirror) |
-| Themes | Local TS registry → CSS custom properties; CSS-animated petal, rain, snow, shooting-star, leaf and dandelion layers |
+| Themes | Local TS registry → CSS custom properties; CSS-animated particles and illustrated scenery layers (Sakura, Autumn, Sunset, Spring, Winter, Summer and night groves) |
 | Pagination | `tiptap-pagination-plus` |
 | PDF export | Headless Chromium via `playwright-core` |
 | Library backup | Streaming ZIP via `yazl` and `yauzl`, with nested data directories |
@@ -717,19 +736,20 @@ private.
   the user's chosen folder.
 - App themes are defined in `src/lib/themes.ts`. Each theme supplies the full set
   of CSS custom-property tokens (including reader and paper palettes), a
-  `colorScheme`, and an optional effect. `ThemeProvider` applies those tokens to
-  the root element, remembers the selection and exposes the current theme;
-  `ThemeAtmosphere` renders the selected effect (`petals`, `rain`, `snow`,
-  `shooting-stars`, `leaves` or `dandelions`) behind page surfaces. Adding a theme that reuses an existing
-  effect needs only a new object in `APP_THEMES`; changing colours, density,
-  speed, opacity or particle
-  colours is all data. A new kind of effect needs a renderer in
-  `ThemeAtmosphere` and a new `type` on `ThemeEffect` (the built-in renderers are
-  `petals`, `rain`, `snow`, `shooting-stars`, `leaves` and `dandelions`). The
-  `petals`, `snow` and `dandelions` renderers also draw static scenery (sakura
-  trees and a petal-strewn ground, snow-laden pines behind snowdrifts, or a sun
-  and dandelion field) that stays visible when the motion switch is off, so the
-  theme still reads as itself without animation. Book
+  `colorScheme`, an optional effect and an optional static scenery. `ThemeProvider`
+  applies those tokens to the root element, remembers the selection and exposes
+  the current theme. `ThemeAtmosphere` renders the selected effect particles
+  (`petals`, `rain`, `snow`, `shooting-stars`, `leaves` or `dandelions`) and,
+  when a theme names a scenery, its illustrated landscape: one large sakura tree
+  on a hill, autumn trees around a footpath, a sunset over the sea and
+  mountains, spring hills with flowers, winter pines behind snowdrifts, the
+  summer sun and dandelion field, or the two night groves with their young
+  stargazers and bird. Adding a theme that reuses an effect or scenery needs
+  only a new object in `APP_THEMES`; changing colours, density, speed, opacity,
+  particle colours or scenery choice is all data. A new kind of effect needs a
+  renderer in `ThemeAtmosphere` and a new `type` on `ThemeEffect`; a new kind of
+  landscape needs a component in `ThemeScenery` and a new value on
+  `ThemeScenery`. Book
   covers and the exported print document keep their own colours regardless of
   the app theme; PDF pages keep their original white paper unless **Görünüm**
   is set to **Temaya uyumlu**, **Sepya** or **Gece**.

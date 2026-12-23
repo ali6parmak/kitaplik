@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Download, Highlighter, Pencil, Search, StickyNote, Trash2, X } from 'lucide-react';
+import {
+  Download,
+  Highlighter,
+  Pencil,
+  Quote,
+  Search,
+  StickyNote,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   ANNOTATION_COLORS,
   DEFAULT_ANNOTATION_COLOR,
@@ -14,9 +23,11 @@ import { foldForSearch } from '../lib/format';
 import { useToast } from '../hooks/useToast';
 import { ConfirmDialog } from './ConfirmDialog';
 import { NoteEditorDialog } from './NoteEditorDialog';
+import { QuoteCardDialog } from './QuoteCardDialog';
 
 interface NotesPanelProps {
   bookTitle: string;
+  bookAuthor?: string;
   formatLabel: string;
   annotations: BookAnnotation[];
   chapterTitles?: string[];
@@ -39,6 +50,7 @@ interface NoteGroup {
 
 export function NotesPanel({
   bookTitle,
+  bookAuthor = '',
   formatLabel,
   annotations,
   chapterTitles,
@@ -56,6 +68,7 @@ export function NotesPanel({
   const [editError, setEditError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BookAnnotation | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [quoteTarget, setQuoteTarget] = useState<BookAnnotation | null>(null);
   const [filterQuery, setFilterQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | 'note' | 'highlight'>('all');
   const [colorFilter, setColorFilter] = useState<AnnotationColor | 'all'>('all');
@@ -452,6 +465,15 @@ export function NotesPanel({
                           </button>
                           <button
                             type="button"
+                            className="note-card__action"
+                            onClick={() => setQuoteTarget(annotation)}
+                            aria-label={`${annotation.text.slice(0, 50)} için alıntı kartı oluştur`}
+                            title="Alıntı kartı oluştur"
+                          >
+                            <Quote size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
                             className="note-card__action note-card__action--danger"
                             onClick={() => setPendingDelete(annotation)}
                             aria-label={`${annotation.text.slice(0, 50)} kaydını sil`}
@@ -471,6 +493,19 @@ export function NotesPanel({
           </>
         )}
       </div>
+
+      <QuoteCardDialog
+        open={Boolean(quoteTarget)}
+        excerpt={quoteTarget?.text ?? ''}
+        bookTitle={bookTitle}
+        bookAuthor={bookAuthor}
+        locationLabel={
+          quoteTarget && locationLabel(quoteTarget) !== bookTitle
+            ? locationLabel(quoteTarget)
+            : ''
+        }
+        onClose={() => setQuoteTarget(null)}
+      />
 
       <NoteEditorDialog
         key={editing?.id ?? 'edit-closed'}

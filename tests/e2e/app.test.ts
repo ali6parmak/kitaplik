@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
 } from 'node:fs';
 import net from 'node:net';
@@ -2044,6 +2045,63 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         .locator('#reader-notes-panel')
         .getByRole('button', { name: 'Filtreleri temizle' })
         .click();
+      await waitForValue(
+        async () => (await noteCards.count()) === 2,
+        'not filtrelerinin sıfırlanması',
+      );
+      await page
+        .getByRole('button', { name: /alıntı kartı oluştur/i })
+        .first()
+        .click();
+      await page.waitForSelector('dialog[open] .quote-card-dialog');
+      const downloadButton = page.getByRole('button', {
+        name: 'PNG indir',
+        exact: true,
+      });
+      await waitForValue(
+        async () =>
+          (await page.locator('.quote-card-dialog__canvas').count()) === 1 &&
+          !(await downloadButton.isDisabled()),
+        'alıntı kartının hazırlanması',
+        15_000,
+      );
+      assert.equal(
+        await page.locator('.quote-card-dialog__canvas').getAttribute('width'),
+        '1080',
+      );
+      assert.equal(
+        await page.locator('.quote-card-dialog__canvas').getAttribute('height'),
+        '1350',
+      );
+      await page
+        .getByRole('radio', { name: 'Gece', exact: true })
+        .click();
+      await waitForValue(
+        async () =>
+          (await page
+            .getByRole('radio', { name: 'Gece', exact: true })
+            .getAttribute('aria-checked')) === 'true' &&
+          !(await downloadButton.isDisabled()),
+        'gece stilinin uygulanması',
+        15_000,
+      );
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        downloadButton.click(),
+      ]);
+      assert.match(download.suggestedFilename(), /-alinti\.png$/);
+      const downloadedPath = await download.path();
+      assert.ok(downloadedPath, 'Alıntı kartı indirilemedi.');
+      const cardBuffer = readFileSync(downloadedPath);
+      assert.equal(cardBuffer.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+      assert.ok(cardBuffer.length > 10_000);
+      await page
+        .getByRole('button', { name: 'Alıntı kartını kapat' })
+        .click();
+      await waitForValue(
+        async () => (await page.locator('dialog[open]').count()) === 0,
+        'alıntı kartı penceresinin kapanması',
+      );
       await page
         .locator('#reader-notes-panel .notes-panel__header-actions .notes-panel__close')
         .last()

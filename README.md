@@ -40,6 +40,8 @@ The screenshots use temporary demo data.
 | ![Markdown appearance menu with paper modes and typography controls](docs/screenshots/reader-markdown-appearance.png) | ![Source editor for an imported Markdown document](docs/screenshots/document-editor.png) |
 | **Global search** | **Note filters** |
 | ![Global search dialog with book, note and text results](docs/screenshots/global-search.png) | ![Notes drawer with search, kind and colour filters](docs/screenshots/notes-filters.png) |
+| **Quote card** | **Quote card dialog** |
+| ![Cream quote card with excerpt, book title and author](docs/screenshots/quote-card.png) | ![Quote card dialog with style picker, copy and PNG download controls](docs/screenshots/quote-card-dialog.png) |
 | **Markdown – contents and bookmarks** | **CBZ – single page** |
 | ![Markdown study drawer with headings and bookmark controls](docs/screenshots/reader-markdown-tools.png) | ![CBZ comic reader showing a single page](docs/screenshots/reader-cbz.png) |
 | **CBZ – two-page spread** | |
@@ -391,6 +393,20 @@ The screenshots use temporary demo data.
 - The editor works on desktop and narrow screens, keeps the app theme picker
   available, and returns to the reader with **Okuyucuya dön**.
 
+### Quote cards
+
+- Every highlight and note card in **Notlar** has an **Alıntı kartı oluştur**
+  action. It opens a dialog with a live 1080 × 1350 preview of the selected
+  excerpt, its book title and author, and the page/chapter when it is useful.
+- Four card styles are available: **Krem**, **Gece**, **Sakura** and **Orman**.
+  Long excerpts are whitespace-normalised, bounded and fitted with a smaller
+  quote size; the card layout includes a quote mark, an attribution rule and a
+  subtle **✦ Kitaplık** mark.
+- The card is rendered entirely in the browser on a canvas; **PNG indir**
+  downloads `<kitap-adı>-alinti.png` and **Kopyala** copies the PNG to the
+  clipboard where the browser supports image clipboard writes. Nothing is
+  uploaded and no server route is involved.
+
 ### CBZ reading
 
 - CBZ comics use the same three view modes as PDFs, selected from the header
@@ -653,6 +669,12 @@ private.
   per book until its update key changes, and results are capped per category
   (with at most four text hits per book) for responsive typing. Globally,
   queries shorter than two characters return no results.
+- Quote cards use the browser canvas directly with the self-hosted Lora,
+  Fraunces and Manrope fonts. `src/lib/quoteCard.ts` normalises and truncates
+  long excerpts, wraps words/long tokens to fit the card width, and steps the
+  font size down until the text fits the quote area; the dialog's `toBlob`
+  output is either downloaded or written with `navigator.clipboard.write` and
+  `ClipboardItem`.
 - CBZ import scans the archive twice with `yauzl`: the first pass collects
   metadata for supported image entries and sorts them; the second pass streams
   page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
@@ -815,11 +837,11 @@ server/
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, quote card layout, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping and global search
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search and quote-card layout
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```

@@ -722,6 +722,7 @@ export default function ReaderPage() {
           {notesOpen && (
             <NotesPanel
               bookTitle={book.title}
+              bookAuthor={book.author}
               formatLabel={eyebrow}
               annotations={annotations}
               focusId={focusAnnotationId}
@@ -774,6 +775,7 @@ export default function ReaderPage() {
           {notesOpen && (
             <NotesPanel
               bookTitle={book.title}
+              bookAuthor={book.author}
               formatLabel={eyebrow}
               annotations={annotations}
               chapterTitles={document?.chapters.map((chapter) => chapter.title)}

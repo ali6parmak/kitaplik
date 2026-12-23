@@ -538,6 +538,25 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           `${name} temasının uygulanması`,
         );
       };
+      const visiblePlantBounds = async () =>
+        await page.evaluate(() => {
+          const field = document.querySelector('.theme-dandelion-field');
+          if (!field) return null;
+          const fieldRect = field.getBoundingClientRect();
+          const plants = Array.from(
+            document.querySelectorAll('.theme-field-plant'),
+          ).filter((element) => getComputedStyle(element).display !== 'none');
+          const outside = plants.filter((element) => {
+            const rect = element.getBoundingClientRect();
+            return (
+              rect.left < fieldRect.left - 0.5 ||
+              rect.right > fieldRect.right + 0.5 ||
+              rect.top < fieldRect.top - 0.5 ||
+              rect.bottom > fieldRect.bottom + 0.5
+            );
+          }).length;
+          return { count: plants.length, outside };
+        });
 
       await chooseTheme('Kış', 'winter');
       await waitForValue(
@@ -590,6 +609,29 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       assert.equal(
         await page.locator('.theme-snow-landscape').count(),
         0,
+      );
+      await waitForValue(
+        async () => {
+          const info = await visiblePlantBounds();
+          return Boolean(info && info.count >= 10 && info.outside === 0);
+        },
+        'karahindibaların geniş ekranda tam görünmesi',
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await waitForValue(
+        async () => {
+          const info = await visiblePlantBounds();
+          return Boolean(info && info.count >= 4 && info.outside === 0);
+        },
+        'karahindibaların dar ekranda tam görünmesi',
+      );
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await waitForValue(
+        async () => {
+          const info = await visiblePlantBounds();
+          return Boolean(info && info.count >= 10 && info.outside === 0);
+        },
+        'karahindiba tarlasının geniş görünüme dönmesi',
       );
 
       await chooseTheme('Klasik', 'default');

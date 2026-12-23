@@ -240,7 +240,7 @@ interface FieldPlant {
 }
 
 const DANDELION_PLANTS: readonly FieldPlant[] = [
-  { x: 80, base: 312, top: 206, lean: -10, scale: 0.92, kind: 'puff' },
+  { x: 95, base: 312, top: 206, lean: -10, scale: 0.92, kind: 'puff' },
   { x: 168, base: 302, top: 236, lean: 12, scale: 0.78, kind: 'bloom' },
   { x: 258, base: 314, top: 188, lean: -6, scale: 1.14, kind: 'puff' },
   { x: 378, base: 306, top: 240, lean: 10, scale: 0.8, kind: 'bloom' },
@@ -345,10 +345,100 @@ function SummerSun() {
   );
 }
 
+const DANDELION_PADDING = 6;
+
+interface PlantBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function boundsForPlant(plant: FieldPlant, hasLeaf: boolean): PlantBounds {
+  const headX = plant.x + plant.lean;
+  const headRadius = (plant.kind === 'puff' ? 24 : 12) * plant.scale;
+  let minX = Math.min(plant.x - 1.5, headX - headRadius);
+  const maxX = Math.max(plant.x + 1.5, headX + headRadius);
+  let minY = Math.min(plant.top - headRadius, plant.top);
+  const maxY = plant.base + 1.5;
+  if (hasLeaf) {
+    minX = Math.min(minX, plant.x - 38);
+    minY = Math.min(minY, plant.base - 34);
+  }
+  return { minX, maxX, minY, maxY };
+}
+
+function FieldPlant({ plant, index }: { plant: FieldPlant; index: number }) {
+  const hasLeaf = index % 2 === 0;
+  const bounds = boundsForPlant(plant, hasLeaf);
+  const viewX = bounds.minX - DANDELION_PADDING;
+  const viewY = bounds.minY - DANDELION_PADDING;
+  const viewWidth = bounds.maxX - bounds.minX + DANDELION_PADDING * 2;
+  const viewHeight = bounds.maxY - bounds.minY + DANDELION_PADDING * 2;
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const headX = plant.x + plant.lean;
+
+  return (
+    <span
+      className="theme-field-plant"
+      data-field-plant={index}
+      style={
+        {
+          left: `${(centerX / 1440) * 100}%`,
+          '--field-plant-height': `${(viewHeight / 320) * 100}%`,
+          '--field-plant-aspect': `${viewWidth / viewHeight}`,
+        } as CSSProperties
+      }
+    >
+      <svg
+        viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
+        preserveAspectRatio="xMidYMax meet"
+        focusable="false"
+      >
+        <path
+          d={`M ${plant.x} ${plant.base} C ${plant.x + plant.lean * 0.2} ${
+            plant.base - 32
+          }, ${plant.x + plant.lean * 0.78} ${plant.top + 26}, ${headX} ${
+            plant.top
+          }`}
+          fill="none"
+          stroke="#5d9657"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          opacity="0.9"
+        />
+        {hasLeaf && (
+          <path
+            d={`M ${plant.x} ${plant.base - 6} C ${plant.x - 8} ${
+              plant.base - 28
+            }, ${plant.x - 24} ${plant.base - 34}, ${plant.x - 38} ${
+              plant.base - 24
+            } C ${plant.x - 24} ${plant.base - 13}, ${plant.x - 10} ${
+              plant.base - 5
+            }, ${plant.x} ${plant.base - 2} Z`}
+            fill="#5d9657"
+            opacity="0.9"
+          />
+        )}
+        {plant.kind === 'puff' ? (
+          <DandelionPuff x={headX} y={plant.top} scale={plant.scale} />
+        ) : (
+          <DandelionBloom x={headX} y={plant.top} scale={plant.scale} />
+        )}
+      </svg>
+    </span>
+  );
+}
+
 function DandelionField() {
   return (
     <div className="theme-dandelion-field" aria-hidden="true">
-      <svg viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" focusable="false">
+      <svg
+        className="theme-dandelion-field__ground"
+        viewBox="0 0 1440 320"
+        preserveAspectRatio="none"
+        focusable="false"
+      >
         <path
           d="M0 205 C150 178 300 188 460 178 C640 168 780 205 980 185 C1160 167 1310 180 1440 168 L1440 320 L0 320 Z"
           fill="#c6dfb7"
@@ -367,51 +457,18 @@ function DandelionField() {
           d="M0 302 C240 286 470 304 720 294 C980 284 1200 304 1440 288 L1440 320 L0 320 Z"
           fill="#6b9f77"
         />
-        <g
-          fill="none"
-          stroke="#5d9657"
-          strokeLinecap="round"
-          opacity="0.9"
-        >
-          {DANDELION_PLANTS.map((plant, index) => (
-            <g key={index}>
-              <path
-                d={`M ${plant.x} ${plant.base} C ${plant.x + plant.lean * 0.2} ${
-                  plant.base - 32
-                }, ${plant.x + plant.lean * 0.78} ${plant.top + 26}, ${
-                  plant.x + plant.lean
-                } ${plant.top}`}
-                strokeWidth="2.2"
-              />
-              {index % 2 === 0 && (
-                <path
-                  d={`M ${plant.x} ${plant.base - 6} C ${plant.x - 8} ${
-                    plant.base - 28
-                  }, ${plant.x - 24} ${plant.base - 34}, ${plant.x - 38} ${
-                    plant.base - 24
-                  } C ${plant.x - 24} ${plant.base - 13}, ${plant.x - 10} ${
-                    plant.base - 5
-                  }, ${plant.x} ${plant.base - 2} Z`}
-                  fill="#5d9657"
-                  stroke="none"
-                />
-              )}
-            </g>
-          ))}
-        </g>
-        {DANDELION_PLANTS.map((plant, index) => {
-          const x = plant.x + plant.lean;
-          return plant.kind === 'puff' ? (
-            <DandelionPuff key={`puff-${index}`} x={x} y={plant.top} scale={plant.scale} />
-          ) : (
-            <DandelionBloom
-              key={`bloom-${index}`}
-              x={x}
-              y={plant.top}
-              scale={plant.scale}
-            />
-          );
-        })}
+      </svg>
+      <div className="theme-dandelion-field__plants">
+        {DANDELION_PLANTS.map((plant, index) => (
+          <FieldPlant key={index} plant={plant} index={index} />
+        ))}
+      </div>
+      <svg
+        className="theme-dandelion-field__grass"
+        viewBox="0 0 1440 320"
+        preserveAspectRatio="none"
+        focusable="false"
+      >
         <g
           fill="none"
           stroke="#5f996c"

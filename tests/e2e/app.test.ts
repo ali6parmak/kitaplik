@@ -749,6 +749,7 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         async () =>
           (await page.locator('.theme-other-sky-scene--moon').count()) === 1 &&
           (await page.locator('.theme-other-sky-moon').count()) === 1 &&
+          (await page.locator('.theme-other-sky-skyglow').count()) === 1 &&
           (await page.locator('.theme-other-sky-child').count()) === 1 &&
           (await page.locator('.theme-other-sky-girl').count()) === 0 &&
           (await page.locator('.theme-other-sky-bird').count()) === 0,
@@ -803,7 +804,8 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           (await page.locator('.theme-other-sky-child').count()) === 1 &&
           (await page.locator('.theme-other-sky-girl').count()) === 1 &&
           (await page.locator('.theme-other-sky-bird').count()) === 1 &&
-          (await page.locator('.theme-other-sky-moon').count()) === 0,
+          (await page.locator('.theme-other-sky-moon').count()) === 0 &&
+          (await page.locator('.theme-other-sky-skyglow').count()) === 0,
         'iki kişinin ve mavi kuşun görünmesi',
       );
       await waitForValue(

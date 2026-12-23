@@ -454,9 +454,9 @@ function FullMoon() {
 function SittingBoy() {
   return (
     <g>
-      <ellipse cx="6" cy="2" rx="35" ry="5" fill="#31425f" opacity="0.18" />
+      <ellipse cx="6" cy="2" rx="32" ry="5" fill="#31425f" opacity="0.18" />
       <path
-        d="M14 -14 C4 -14 -4 -21 -10 -29 C-15 -22 -20 -15 -25 -8"
+        d="M14 -14 C4 -14 -2 -19 -8 -25 C-12 -19 -16 -12 -20 -5"
         fill="none"
         stroke="#2e3c57"
         strokeWidth="8.5"
@@ -464,51 +464,43 @@ function SittingBoy() {
         strokeLinejoin="round"
       />
       <path
-        d="M18 -12 C8 -12 0 -18 -6 -26 C-12 -20 -17 -13 -22 -6"
+        d="M17 -11 C7 -11 0 -16 -5 -22 C-9 -16 -13 -9 -17 -2"
         fill="none"
         stroke="#3d5378"
         strokeWidth="9"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <ellipse cx="-29" cy="-7" rx="7.5" ry="3.4" fill="#1f2437" />
-      <ellipse cx="-26" cy="-4" rx="8" ry="3.6" fill="#242a3d" />
+      <ellipse cx="-23" cy="-4" rx="7.5" ry="3.4" fill="#1f2437" />
+      <ellipse cx="-20" cy="-2" rx="8" ry="3.6" fill="#242a3d" />
       <path
-        d="M0 -14 C-2 -24 0 -39 8 -48 C13 -54 23 -55 29 -48 C35 -41 36 -30 32 -20 C29 -12 24 -8 17 -7 C10 -6 4 -9 0 -14 Z"
+        d="M2 -12 C0 -18 0 -27 2 -35 C4 -42 9 -46 15 -45 C21 -44 24 -39 25 -33 C26 -25 24 -15 20 -8 C16 -3 6 -5 2 -12 Z"
         fill="#41658c"
       />
       <path
-        d="M22 -51 C30 -45 33 -33 31 -22 C28 -13 24 -9 17 -7 C23 -16 26 -28 25 -40 C25 -45 24 -48 22 -51 Z"
+        d="M19 -42 C24 -35 24 -25 21 -15 C19 -9 15 -6 10 -5 C16 -14 18 -25 16 -36 C15 -40 16 -42 19 -42 Z"
         fill="#345473"
-        opacity="0.88"
+        opacity="0.85"
       />
       <path
-        d="M18 -42 C10 -40 2 -35 -6 -29"
+        d="M17 -38 C10 -35 2 -30 -5 -24"
         fill="none"
         stroke="#365777"
-        strokeWidth="6.5"
+        strokeWidth="6"
         strokeLinecap="round"
       />
-      <circle cx="-9" cy="-27" r="3.4" fill="#edc8a7" />
-      <rect x="-1" y="-53" width="9" height="9" rx="4" fill="#e4bd9e" />
-      <g transform="translate(-2 -62) rotate(-20)">
-        <circle r="11.8" fill="#efcbae" />
+      <circle cx="-7" cy="-23" r="3.2" fill="#edc8a7" />
+      <rect x="8" y="-53" width="8" height="10" rx="4" fill="#e4bd9e" />
+      <g transform="translate(11 -59) rotate(-10)">
+        <circle r="11" fill="#efcbae" />
         <path
-          d="M-11.5 -2 C-12 -11 -5 -17 3 -17 C10 -17 15 -11 15 -4 C15 1 12 5 9 7 C10 1 7 -4 2 -6 C-3 -8 -8 -5 -10 1 Z"
+          d="M-10.5 3 C-11.5 -6 -5 -13 3 -13 C10 -13 14 -7 14 0 C14 5 11 8 7 9 C7 3 4 -1 0 -3 C-4 -5 -8 -2 -10 3 Z"
           fill="#25283e"
         />
         <path
-          d="M9 -14 C13 -9 14 -3 12 2 C10 4 7 6 5 6 C8 1 8 -5 7 -10 Z"
+          d="M8 -11 C12 -7 13 -1 12 4 C10 7 8 8 6 9 C8 4 8 -2 7 -7 Z"
           fill="#3a3e5a"
-          opacity="0.8"
-        />
-        <circle cx="-6.7" cy="-1" r="1.05" fill="#40312c" opacity="0.75" />
-        <path
-          d="M-11 0 C-13 2 -13 4 -11.5 4.3"
-          fill="none"
-          stroke="#e3ba97"
-          strokeWidth="1.8"
-          strokeLinecap="round"
+          opacity="0.75"
         />
       </g>
     </g>
@@ -518,9 +510,9 @@ function SittingBoy() {
 function SittingGirl() {
   return (
     <g>
-      <ellipse cx="6" cy="2" rx="33" ry="5" fill="#4a3853" opacity="0.18" />
+      <ellipse cx="6" cy="2" rx="30" ry="5" fill="#4a3853" opacity="0.18" />
       <path
-        d="M12 -14 C2 -15 -6 -23 -12 -30 C-17 -23 -22 -16 -26 -9"
+        d="M12 -14 C2 -14 -4 -20 -10 -27 C-14 -20 -18 -13 -22 -7"
         fill="none"
         stroke="#3d3449"
         strokeWidth="7.8"
@@ -528,65 +520,57 @@ function SittingGirl() {
         strokeLinejoin="round"
       />
       <path
-        d="M16 -11 C6 -12 -2 -19 -8 -26 C-14 -21 -19 -14 -23 -7"
+        d="M16 -11 C6 -12 -1 -17 -6 -24 C-10 -18 -14 -11 -18 -4"
         fill="none"
         stroke="#4a4057"
         strokeWidth="8.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <ellipse cx="-30" cy="-8" rx="6.5" ry="3.2" fill="#252035" />
-      <ellipse cx="-27" cy="-5" rx="7" ry="3.4" fill="#2b243c" />
+      <ellipse cx="-25" cy="-6" rx="6.5" ry="3.2" fill="#252035" />
+      <ellipse cx="-22" cy="-4" rx="7" ry="3.4" fill="#2b243c" />
       <path
-        d="M-1 -20 C7 -23 21 -22 28 -14 C30 -10 28 -5 24 -4 C16 -1 5 -1 -2 -5 C-6 -10 -5 -16 -1 -20 Z"
+        d="M-1 -19 C7 -22 21 -21 27 -13 C29 -9 27 -5 23 -4 C15 -1 5 -1 -2 -5 C-6 -10 -5 -15 -1 -19 Z"
         fill="#b96f88"
       />
       <path
-        d="M2 -15 C-1 -25 1 -38 8 -47 C13 -53 23 -53 28 -47 C33 -40 33 -29 30 -20 C27 -12 23 -8 17 -7 C10 -6 5 -9 2 -15 Z"
+        d="M2 -13 C0 -19 0 -27 2 -35 C4 -42 9 -46 15 -46 C21 -45 24 -40 25 -33 C26 -25 24 -15 20 -8 C16 -3 6 -5 2 -13 Z"
         fill="#d98da4"
       />
       <path
-        d="M22 -51 C30 -45 32 -33 30 -22 C27 -13 23 -9 17 -7 C23 -16 25 -28 24 -40 C24 -45 23 -48 22 -51 Z"
+        d="M19 -42 C24 -35 24 -25 21 -15 C19 -9 15 -6 10 -5 C16 -14 18 -25 16 -36 C15 -40 16 -42 19 -42 Z"
         fill="#bf748c"
         opacity="0.85"
       />
       <path
-        d="M18 -42 C10 -39 2 -34 -6 -28"
+        d="M17 -38 C10 -35 2 -30 -5 -24"
         fill="none"
         stroke="#e5a5b8"
-        strokeWidth="5.8"
+        strokeWidth="5.6"
         strokeLinecap="round"
       />
-      <circle cx="-9" cy="-26" r="3.2" fill="#f1ceb2" />
-      <rect x="-1" y="-53" width="8" height="9" rx="4" fill="#e7c1a4" />
-      <g transform="translate(-2 -61) rotate(-14)">
+      <circle cx="-7" cy="-23" r="3" fill="#f1ceb2" />
+      <rect x="8" y="-53" width="8" height="10" rx="4" fill="#e7c1a4" />
+      <g transform="translate(10 -59) rotate(-8)">
         <path
-          d="M3 -12 C15 -10 22 2 21 17 C20 28 14 35 6 34 C11 26 11 14 7 4 C4 -2 1 -7 3 -12 Z"
+          d="M5 -11 C16 -8 22 4 21 18 C20 27 15 33 8 33 C12 24 12 12 8 3 C5 -2 2 -7 5 -11 Z"
           fill="#342b3c"
         />
-        <circle r="11.2" fill="#f1ceb2" />
+        <circle r="10.5" fill="#f1ceb2" />
         <path
-          d="M-10.5 -2 C-11.5 -11 -4 -17 4 -17 C11 -17 15 -11 15 -4 C15 1 12 5 9 7 C10 1 7 -4 2 -6 C-3 -8 -7 -5 -9.5 1 Z"
+          d="M-10 3 C-11 -6 -4 -13 4 -13 C10 -13 14 -8 14 -1 C14 4 11 8 7 9 C7 3 4 -1 0 -3 C-4 -5 -8 -2 -10 3 Z"
           fill="#342b3c"
         />
         <path
-          d="M9 -14 C13 -8 13 0 10 5 C8 8 5 8 3 8 C7 2 7 -6 6 -11 Z"
+          d="M9 -10 C12 -5 12 2 9 6 C7 9 5 9 3 9 C6 3 6 -3 5 -8 Z"
           fill="#4a3d53"
-          opacity="0.8"
+          opacity="0.75"
         />
         <path
-          d="M5 -13 C8 -14 11 -13 13 -10"
+          d="M5 -12 C8 -13 11 -12 13 -9"
           fill="none"
           stroke="#f2b6c8"
           strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        <circle cx="-6.3" cy="-1" r="1" fill="#40312c" opacity="0.75" />
-        <path
-          d="M-10.5 0 C-12.5 2 -12.5 4 -11 4.3"
-          fill="none"
-          stroke="#e2b998"
-          strokeWidth="1.7"
           strokeLinecap="round"
         />
       </g>
@@ -1034,7 +1018,7 @@ export function UnderSkyScene({
       className={`theme-other-sky-scene theme-other-sky-scene--${variant}`}
       aria-hidden="true"
     >
-      <span className="theme-other-sky-skyglow" />
+      {variant === 'moon' && <span className="theme-other-sky-skyglow" />}
       <SkyStars stars={stars} animated={motionEnabled} />
       {variant === 'moon' && <FullMoon />}
       <div className="theme-other-sky-snowfield">

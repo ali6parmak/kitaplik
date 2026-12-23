@@ -28,6 +28,8 @@ The screenshots use temporary demo data.
 | ![Two-page PDF spread](docs/screenshots/reader-pdf.png) | ![Continuous PDF scroll](docs/screenshots/reader-continuous.png) |
 | **PDF – highlight or add a note** | **PDF – all notes and highlights** |
 | ![Selecting PDF text with highlight colours and a note action](docs/screenshots/reader-annotation-toolbar.png) | ![Notes drawer listing highlights and notes for a PDF](docs/screenshots/reader-annotations.png) |
+| **PDF – theme-aware document appearance** | **PDF – appearance modes and strength** |
+| ![PDF page rendered in the Rain theme's paper and ink colours](docs/screenshots/reader-pdf-theme.png) | ![Document appearance menu with Belge, Temaya uyumlu, Sepya and Gece modes plus theme strength control](docs/screenshots/reader-pdf-appearance.png) |
 | **EPUB – chapters, illustration and typography** | **Markdown – highlights, notes and Markdown export** |
 | ![EPUB reader showing a chapter with an illustration](docs/screenshots/reader-epub.png) | ![Markdown document with highlights and the notes drawer](docs/screenshots/reader-markdown.png) |
 | **Markdown – contents and bookmarks** | **CBZ – single page** |
@@ -200,6 +202,26 @@ The screenshots use temporary demo data.
   - **Çift sayfa** – a two-page spread with a book-like feel. Clicking a page
     does not turn it; use the side arrows, page controls, page-number box or
     arrow keys to move between spreads.
+- **Görünüm** (document appearance) in the reader top bar is an optional visual
+  treatment for PDF pages; **Belge** is the default and shows the original white
+  page. The other modes repaint the rendered page without changing its layout
+  or the file:
+  - **Temaya uyumlu** uses the active app theme's `--paper` and `--ink` colours,
+    and updates automatically when you switch themes.
+  - **Sepya** uses a warm parchment paper and dark brown ink.
+  - **Gece** uses a deep charcoal paper and light type, even on a light app
+    theme.
+  - **Tema yoğunluğu** offers **Yumuşak / Dengeli / Tam**. On light palettes it
+    softens how much tint is applied; on dark palettes it keeps paper darker
+    than ink while reducing contrast instead of collapsing the page into
+    unreadable middle grey.
+- The appearance pass remaps neutral paper, ink and grayscale pixels while
+  leaving saturated illustrations, coloured links, highlights and covers
+  untouched. Pages dominated by colour (photo/illustration covers) keep their
+  original palette, and strongly coloured regions protect light text printed
+  over them, so white lettering on a coloured callout stays readable. Search,
+  text selection, highlights, notes, page layout, zoom and fullscreen all keep
+  working unchanged; the original PDF is never modified.
 - Text on a page is selectable and copyable in every mode, through PDF.js's
   invisible text layer over the rendered canvas. Dragging over text selects it
   and double-click selects a word without changing pages or spreads.
@@ -361,6 +383,7 @@ The screenshots use temporary demo data.
 | Frontend | React 19, TypeScript, Vite 7, React Router |
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
+| PDF appearance | Canvas pixel tone mapping with colour/region protection; no extra dependency |
 | EPUB/CBZ import | `yauzl` (ZIP), `fast-xml-parser` (OPF/NCX/container), `cheerio` (XHTML/image rewriting), `sanitize-html` |
 | Markdown import | `markdown-it` |
 | Reflowable annotations | CSS Custom Highlight API (`CSS.highlights`) with DOMPurify-sanitized chapter HTML |
@@ -484,8 +507,10 @@ kept in `backups/` when the regular snapshot interval allows.
 | `KITAPLIK_APP_URL` | API server URL | Base URL the headless exporter loads the print page from |
 
 Appearance preferences are browser-local and stored in `localStorage` under
-`kitaplik.theme` and `kitaplik.themeMotion`; they are not part of
-`library.json`. An unsaved new-book draft is kept under
+`kitaplik.theme` and `kitaplik.themeMotion`; the PDF document appearance mode
+and strength are stored under `kitaplik.pdfAppearance` and
+`kitaplik.pdfAppearanceStrength`. They are not part of `library.json`, which
+keeps documents and their metadata on disk. An unsaved new-book draft is kept under
 `kitaplik.newBookDraft.v1` and removed after saving or discarding.
 
 There is no login and no encryption at rest. The server binds to localhost by
@@ -639,16 +664,25 @@ private.
   speed, opacity or particle
   colours is all data. A new kind of effect needs a renderer in
   `ThemeAtmosphere` and a new `type` on `ThemeEffect` (the built-in renderers are
-  `petals`, `rain`, `snow`, `shooting-stars`, `leaves` and `dandelions`). PDF pages, book covers and
-  the exported print document keep their own white/paper colours regardless of
-  the app theme.
+  `petals`, `rain`, `snow`, `shooting-stars`, `leaves` and `dandelions`). Book
+  covers and the exported print document keep their own colours regardless of
+  the app theme; PDF pages keep their original white paper unless **Görünüm**
+  is set to **Temaya uyumlu**, **Sepya** or **Gece**.
+- Each PDF page is drawn by PDF.js exactly as before, then the rendered canvas
+  is post-processed for a chosen document appearance. `shared/pdfAppearance.ts`
+  builds a tone curve from the target paper/ink colours and remaps neutral
+  pixels; strongly saturated pixels are preserved, colour-dominated pages are
+  skipped entirely, and a summed-area neighbourhood check protects white/dark
+  text over coloured regions. The preferences live in `localStorage`, the
+  renderer re-runs on theme or preference changes, and no server route or file
+  on disk changes.
 - Cover art for written books is drawn in CSS from the title, author and one of
   six cover themes, so no image generation is needed.
 
 ### Project layout
 
 ```text
-shared/            Types, spacing defaults/ranges, annotation colours, cover themes and editor fonts
+shared/            Types, spacing defaults/ranges, annotation colours, PDF appearance tone mapping, cover themes and editor fonts
 server/
   index.ts         Express app, routes and validation
   store.ts         JSON-backed library store, v1/v2→v3 migration, backups and format-specific serializers
@@ -664,11 +698,11 @@ server/
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, PdfReader, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  components/      LibraryNav, PdfReader, PdfAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, PDF.js helpers, PDF appearance preferences/canvas pass, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups and sanitizer
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer and PDF appearance mapping
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```
@@ -740,6 +774,15 @@ tests/             Unit tests for the store, migrations, format importers, backu
   search is available from the header search button and page bookmarks from
   **Araçlar**; imported PDF annotations and writing annotations back into the
   PDF are not supported yet.
+- **Görünüm** is a reading overlay, not a PDF conversion: it neither reflows nor
+  OCRs the document, and the original pages, annotations and downloaded file
+  stay untouched. Colour-dominated pages (covers, full-page illustrations) keep
+  their original palette by design, and strongly coloured regions protect the
+  text printed over them. Grayscale photos/illustrations on text pages may
+  become duotone; **Belge** or a softer **Tema yoğunluğu** keeps more of their
+  original tones. CBZ/comic pages are not recoloured, and the appearance menu
+  is shown only for PDFs because EPUB, Markdown and TXT already use the active
+  theme's paper and ink.
 - The PDF reader has no thumbnail sidebar; continuous mode lays out all pages but
   renders them lazily as they approach the viewport.
 - Writing uses automatic pagination, but page breaks are not manual yet, and

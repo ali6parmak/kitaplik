@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  NIGHT_PALETTE,
+  SEPIA_PALETTE,
+  parseColorToRgb,
+  recolorPdfImageData,
+  resolvePdfAppearancePalette,
+} from '../shared/pdfAppearance';
+
+test('parseColorToRgb understands hex and rgb theme tokens', () => {
+  assert.deepEqual(parseColorToRgb('#fff'), [255, 255, 255]);
+  assert.deepEqual(parseColorToRgb('#182a35'), [24, 42, 53]);
+  assert.deepEqual(parseColorToRgb('#fffdf8ff'), [255, 253, 248]);
+  assert.deepEqual(parseColorToRgb('rgb(24, 42, 53)'), [24, 42, 53]);
+  assert.deepEqual(parseColorToRgb('rgba(24, 42, 53, 0.7)'), [24, 42, 53]);
+  assert.equal(parseColorToRgb('not-a-colour'), null);
+});
+
+test('resolvePdfAppearancePalette selects fixed, theme and fallback colours', () => {
+  const sepia = resolvePdfAppearancePalette('sepia', {
+    paper: '#ffffff',
+    ink: '#000000',
+  });
+  assert.equal(sepia.paper, SEPIA_PALETTE.paper);
+  assert.equal(sepia.ink, SEPIA_PALETTE.ink);
+  assert.deepEqual(sepia.paperRgb, [242, 228, 201]);
+
+  const night = resolvePdfAppearancePalette('night', {
+    paper: '#ffffff',
+    ink: '#000000',
+  });
+  assert.equal(night.paper, NIGHT_PALETTE.paper);
+  assert.equal(night.ink, NIGHT_PALETTE.ink);
+
+  const theme = resolvePdfAppearancePalette('theme', {
+    paper: '#182a35',
+    ink: '#e7f0f4',
+  });
+  assert.equal(theme.paper, '#182a35');
+  assert.equal(theme.ink, '#e7f0f4');
+  assert.deepEqual(theme.paperRgb, [24, 42, 53]);
+  assert.deepEqual(theme.inkRgb, [231, 240, 244]);
+
+  const fallback = resolvePdfAppearancePalette('theme', {
+    paper: 'invalid',
+    ink: 'invalid',
+  });
+  assert.equal(fallback.paper, '#fffdf8');
+  assert.equal(fallback.ink, '#2c2218');
+});
+
+test('recolorPdfImageData remaps paper and ink while preserving coloured pixels', () => {
+  const pixels = new Uint8ClampedArray(16 * 4).fill(255);
+  const setPixel = (x: number, r: number, g: number, b: number) => {
+    pixels.set([r, g, b, 255], x * 4);
+  };
+  setPixel(0, 255, 255, 255); // paper
+  setPixel(1, 0, 0, 0); // ink
+  setPixel(10, 220, 50, 40); // saturated illustration/red
+  setPixel(11, 12, 120, 220); // saturated blue link
+
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width: 16,
+    height: 1,
+  });
+
+  assert.deepEqual(Array.from(pixels.slice(0, 4)), [242, 228, 201, 255]);
+  assert.deepEqual(Array.from(pixels.slice(4, 8)), [58, 42, 28, 255]);
+  assert.deepEqual(Array.from(pixels.slice(40, 44)), [220, 50, 40, 255]);
+  assert.deepEqual(Array.from(pixels.slice(44, 48)), [12, 120, 220, 255]);
+});
+
+const SEPIA_PALETTE_RGB_PAPER: [number, number, number] = [242, 228, 201];
+const SEPIA_PALETTE_RGB_INK: [number, number, number] = [58, 42, 28];
+
+test('recolorPdfImageData maps neutral midtones and honours strength', () => {
+  const pixels = new Uint8ClampedArray([
+    128, 128, 128, 255,
+    255, 255, 255, 255,
+  ]);
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width: 2,
+    height: 1,
+  });
+  assert.ok(pixels[0] > 58 && pixels[0] < 242);
+  assert.ok(pixels[1] > 42 && pixels[1] < 228);
+  assert.ok(pixels[2] > 28 && pixels[2] < 201);
+  assert.equal(pixels[3], 255);
+
+  const softer = new Uint8ClampedArray([255, 255, 255, 255]);
+  recolorPdfImageData(softer, {
+    strength: 0.55,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width: 1,
+    height: 1,
+  });
+  assert.deepEqual(Array.from(softer), [248, 240, 225, 255]);
+
+  const untouched = new Uint8ClampedArray([255, 255, 255, 255]);
+  recolorPdfImageData(untouched, {
+    strength: 0,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width: 1,
+    height: 1,
+  });
+  assert.deepEqual(Array.from(untouched), [255, 255, 255, 255]);
+});
+
+test('recolorPdfImageData turns transparent page pixels into the target paper', () => {
+  const pixels = new Uint8ClampedArray([0, 0, 0, 0]);
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width: 1,
+    height: 1,
+  });
+  assert.deepEqual(Array.from(pixels), [242, 228, 201, 255]);
+});
+
+test('recolorPdfImageData maps warm dark text as neutral ink', () => {
+  const pixels = new Uint8ClampedArray([36, 32, 25, 255, 255, 255, 255, 255]);
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: [24, 26, 31],
+    inkRgb: [217, 221, 227],
+    width: 2,
+    height: 1,
+  });
+  assert.ok(pixels[0] > 150);
+  assert.ok(pixels[1] > 150);
+  assert.ok(pixels[2] > 150);
+  assert.deepEqual(Array.from(pixels.slice(4, 8)), [24, 26, 31, 255]);
+});
+
+test('sparse coloured text does not leave a white halo on dark paper', () => {
+  const width = 21;
+  const pixels = new Uint8ClampedArray(width * 4).fill(255);
+  pixels.set([30, 80, 180, 255], 10 * 4);
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: [24, 26, 31],
+    inkRgb: [217, 221, 227],
+    width,
+    height: 1,
+  });
+  assert.deepEqual(Array.from(pixels.slice(9 * 4, 9 * 4 + 4)), [
+    24, 26, 31, 255,
+  ]);
+  assert.deepEqual(Array.from(pixels.slice(10 * 4, 10 * 4 + 4)), [
+    30, 80, 180, 255,
+  ]);
+  assert.deepEqual(Array.from(pixels.slice(11 * 4, 11 * 4 + 4)), [
+    24, 26, 31, 255,
+  ]);
+});
+
+test('soft dark palettes keep readable contrast instead of collapsing to grey', () => {
+  const pixels = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]);
+  recolorPdfImageData(pixels, {
+    strength: 0.55,
+    paperRgb: [24, 26, 31],
+    inkRgb: [217, 221, 227],
+    width: 2,
+    height: 1,
+  });
+  assert.ok(pixels[0] > 24 && pixels[0] < 100);
+  assert.ok(pixels[4] > 150 && pixels[4] < 217);
+  assert.ok(pixels[4] - pixels[0] > 100);
+});
+
+test('recolorPdfImageData leaves colour-dominated pages untouched', () => {
+  const pixels = new Uint8ClampedArray(8 * 8 * 4);
+  for (let index = 0; index < pixels.length; index += 4) {
+    pixels[index] = 220;
+    pixels[index + 1] = 50;
+    pixels[index + 2] = 40;
+    pixels[index + 3] = 255;
+  }
+  const before = Array.from(pixels);
+  const applied = recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width: 8,
+    height: 8,
+  });
+  assert.equal(applied, false);
+  assert.deepEqual(Array.from(pixels), before);
+});
+
+test('recolorPdfImageData protects neutral pixels inside coloured regions', () => {
+  const width = 64;
+  const height = 64;
+  const pixels = new Uint8ClampedArray(width * height * 4).fill(255);
+  const setPixel = (x: number, y: number, r: number, g: number, b: number) => {
+    const index = (y * width + x) * 4;
+    pixels[index] = r;
+    pixels[index + 1] = g;
+    pixels[index + 2] = b;
+    pixels[index + 3] = 255;
+  };
+  // Top-left 16×16 colour block with a small white "text" block inside it.
+  for (let y = 0; y < 16; y += 1) {
+    for (let x = 0; x < 16; x += 1) {
+      const insideLabel = x >= 6 && x <= 9 && y >= 6 && y <= 9;
+      if (!insideLabel) setPixel(x, y, 40, 110, 180);
+    }
+  }
+
+  const applied = recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width,
+    height,
+  });
+  assert.equal(applied, true);
+
+  const whiteIndex = (7 * width + 7) * 4;
+  assert.deepEqual(Array.from(pixels.slice(whiteIndex, whiteIndex + 4)), [
+    255, 255, 255, 255,
+  ]);
+  const pageIndex = (40 * width + 40) * 4;
+  assert.deepEqual(Array.from(pixels.slice(pageIndex, pageIndex + 4)), [
+    242, 228, 201, 255,
+  ]);
+});

@@ -619,6 +619,127 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         .click();
       await page.waitForSelector('.pdf-page .textLayer span', { timeout: 20_000 });
 
+      const readPdfCorner = () =>
+        page.evaluate(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>(
+            '.pdf-page__canvas',
+          );
+          const context = canvas?.getContext('2d');
+          if (!canvas || !context) return null;
+          return Array.from(context.getImageData(2, 2, 1, 1).data);
+        });
+      const initialCorner = await readPdfCorner();
+      assert.ok(
+        initialCorner &&
+          initialCorner[0] > 248 &&
+          initialCorner[1] > 248 &&
+          initialCorner[2] > 248,
+        'PDF sayfası başlangıçta beyaz olmalı.',
+      );
+
+      await page
+        .getByRole('button', { name: /^Belge görünümü:/ })
+        .click();
+      await page.waitForSelector('.pdf-appearance-menu');
+      assert.equal(
+        await page.locator('.pdf-appearance-menu [role="radio"]').count(),
+        4,
+      );
+
+      await page.getByRole('radio', { name: /Sepya/ }).click();
+      await waitForValue(
+        async () => {
+          const pixel = await readPdfCorner();
+          return Boolean(
+            pixel &&
+              pixel[0] > 220 &&
+              pixel[0] < 252 &&
+              pixel[1] > 205 &&
+              pixel[1] < 240 &&
+              pixel[2] > 175 &&
+              pixel[2] < 220 &&
+              pixel[2] < pixel[0],
+          );
+        },
+        'Sepya belge görünümünün uygulanması',
+        15_000,
+      );
+      assert.equal(
+        await page.locator('.pdf-reader').getAttribute('data-appearance'),
+        'sepia',
+      );
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('kitaplik.pdfAppearance')),
+        'sepia',
+      );
+      await page.getByRole('radio', { name: 'Yumuşak' }).click();
+      assert.equal(
+        await page.evaluate(() =>
+          localStorage.getItem('kitaplik.pdfAppearanceStrength'),
+        ),
+        '0.55',
+      );
+      await page.getByRole('radio', { name: 'Tam' }).click();
+      assert.equal(
+        await page.evaluate(() =>
+          localStorage.getItem('kitaplik.pdfAppearanceStrength'),
+        ),
+        '1',
+      );
+
+      await page.getByRole('radio', { name: /Temaya uyumlu/ }).click();
+      await waitForValue(
+        async () => {
+          const pixel = await readPdfCorner();
+          return Boolean(
+            pixel &&
+              pixel[0] === 255 &&
+              pixel[1] === 253 &&
+              pixel[2] === 248,
+          );
+        },
+        'tema uyumlu belge görünümünün uygulanması',
+        15_000,
+      );
+      await page.getByRole('radio', { name: /Gece/ }).click();
+      await waitForValue(
+        async () => {
+          const pixel = await readPdfCorner();
+          return Boolean(
+            pixel &&
+              pixel[0] < 60 &&
+              pixel[1] < 60 &&
+              pixel[2] < 60 &&
+              pixel[0] > 5,
+          );
+        },
+        'gece belge görünümünün uygulanması',
+        15_000,
+      );
+      await page.getByRole('radio', { name: /^Belge / }).click();
+      await waitForValue(
+        async () => {
+          const pixel = await readPdfCorner();
+          return Boolean(
+            pixel &&
+              pixel[0] > 248 &&
+              pixel[1] > 248 &&
+              pixel[2] > 248,
+          );
+        },
+        'belge görünümüne geri dönülmesi',
+        15_000,
+      );
+      assert.equal(
+        await page.locator('.pdf-reader').getAttribute('data-appearance'),
+        'original',
+      );
+      await page.keyboard.press('Escape');
+      await waitForValue(
+        async () => (await page.locator('.pdf-appearance-menu').count()) === 0,
+        'belge görünümü menüsünün kapanması',
+      );
+
       await page
         .getByRole('button', { name: 'Görüntüleme biçimi: Tek sayfa' })
         .click();

@@ -36,6 +36,7 @@ import { api, errorMessage } from '../lib/api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { libraryHref } from '../lib/libraryRoutes';
 import { PdfReader, type AnnotationJumpTarget } from '../components/PdfReader';
+import { PdfAppearanceMenu } from '../components/PdfAppearanceMenu';
 import { ThemePicker } from '../components/ThemePicker';
 import { NotesPanel } from '../components/NotesPanel';
 import { PdfStudyPanel } from '../components/PdfStudyPanel';
@@ -53,6 +54,13 @@ import {
   savePdfViewMode,
   type PdfViewMode,
 } from '../lib/readerPrefs';
+import {
+  clampPdfAppearanceStrength,
+  loadPdfAppearanceSettings,
+  savePdfAppearanceMode,
+  savePdfAppearanceStrength,
+} from '../lib/pdfAppearance';
+import type { PdfAppearanceMode } from '../../shared/pdfAppearance';
 import { useToast } from '../hooks/useToast';
 
 type Status = 'loading' | 'ready' | 'error';
@@ -82,6 +90,9 @@ export default function ReaderPage() {
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
   const [viewMode, setViewMode] = useState<PdfViewMode>(() => loadPdfViewMode());
+  const [pdfAppearance, setPdfAppearance] = useState(() =>
+    loadPdfAppearanceSettings(),
+  );
   const [annotations, setAnnotations] = useState<BookAnnotation[]>([]);
   const [notesOpen, setNotesOpen] = useState(false);
   const [studyOpen, setStudyOpen] = useState(false);
@@ -184,6 +195,17 @@ export default function ReaderPage() {
     setViewMode(mode);
     savePdfViewMode(mode);
   };
+
+  const changePdfAppearanceMode = useCallback((mode: PdfAppearanceMode) => {
+    setPdfAppearance((current) => ({ ...current, mode }));
+    savePdfAppearanceMode(mode);
+  }, []);
+
+  const changePdfAppearanceStrength = useCallback((strength: number) => {
+    const next = clampPdfAppearanceStrength(strength);
+    setPdfAppearance((current) => ({ ...current, strength: next }));
+    savePdfAppearanceStrength(next);
+  }, []);
 
   const closePanels = useCallback(() => {
     setStudyOpen(false);
@@ -494,6 +516,15 @@ export default function ReaderPage() {
             />
           )}
           <ThemePicker variant="reader" />
+          {isPdf && (
+            <PdfAppearanceMenu
+              mode={pdfAppearance.mode}
+              strength={pdfAppearance.strength}
+              onChangeMode={changePdfAppearanceMode}
+              onChangeStrength={changePdfAppearanceStrength}
+              onOpen={closePanels}
+            />
+          )}
 
           {isWritten && (
             <Link to={`/write/${book.id}`} className="reader-btn reader-btn--accent">
@@ -583,6 +614,8 @@ export default function ReaderPage() {
             key={book.id}
             book={book}
             viewMode={viewMode}
+            appearanceMode={pdfAppearance.mode}
+            appearanceStrength={pdfAppearance.strength}
             onPageCountKnown={handlePageCountKnown}
             backHref={backHref}
             annotations={annotations.filter(isPdfAnnotation)}

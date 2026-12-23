@@ -39,7 +39,13 @@ import {
 import type { BookDetail } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import { describePdfError, loadPdfJs } from '../lib/pdf';
+import {
+  resolvePdfAppearancePalette,
+  type PdfAppearanceMode,
+} from '../../shared/pdfAppearance';
+import { applyPdfAppearanceToCanvas } from '../lib/pdfAppearance';
 import type { PdfViewMode } from '../lib/readerPrefs';
+import { useAppTheme } from '../hooks/useTheme';
 import { useToast } from '../hooks/useToast';
 import { NoteEditorDialog } from './NoteEditorDialog';
 
@@ -52,6 +58,8 @@ export interface AnnotationJumpTarget {
 interface PdfReaderProps {
   book: BookDetail;
   viewMode: PdfViewMode;
+  appearanceMode: PdfAppearanceMode;
+  appearanceStrength: number;
   onPageCountKnown?: (pageCount: number) => void;
   backHref: string;
   annotations: PdfAnnotation[];
@@ -194,6 +202,10 @@ interface PdfPageViewProps {
   annotations: PdfAnnotation[];
   activeAnnotationId: string | null;
   onOpenAnnotation: (annotationId: string) => void;
+  appearanceMode: PdfAppearanceMode;
+  appearanceStrength: number;
+  pagePaper: string;
+  pageInk: string;
 }
 
 /**
@@ -209,6 +221,10 @@ const PdfPageView = memo(function PdfPageView({
   annotations,
   activeAnnotationId,
   onOpenAnnotation,
+  appearanceMode,
+  appearanceStrength,
+  pagePaper,
+  pageInk,
 }: PdfPageViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -321,7 +337,17 @@ const PdfPageView = memo(function PdfPageView({
             : Promise.resolve();
 
         await Promise.all([renderTask.promise, textLayerReady]);
-        if (!cancelled) setStatus('ready');
+        if (!cancelled) {
+          if (appearanceMode !== 'original') {
+            applyPdfAppearanceToCanvas(
+              canvas,
+              appearanceMode,
+              appearanceStrength,
+              { paper: pagePaper, ink: pageInk },
+            );
+          }
+          setStatus('ready');
+        }
       } catch (error) {
         if (cancelled) return;
         if ((error as { name?: string }).name === 'RenderingCancelledException') return;
@@ -338,16 +364,36 @@ const PdfPageView = memo(function PdfPageView({
       renderTask?.cancel();
       textLayer?.cancel();
     };
-  }, [pdfDocument, pageNumber, width, shouldRender, attempt]);
+  }, [
+    pdfDocument,
+    pageNumber,
+    width,
+    shouldRender,
+    attempt,
+    appearanceMode,
+    appearanceStrength,
+    pagePaper,
+    pageInk,
+  ]);
 
   const displayRatio = ratio ?? placeholderRatio ?? 2 / 3;
+  const themed = appearanceMode !== 'original';
 
   return (
     <div
       ref={containerRef}
-      className={`pdf-page ${status === 'ready' ? 'is-ready' : ''}`}
+      className={`pdf-page ${status === 'ready' ? 'is-ready' : ''} ${
+        themed ? 'is-themed' : ''
+      }`}
       data-page-number={pageNumber}
-      style={{ width, height: Math.round(width / displayRatio) }}
+      style={
+        {
+          width,
+          height: Math.round(width / displayRatio),
+          '--pdf-page-paper': pagePaper,
+          '--pdf-page-ink': pageInk,
+        } as CSSProperties
+      }
     >
       <canvas
         ref={canvasRef}
@@ -442,6 +488,8 @@ const PdfPageView = memo(function PdfPageView({
 export function PdfReader({
   book,
   viewMode,
+  appearanceMode,
+  appearanceStrength,
   onPageCountKnown,
   backHref,
   annotations,
@@ -473,6 +521,7 @@ export function PdfReader({
   const [noteError, setNoteError] = useState<string | null>(null);
   const [annotationBusy, setAnnotationBusy] = useState(false);
 
+  const { theme } = useAppTheme();
   const { notify } = useToast();
   const readerRef = useRef<HTMLDivElement>(null);
   const lastSavedPage = useRef(initialPage);
@@ -502,6 +551,25 @@ export function PdfReader({
     }
     return map;
   }, [annotations]);
+
+  const appearancePalette = useMemo(
+    () =>
+      resolvePdfAppearancePalette(appearanceMode, {
+        paper: theme.tokens['--paper'],
+        ink: theme.tokens['--ink'],
+      }),
+    [appearanceMode, theme],
+  );
+  const appearanceThemed = appearanceMode !== 'original';
+  const pagePaper = appearanceThemed ? appearancePalette.paper : '#ffffff';
+  const pageInk = appearanceThemed ? appearancePalette.ink : '#000000';
+  const effectiveAppearanceStrength = appearanceThemed ? appearanceStrength : 1;
+  const pageAppearanceProps = {
+    appearanceMode,
+    appearanceStrength: effectiveAppearanceStrength,
+    pagePaper,
+    pageInk,
+  };
 
   useEffect(() => {
     onPageCountKnownRef.current = onPageCountKnown;
@@ -1254,7 +1322,13 @@ export function PdfReader({
   const progressBarWidth = Math.max(6, Math.round(loadProgress * 100));
 
   return (
-    <div className={`pdf-reader pdf-reader--${viewMode}`} ref={readerRef}>
+    <div
+      className={`pdf-reader pdf-reader--${viewMode} ${
+        appearanceThemed ? 'pdf-reader--themed' : ''
+      }`}
+      data-appearance={appearanceMode}
+      ref={readerRef}
+    >
       <div className="pdf-stage" ref={setStageElement}>
         {status === 'ready' && pdfDocument && stageWidth > 0 && (
           <>
@@ -1270,6 +1344,7 @@ export function PdfReader({
                   annotations={annotationsByPage.get(page) ?? NO_ANNOTATIONS}
                   activeAnnotationId={activeAnnotationId}
                   onOpenAnnotation={openAnnotation}
+                  {...pageAppearanceProps}
                 />
               </div>
             )}
@@ -1287,6 +1362,7 @@ export function PdfReader({
                     annotations={annotationsByPage.get(spreadStart) ?? NO_ANNOTATIONS}
                     activeAnnotationId={activeAnnotationId}
                     onOpenAnnotation={openAnnotation}
+                    {...pageAppearanceProps}
                   />
                   {spreadEnd > spreadStart && (
                     <PdfPageView
@@ -1299,6 +1375,7 @@ export function PdfReader({
                       annotations={annotationsByPage.get(spreadEnd) ?? NO_ANNOTATIONS}
                       activeAnnotationId={activeAnnotationId}
                       onOpenAnnotation={openAnnotation}
+                      {...pageAppearanceProps}
                     />
                   )}
                 </div>
@@ -1326,6 +1403,7 @@ export function PdfReader({
                         annotations={pageAnnotations}
                         activeAnnotationId={pageHasActive ? activeAnnotationId : null}
                         onOpenAnnotation={openAnnotation}
+                        {...pageAppearanceProps}
                       />
                     );
                   })}

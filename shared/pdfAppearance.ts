@@ -1,0 +1,363 @@
+export type PdfAppearanceMode = 'original' | 'theme' | 'sepia' | 'night';
+
+export const PDF_APPEARANCE_MODES: readonly PdfAppearanceMode[] = [
+  'original',
+  'theme',
+  'sepia',
+  'night',
+];
+
+export function isPdfAppearanceMode(value: unknown): value is PdfAppearanceMode {
+  return (
+    typeof value === 'string' &&
+    (PDF_APPEARANCE_MODES as readonly string[]).includes(value)
+  );
+}
+
+export const PDF_APPEARANCE_STRENGTH_OPTIONS = [
+  { value: 0.55, label: 'Yumuşak' },
+  { value: 0.8, label: 'Dengeli' },
+  { value: 1, label: 'Tam' },
+] as const;
+
+export const DEFAULT_PDF_APPEARANCE_MODE: PdfAppearanceMode = 'original';
+export const DEFAULT_PDF_APPEARANCE_STRENGTH = 1;
+export const MIN_PDF_APPEARANCE_STRENGTH = 0.35;
+
+export const SEPIA_PALETTE = {
+  paper: '#f2e4c9',
+  ink: '#3a2a1c',
+} as const;
+
+export const NIGHT_PALETTE = {
+  paper: '#181a1f',
+  ink: '#d9dde3',
+} as const;
+
+const FALLBACK_THEME_PALETTE = {
+  paper: '#fffdf8',
+  ink: '#2c2218',
+} as const;
+
+export type RgbColor = [number, number, number];
+
+export interface PdfAppearanceThemeColors {
+  paper: string;
+  ink: string;
+}
+
+export interface PdfAppearancePalette {
+  paper: string;
+  ink: string;
+  paperRgb: RgbColor;
+  inkRgb: RgbColor;
+}
+
+function clampChannel(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+/** Parse the CSS colours used by theme tokens (#rgb/#rgba/#rrggbb/#rrggbbaa or rgb()/rgba()). */
+export function parseColorToRgb(value: string): RgbColor | null {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return null;
+
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(normalized);
+  if (hex) {
+    const digits = hex[1];
+    if (digits.length === 3 || digits.length === 4) {
+      return [
+        Number.parseInt(`${digits[0]}${digits[0]}`, 16),
+        Number.parseInt(`${digits[1]}${digits[1]}`, 16),
+        Number.parseInt(`${digits[2]}${digits[2]}`, 16),
+      ];
+    }
+    if (digits.length === 6 || digits.length === 8) {
+      return [
+        Number.parseInt(digits.slice(0, 2), 16),
+        Number.parseInt(digits.slice(2, 4), 16),
+        Number.parseInt(digits.slice(4, 6), 16),
+      ];
+    }
+    return null;
+  }
+
+  const rgb = /^rgba?\(([^)]+)\)$/i.exec(normalized);
+  if (!rgb) return null;
+  const parts = rgb[1].split(/[\s,/]+/).filter(Boolean);
+  if (parts.length < 3) return null;
+  const channels = parts.slice(0, 3).map((part) => {
+    if (part.endsWith('%')) {
+      return (Number.parseFloat(part) / 100) * 255;
+    }
+    return Number.parseFloat(part);
+  });
+  if (channels.some((channel) => !Number.isFinite(channel))) return null;
+  return [
+    clampChannel(channels[0]),
+    clampChannel(channels[1]),
+    clampChannel(channels[2]),
+  ];
+}
+
+export function resolvePdfAppearancePalette(
+  mode: PdfAppearanceMode,
+  themeColors: PdfAppearanceThemeColors,
+): PdfAppearancePalette {
+  let paper: string;
+  let ink: string;
+
+  switch (mode) {
+    case 'sepia':
+      paper = SEPIA_PALETTE.paper;
+      ink = SEPIA_PALETTE.ink;
+      break;
+    case 'night':
+      paper = NIGHT_PALETTE.paper;
+      ink = NIGHT_PALETTE.ink;
+      break;
+    case 'theme': {
+      const parsedPaper = parseColorToRgb(themeColors.paper);
+      const parsedInk = parseColorToRgb(themeColors.ink);
+      paper = parsedPaper ? themeColors.paper : FALLBACK_THEME_PALETTE.paper;
+      ink = parsedInk ? themeColors.ink : FALLBACK_THEME_PALETTE.ink;
+      break;
+    }
+    case 'original':
+    default:
+      paper = '#ffffff';
+      ink = '#000000';
+      break;
+  }
+
+  const paperRgb =
+    parseColorToRgb(paper) ?? parseColorToRgb(FALLBACK_THEME_PALETTE.paper)!;
+  const inkRgb =
+    parseColorToRgb(ink) ?? parseColorToRgb(FALLBACK_THEME_PALETTE.ink)!;
+
+  return { paper, ink, paperRgb, inkRgb };
+}
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+const NEUTRAL_CHROMA_LOW = 14;
+const NEUTRAL_CHROMA_HIGH = 56;
+
+export interface PdfAppearanceRecolorOptions {
+  strength: number;
+  paperRgb: RgbColor;
+  inkRgb: RgbColor;
+  width: number;
+  height: number;
+}
+
+/**
+ * Recolour neutral (paper/ink/grayscale) pixels in place while leaving
+ * saturated pixels — coloured illustrations, links, highlights — untouched.
+ * Pages dominated by colour (photo covers, full-page illustrations) and
+ * strongly coloured regions (white type on a coloured callout) are protected
+ * from remapping. The operation is deterministic and works on a copy of
+ * rendered PDF pixels, never on the original file.
+ */
+export function recolorPdfImageData(
+  data: Uint8ClampedArray,
+  options: PdfAppearanceRecolorOptions,
+): boolean {
+  const strength = Math.max(0, Math.min(1, options.strength));
+  if (strength <= 0) return false;
+
+  const width = Math.max(0, Math.floor(options.width));
+  const height = Math.max(0, Math.floor(options.height));
+  if (width <= 0 || height <= 0 || data.length < width * height * 4) return false;
+
+  const [paperR, paperG, paperB] = options.paperRgb;
+  const [inkR, inkG, inkB] = options.inkRgb;
+  const paperLuma = paperR * 0.299 + paperG * 0.587 + paperB * 0.114;
+  const inkLuma = inkR * 0.299 + inkG * 0.587 + inkB * 0.114;
+  const softness = 1 - strength;
+
+  // For light palettes reduce the amount of tint applied. For dark palettes
+  // (night mode, dark app themes) blending towards a white original would
+  // collapse contrast into middle grey, so instead soften the contrast of the
+  // dark palette itself while keeping paper darker than ink.
+  const darkTarget = paperLuma < inkLuma;
+  let effectivePaperR: number;
+  let effectivePaperG: number;
+  let effectivePaperB: number;
+  let effectiveInkR: number;
+  let effectiveInkG: number;
+  let effectiveInkB: number;
+  if (darkTarget) {
+    const factor = softness * 0.35;
+    effectivePaperR = Math.round(paperR + (inkR - paperR) * factor);
+    effectivePaperG = Math.round(paperG + (inkG - paperG) * factor);
+    effectivePaperB = Math.round(paperB + (inkB - paperB) * factor);
+    effectiveInkR = Math.round(inkR + (paperR - inkR) * factor);
+    effectiveInkG = Math.round(inkG + (paperG - inkG) * factor);
+    effectiveInkB = Math.round(inkB + (paperB - inkB) * factor);
+  } else {
+    effectivePaperR = Math.round(paperR + (255 - paperR) * softness);
+    effectivePaperG = Math.round(paperG + (255 - paperG) * softness);
+    effectivePaperB = Math.round(paperB + (255 - paperB) * softness);
+    effectiveInkR = Math.round(inkR * strength);
+    effectiveInkG = Math.round(inkG * strength);
+    effectiveInkB = Math.round(inkB * strength);
+  }
+  const toneR = new Uint8ClampedArray(256);
+  const toneG = new Uint8ClampedArray(256);
+  const toneB = new Uint8ClampedArray(256);
+
+  for (let level = 0; level < 256; level += 1) {
+    const t = level / 255;
+    toneR[level] = Math.round(effectiveInkR + (effectivePaperR - effectiveInkR) * t);
+    toneG[level] = Math.round(effectiveInkG + (effectivePaperG - effectiveInkG) * t);
+    toneB[level] = Math.round(effectiveInkB + (effectivePaperB - effectiveInkB) * t);
+  }
+
+  const coloredMask = new Uint8Array(width * height);
+  let pageColored = 0;
+
+  // First pass: locate strongly coloured pixels.
+  for (let y = 0; y < height; y += 1) {
+    const rowIndex = y * width * 4;
+    const maskRow = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const index = rowIndex + x * 4;
+      if (isStronglyColored(data[index], data[index + 1], data[index + 2])) {
+        coloredMask[maskRow + x] = 1;
+        pageColored += 1;
+      }
+    }
+  }
+
+  // A true illustration or photo cover already carries its own palette — keep
+  // it untouched so white lettering on a coloured background stays readable.
+  if (pageColored / (width * height) >= COLORFUL_PAGE_RATIO) return false;
+
+  // White lettering (or dark type) printed over coloured artwork must keep its
+  // original contrast. Build a summed-area table over strong colour so a pixel
+  // is protected only when its neighbourhood is dominated by colour. Sparse
+  // coloured text on white paper therefore does not get a white halo.
+  const stride = width + 1;
+  const coloredIntegral = new Uint32Array(stride * (height + 1));
+  for (let y = 0; y < height; y += 1) {
+    const maskRow = y * width;
+    const aboveRow = y * stride;
+    const currentRow = (y + 1) * stride;
+    let rowSum = 0;
+    for (let x = 0; x < width; x += 1) {
+      rowSum += coloredMask[maskRow + x];
+      coloredIntegral[currentRow + x + 1] =
+        coloredIntegral[aboveRow + x + 1] + rowSum;
+    }
+  }
+
+  for (let y = 0; y < height; y += 1) {
+    const rowIndex = y * width * 4;
+    for (let x = 0; x < width; x += 1) {
+      const index = rowIndex + x * 4;
+      const alpha = data[index + 3];
+      if (alpha === 0) {
+        data[index] = effectivePaperR;
+        data[index + 1] = effectivePaperG;
+        data[index + 2] = effectivePaperB;
+        data[index + 3] = 255;
+        continue;
+      }
+      if (
+        coloredShare(
+          coloredIntegral,
+          stride,
+          width,
+          height,
+          x,
+          y,
+          PROTECTED_COLOR_RADIUS,
+        ) >= LOCAL_PROTECTED_COLOR_RATIO
+      ) {
+        continue;
+      }
+
+      let r = data[index];
+      let g = data[index + 1];
+      let b = data[index + 2];
+      if (alpha < 255) {
+        // PDF.js normally paints an opaque page, but if a canvas has transparent
+        // pixels, composite them over white before applying the tone curve.
+        const alphaFraction = alpha / 255;
+        const inverse = 1 - alphaFraction;
+        r = Math.round(r * alphaFraction + 255 * inverse);
+        g = Math.round(g * alphaFraction + 255 * inverse);
+        b = Math.round(b * alphaFraction + 255 * inverse);
+      }
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const chroma = max - min;
+      let weight = 0;
+
+      if (chroma < NEUTRAL_CHROMA_HIGH) {
+        const chromaWeight =
+          chroma <= NEUTRAL_CHROMA_LOW
+            ? 1
+            : 1 - smoothstep(NEUTRAL_CHROMA_LOW, NEUTRAL_CHROMA_HIGH, chroma);
+        weight = chromaWeight;
+      }
+
+      if (weight > 0) {
+        const luma = r * 0.299 + g * 0.587 + b * 0.114;
+        const level =
+          luma <= 0 ? 0 : luma >= 255 ? 255 : Math.round(luma);
+        const inverse = 1 - weight;
+        r = Math.round(r * inverse + toneR[level] * weight);
+        g = Math.round(g * inverse + toneG[level] * weight);
+        b = Math.round(b * inverse + toneB[level] * weight);
+      }
+
+      data[index] = r;
+      data[index + 1] = g;
+      data[index + 2] = b;
+      data[index + 3] = 255;
+    }
+  }
+
+  return true;
+}
+
+const COLORFUL_PAGE_RATIO = 0.3;
+const PROTECTED_COLOR_RADIUS = 5;
+const LOCAL_PROTECTED_COLOR_RATIO = 0.55;
+const STRONG_COLOR_CHROMA = 48;
+const STRONG_COLOR_SATURATION = 0.25;
+
+function coloredShare(
+  integral: Uint32Array,
+  stride: number,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  radius: number,
+): number {
+  const x0 = Math.max(0, x - radius);
+  const x1 = Math.min(width, x + radius + 1);
+  const y0 = Math.max(0, y - radius);
+  const y1 = Math.min(height, y + radius + 1);
+  const sum =
+    integral[y1 * stride + x1] -
+    integral[y0 * stride + x1] -
+    integral[y1 * stride + x0] +
+    integral[y0 * stride + x0];
+  return sum / ((x1 - x0) * (y1 - y0));
+}
+
+function isStronglyColored(r: number, g: number, b: number): boolean {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const chroma = max - min;
+  if (chroma < STRONG_COLOR_CHROMA) return false;
+  return max > 0 && chroma / max >= STRONG_COLOR_SATURATION;
+}

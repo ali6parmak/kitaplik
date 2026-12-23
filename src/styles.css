@@ -2153,6 +2153,10 @@ dialog.modal::backdrop {
   border-color: color-mix(in srgb, var(--reader-ink) 26%, transparent);
 }
 
+.reader-edit-btn {
+  text-decoration: none;
+}
+
 .reader-notes-btn.is-open {
   color: var(--on-gold);
   background: var(--gold-soft);
@@ -7834,6 +7838,147 @@ dialog.modal.tags-dialog-modal {
     left: auto;
     width: min(304px, calc(100vw - 20px));
     max-height: calc(100dvh - var(--reader-top-h) - 24px);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown / TXT source editor                                        */
+/* ------------------------------------------------------------------ */
+
+.document-editor-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 0.6rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.document-editor-main {
+  width: min(100% - clamp(24px, 6vw, 72px), 1040px);
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 40px) 0 80px;
+}
+
+.document-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(18px, 3vw, 28px);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+}
+
+.document-editor-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.document-editor-hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.document-editor-note {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.document-editor-textarea {
+  width: 100%;
+  height: min(62vh, 720px);
+  min-height: 320px;
+  padding: 18px 20px;
+  color: var(--ink);
+  font-family: var(--font-mono, 'JetBrains Mono Variable', monospace);
+  font-size: 0.9rem;
+  font-weight: 450;
+  line-height: 1.7;
+  tab-size: 2;
+  resize: vertical;
+  background: color-mix(in srgb, var(--paper) 95%, var(--ink) 2%);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.document-editor-textarea:focus {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 10%, transparent);
+}
+
+.document-editor-textarea.has-error {
+  border-color: var(--danger);
+}
+
+.document-editor-error {
+  margin: 0;
+}
+
+.document-editor-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-editor-status span {
+  white-space: nowrap;
+}
+
+.document-editor-shortcut {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .document-editor-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .document-editor-main {
+    width: 100%;
+    padding: 16px 10px 48px;
+  }
+
+  .document-editor-card {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .document-editor-textarea {
+    height: 58vh;
+    min-height: 300px;
+    padding: 14px;
+    font-size: 0.84rem;
+  }
+
+  .document-editor-shortcut {
+    display: none;
   }
 }
 

@@ -62,6 +62,18 @@ export interface BackupImportResult {
   safetySnapshot?: string;
 }
 
+export interface DocumentSource {
+  text: string;
+  format: 'markdown' | 'txt';
+  filename: string;
+}
+
+export interface DocumentSourceSaveResult {
+  book: BookDetail;
+  removedAnnotations: number;
+  removedBookmarks: number;
+}
+
 type JsonRecord = Record<string, unknown>;
 
 async function readError(response: Response): Promise<string> {
@@ -254,6 +266,32 @@ export const api = {
       `/api/books/${encodeURIComponent(id)}/document`,
     );
     return data.document;
+  },
+
+  async getDocumentSource(id: string): Promise<DocumentSource> {
+    return request<DocumentSource>(
+      `/api/books/${encodeURIComponent(id)}/source`,
+    );
+  },
+
+  async saveDocumentSource(
+    id: string,
+    text: string,
+    format: 'markdown' | 'txt',
+  ): Promise<DocumentSourceSaveResult> {
+    return request<DocumentSourceSaveResult>(
+      `/api/books/${encodeURIComponent(id)}/source`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type':
+            format === 'markdown'
+              ? 'text/markdown; charset=utf-8'
+              : 'text/plain; charset=utf-8',
+        },
+        body: text,
+      },
+    );
   },
 
   async exportBackup(): Promise<Blob> {

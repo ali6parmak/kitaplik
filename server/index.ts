@@ -71,9 +71,15 @@ import {
 } from './backup';
 import { cleanupNewBookArtifacts, removeBookArtifacts } from './book-storage';
 import { importCbz } from './import-cbz';
-import { importTextDocument } from './import-document';
+import { buildTextDocument, importTextDocument } from './import-document';
 import { importEpub } from './import-epub';
-import { ImportError, extensionOf, imageMimeType } from './import-utils';
+import { remapAnnotationsForEditedDocument } from './document-edit';
+import {
+  ImportError,
+  decodeTextBuffer,
+  extensionOf,
+  imageMimeType,
+} from './import-utils';
 
 const PORT = Number.parseInt(process.env.PORT ?? '', 10) || 3001;
 const HOST = process.env.HOST?.trim() || '127.0.0.1';
@@ -1202,6 +1208,141 @@ app.get(
       throw new HttpError(500, 'Belge içeriği okunamadı.');
     }
     res.json({ document: parsed });
+  }),
+);
+
+app.get(
+  '/api/books/:id/source',
+  asyncRoute(async (req, res) => {
+    const book = store.get(routeIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    if (book.format !== 'markdown' && book.format !== 'txt') {
+      throw new HttpError(
+        400,
+        'Yalnızca Markdown ve TXT belgeleri düzenlenebilir.',
+      );
+    }
+    if (!book.sourceFile) {
+      throw new HttpError(404, 'Kaynak dosya bulunamadı.');
+    }
+    const filePath = path.join(FILES_DIR, safeName(book.sourceFile));
+    let buffer: Buffer;
+    try {
+      buffer = await readFile(filePath);
+    } catch {
+      throw new HttpError(404, 'Kaynak dosya diskte bulunamadı.');
+    }
+    res.json({
+      text: decodeTextBuffer(buffer),
+      format: book.format,
+      filename: book.originalFilename ?? book.sourceFile,
+    });
+  }),
+);
+
+app.put(
+  '/api/books/:id/source',
+  express.raw({
+    type: ['text/plain', 'text/markdown', 'text/x-markdown'],
+    limit: Infinity,
+  }),
+  asyncRoute(async (req, res) => {
+    const book = store.get(routeIdFrom(req));
+    if (!book) throw new HttpError(404, 'Kitap bulunamadı.');
+    if (book.format !== 'markdown' && book.format !== 'txt') {
+      throw new HttpError(
+        400,
+        'Yalnızca Markdown ve TXT belgeleri düzenlenebilir.',
+      );
+    }
+    if (!book.sourceFile) {
+      throw new HttpError(404, 'Kaynak dosya bulunamadı.');
+    }
+    const body: unknown = req.body;
+    if (!Buffer.isBuffer(body)) {
+      throw new HttpError(415, 'Belge içeriği metin olarak gönderilmeli.');
+    }
+    const text = decodeTextBuffer(body);
+    if (!text.trim()) {
+      throw new HttpError(400, 'Belge metni boş olamaz.');
+    }
+
+    const originalFilename =
+      book.originalFilename || `${book.title}.${book.format === 'markdown' ? 'md' : 'txt'}`;
+    let built: ReturnType<typeof buildTextDocument>;
+    try {
+      built = buildTextDocument({
+        format: book.format,
+        text,
+        originalFilename,
+      });
+    } catch (error) {
+      if (error instanceof ImportError) {
+        throw new HttpError(400, error.message);
+      }
+      throw error;
+    }
+    const nextDocument = built.document;
+    const remapped = remapAnnotationsForEditedDocument(
+      book.annotations ?? [],
+      nextDocument,
+    );
+    const removedBookmarks = book.documentBookmarks?.length ?? 0;
+    const sourcePath = path.join(FILES_DIR, safeName(book.sourceFile));
+    const documentPath = path.join(DOCUMENTS_DIR, `${book.id}.json`);
+
+    let oldSource: Buffer;
+    let oldDocument: Buffer;
+    try {
+      [oldSource, oldDocument] = await Promise.all([
+        readFile(sourcePath),
+        readFile(documentPath),
+      ]);
+    } catch {
+      throw new HttpError(404, 'Belge dosyaları diskte bulunamadı.');
+    }
+
+    const nextSource = Buffer.from(text, 'utf8');
+    const nextHash = createHash('sha256').update(nextSource).digest('hex');
+    const duplicate = store.findByFileHash(nextHash);
+    if (duplicate && duplicate.id !== book.id) {
+      throw new HttpError(
+        409,
+        `Bu belge içeriği zaten kütüphanede: “${duplicate.title}”.`,
+      );
+    }
+
+    const tempSource = `${sourcePath}.${randomUUID()}.tmp`;
+    const tempDocument = `${documentPath}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(tempSource, nextSource);
+      await writeFile(tempDocument, JSON.stringify(nextDocument), 'utf8');
+      await rename(tempSource, sourcePath);
+      await rename(tempDocument, documentPath);
+      store.update(book.id, (current) => {
+        current.annotations = remapped.annotations;
+        current.documentBookmarks = [];
+        current.readingProgress = 0;
+        current.currentPage = 1;
+        current.fileHash = nextHash;
+        current.updatedAt = new Date().toISOString();
+      });
+    } catch (error) {
+      await writeFile(sourcePath, oldSource).catch(() => undefined);
+      await writeFile(documentPath, oldDocument).catch(() => undefined);
+      throw error;
+    } finally {
+      await rm(tempSource, { force: true }).catch(() => undefined);
+      await rm(tempDocument, { force: true }).catch(() => undefined);
+    }
+
+    const updated = store.get(book.id);
+    if (!updated) throw new HttpError(404, 'Kitap bulunamadı.');
+    res.json({
+      book: toBookDetail(updated),
+      removedAnnotations: remapped.removedAnnotations,
+      removedBookmarks,
+    });
   }),
 );
 

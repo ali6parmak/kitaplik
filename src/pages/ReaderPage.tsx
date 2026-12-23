@@ -497,6 +497,7 @@ export default function ReaderPage() {
   const isPdf = book.format === 'pdf';
   const isCbz = book.format === 'cbz';
   const isReflowable = isReflowableFormat(book.format);
+  const isEditableDocument = book.format === 'markdown' || book.format === 'txt';
   const isWritten = book.format === 'written';
   const eyebrow = formatLabel(book.format);
 
@@ -540,6 +541,17 @@ export default function ReaderPage() {
               onChangeTypography={isReflowable ? changeTypography : undefined}
               onOpen={closePanels}
             />
+          )}
+          {isEditableDocument && (
+            <Link
+              to={`/edit/${book.id}`}
+              className="reader-notes-btn reader-edit-btn"
+              aria-label="Belgeyi düzenle"
+              title="Belgeyi düzenle"
+            >
+              <Pencil size={15} aria-hidden="true" />
+              <span className="reader-notes-btn__label">Düzenle</span>
+            </Link>
           )}
 
           {isWritten && (

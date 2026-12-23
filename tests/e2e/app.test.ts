@@ -38,6 +38,8 @@ interface BookDto {
     note?: string | null;
     color?: string;
     chapter?: number;
+    start?: number;
+    end?: number;
   }>;
   progress: number | null;
   pageCount: number | null;
@@ -1329,6 +1331,87 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         const txtText = await page.locator('.reflow-content').innerText();
         assert.match(txtText, /Kısa not <b>kalın değil<\/b>/);
         assert.match(txtText, /İkinci paragraf\./);
+
+        await api(
+          base,
+          `/api/books/${txtMeta.id}/annotations`,
+          jsonBody('POST', {
+            chapter: 0,
+            start: 0,
+            end: 8,
+            kind: 'highlight',
+            color: 'yellow',
+            text: 'Kısa not',
+          }),
+        );
+        await api(
+          base,
+          `/api/books/${txtMeta.id}`,
+          jsonBody('PATCH', {
+            documentBookmarks: [
+              {
+                id: 'txt-bookmark',
+                chapter: 0,
+                offset: 2,
+                label: 'Kısa not',
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        );
+        await page.getByRole('link', { name: 'Belgeyi düzenle' }).click();
+        await page.waitForSelector('.document-editor-textarea');
+        assert.ok(page.url().endsWith(`/edit/${txtMeta.id}`));
+        const originalTxtSource = await page
+          .locator('.document-editor-textarea')
+          .inputValue();
+        assert.match(originalTxtSource, /Kısa not/);
+        await page
+          .locator('.document-editor-textarea')
+          .fill(
+            'Yeni giriş.\n\nKısa not <b>kalın değil</b>\n\nİkinci paragraf.\n\nÜçüncü paragraf eklendi.',
+          );
+        await page.getByRole('link', { name: 'Okuyucuya dön' }).click();
+        await page.waitForSelector('dialog[open]');
+        assert.match(
+          await page.locator('dialog[open]').innerText(),
+          /Kaydedilmemiş değişiklikler var/,
+        );
+        await page.getByRole('button', { name: 'Yazmaya devam et' }).click();
+        await waitForValue(
+          async () => (await page.locator('dialog[open]').count()) === 0,
+          'belge düzenlemede kalma',
+        );
+        await page.getByRole('button', { name: 'Kaydet', exact: true }).click();
+        await waitForValue(
+          async () => {
+            const response = await fetch(`${base}/api/books/${txtMeta.id}/source`);
+            const data = (await response.json()) as { text?: string };
+            return Boolean(data.text?.includes('Üçüncü paragraf eklendi.'));
+          },
+          'düzenlenen belge kaynağının sunucuya yazılması',
+          15_000,
+        );
+        await waitForValue(
+          async () => (await page.locator('.save-state--saved').count()) === 1,
+          'belge düzenleyicinin kaydedildi durumuna geçmesi',
+        );
+        const editedTxtBook = await getBook(txtMeta.id);
+        assert.equal(editedTxtBook.annotations.length, 1);
+        assert.equal(editedTxtBook.annotations[0].text, 'Kısa not');
+        assert.ok((editedTxtBook.annotations[0].start ?? 0) > 0);
+        assert.equal(editedTxtBook.documentBookmarks.length, 0);
+        assert.equal(editedTxtBook.progress, 0);
+
+        await page.getByRole('link', { name: 'Okuyucuya dön' }).click();
+        await waitForValue(
+          async () => page.url().includes(`/read/${txtMeta.id}`),
+          'düzenleme sonrası okuyucuya dönüş',
+        );
+        await page.waitForSelector('.reflow-chapter__body p');
+        const editedTxtText = await page.locator('.reflow-content').innerText();
+        assert.match(editedTxtText, /Yeni giriş\./);
+        assert.match(editedTxtText, /Üçüncü paragraf eklendi\./);
 
         // EPUB: chapters, sanitization, image assets and TOC navigation.
         await page.goto(`${base}/read/${epubMeta.id}`, {

@@ -32,6 +32,8 @@ The screenshots use temporary demo data.
 | ![PDF page rendered in the Rain theme's paper and ink colours](docs/screenshots/reader-pdf-theme.png) | ![Document appearance menu with Belge, Temaya uyumlu, Sepya and Gece modes plus theme strength control](docs/screenshots/reader-pdf-appearance.png) |
 | **EPUB – chapters, illustration and typography** | **Markdown – highlights, notes and Markdown export** |
 | ![EPUB reader showing a chapter with an illustration](docs/screenshots/reader-epub.png) | ![Markdown document with highlights and the notes drawer](docs/screenshots/reader-markdown.png) |
+| **Markdown – shared appearance and typography** | **Editing a Markdown/TXT document** |
+| ![Markdown appearance menu with paper modes and typography controls](docs/screenshots/reader-markdown-appearance.png) | ![Source editor for an imported Markdown document](docs/screenshots/document-editor.png) |
 | **Markdown – contents and bookmarks** | **CBZ – single page** |
 | ![Markdown study drawer with headings and bookmark controls](docs/screenshots/reader-markdown-tools.png) | ![CBZ comic reader showing a single page](docs/screenshots/reader-cbz.png) |
 | **CBZ – two-page spread** | |
@@ -269,11 +271,10 @@ The screenshots use temporary demo data.
   links, tables and code blocks. EPUB stylesheets and fonts are intentionally
   dropped so every book stays consistent and safe to read.
 - The shared **Görünüm** menu chooses the paper and ink independently of the
-  app theme: **Belge** gives a plain white page with dark type, **Temaya
-  uyumlu** follows the active theme's `--paper`/`--ink` (the default behavior
-  of earlier versions), **Sepya** warms the page like parchment and **Gece**
-  uses dark paper with light type. The same menu also personalises reading
-  typography:
+  app theme: **Belge** (the default) gives a plain white page with dark type,
+  **Temaya uyumlu** follows the active theme's `--paper`/`--ink`, **Sepya**
+  warms the page like parchment and **Gece** uses dark paper with light type.
+  The same menu also personalises reading typography:
   - **Yazı tipi:** Serif (Lora), Sans (Manrope) or Editoryal (Fraunces).
   - **Yazı boyutu:** Küçük, Normal, Büyük or Çok büyük.
   - **Satır aralığı:** Sık, Normal or Geniş.
@@ -319,6 +320,36 @@ The screenshots use temporary demo data.
 - On narrow screens the paper margins and typography tighten, the top-bar tool
   labels collapse to icons, and the study/notes drawers become an overlay sheet
   that takes the available width without pushing the text.
+
+### Editing Markdown and TXT documents
+
+- Imported Markdown and TXT books get a **Düzenle** button in the reader top
+  bar that opens a dedicated source editor at `/edit/:id`. It loads the stored
+  source text into a full-height, theme-aware monospace editor with word, line
+  and character counts; **Kaydet** or `Ctrl`/`Cmd` + `S` saves.
+- The editor guards unsaved edits the same way the writer does: leaving through
+  a link, browser Back/Forward, reload or tab close opens the
+  **Kaydedilmemiş değişiklikler var** dialog with **Yazmaya devam et**,
+  **Kaydetmeden çık** and **Kaydet ve çık**.
+- Saving sends the text to `PUT /api/books/:id/source`, rewrites the source file
+  in `data/files/` as UTF-8, and regenerates `data/documents/<id>.json` through
+  the same Markdown/TXT parser used on import. The source file, document JSON
+  and book record are written with a temporary-file/rename flow and rollback
+  if a write fails; the book's SHA-256 file hash is refreshed, and saving
+  content identical to another book is rejected as a duplicate.
+- Existing highlights and notes are relocated by their selected excerpt: a
+  quote that still occurs in the new text keeps its annotation at the new
+  character offsets (choosing the occurrence nearest its old position, with
+  overlapping annotations allowed to share a relocated quote). A quote that
+  was edited away is removed rather than left pointing at the wrong words, and
+  the save notification reports how many annotations were dropped. Document
+  bookmarks are cleared and reading progress returns to the beginning; the
+  editor warns about the current counts before saving.
+- Book title/author metadata is not overwritten from Markdown frontmatter by a
+  source edit; use **Bilgileri düzenle** in the library for metadata. EPUB, PDF
+  and CBZ books stay read-only.
+- The editor works on desktop and narrow screens, keeps the app theme picker
+  available, and returns to the reader with **Okuyucuya dön**.
 
 ### CBZ reading
 
@@ -566,6 +597,14 @@ private.
   blank-line paragraphs), and write the same document JSON. Markdown headings
   receive unique IDs and a nested TOC with chapter `0` and anchors; frontmatter
   `title`/`author` are read when present.
+- `GET /api/books/:id/source` returns the stored Markdown/TXT text for the
+  editor. `PUT /api/books/:id/source` accepts raw UTF-8 text, rebuilds the
+  document with the same importer, relocates highlights/notes whose quoted
+  excerpt still occurs in the new text (`server/document-edit.ts` resets
+  character offsets and picks the nearest occurrence), drops quotes that no
+  longer exist, clears document bookmarks and reading progress, refreshes the
+  book's file hash, and atomically replaces the source and document JSON files
+  with rollback on failure. Only Markdown and TXT books expose these routes.
 - CBZ import scans the archive twice with `yauzl`: the first pass collects
   metadata for supported image entries and sorts them; the second pass streams
   page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
@@ -716,15 +755,16 @@ server/
   book-storage.ts  Book file/artifact cleanup helpers
   pdf-tools.ts     Optional Poppler wrapper (pdfinfo / pdftoppm)
   pdf-export.ts    Headless Chromium PDF export
+  document-edit.ts Relocates annotations across Markdown/TXT source edits
   content.ts       Written-content sanitization and text cleanup
   paths.ts         Data and build paths
 src/
-  pages/           LibraryPage, ReaderPage, WriterPage, PrintPage, NotFoundPage
+  pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
   components/      LibraryNav, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
   lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups, sanitizer and PDF appearance mapping
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping and document-edit annotation remapping
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```
@@ -745,6 +785,8 @@ tests/             Unit tests for the store, migrations, format importers, backu
 | `DELETE` | `/api/books/:id` | Remove a book and its files |
 | `GET` | `/api/books/:id/file` | Stream the original PDF/EPUB/CBZ/Markdown/TXT source file (supports range requests) |
 | `GET` | `/api/books/:id/document` | Fetch extracted chapters, TOC and word count for a reflowable book |
+| `GET` | `/api/books/:id/source` | Read the raw Markdown/TXT source for editing |
+| `PUT` | `/api/books/:id/source` | Replace Markdown/TXT source text, rebuild the document and remap/drop annotations (`removedAnnotations`, `removedBookmarks` reported) |
 | `GET` | `/api/books/:id/assets/:assetName` | Serve an extracted, sanitized EPUB image asset |
 | `GET` | `/api/books/:id/pages/:pageNumber` | Serve one extracted CBZ page image |
 | `GET` / `PUT` | `/api/books/:id/cover` | Read or replace a cover image |
@@ -774,6 +816,13 @@ tests/             Unit tests for the store, migrations, format importers, backu
   images become `[Görsel: alt]` placeholder text instead of being fetched, and
   code blocks are styled without syntax highlighting. There is no DOCX, MOBI,
   AZW3 or FB2 importer.
+- Source editing is limited to imported Markdown and TXT books (EPUB/PDF/CBZ are
+  read-only). Saving rewrites the source as UTF-8 and offers no revision history
+  or live rendered preview. Annotation preservation is quote-based and
+  best-effort: quotes edited away are dropped and reported, document bookmarks
+  are removed and reading progress returns to the start. Frontmatter title or
+  author edits do not automatically overwrite library metadata; use
+  **Bilgileri düzenle** for that.
 - Reflowable highlights depend on the browser's CSS Custom Highlight API for
   inline painting; in older browsers they remain saved, listed and exportable
   but are not painted on the page. A selection spanning two chapters is

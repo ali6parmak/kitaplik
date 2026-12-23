@@ -17,6 +17,7 @@ import { AppErrorBoundary } from './components/AppErrorBoundary';
 // library opens quickly.
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const WriterPage = lazy(() => import('./pages/WriterPage'));
+const DocumentEditorPage = lazy(() => import('./pages/DocumentEditorPage'));
 const PrintPage = lazy(() => import('./pages/PrintPage'));
 
 function ScrollToTop() {
@@ -80,6 +81,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <LibraryPage /> },
       { path: '/read/:id', element: <ReaderPage /> },
+      { path: '/edit/:id', element: <DocumentEditorPage /> },
       { path: '/write', element: <WriterPage /> },
       { path: '/write/:id', element: <WriterPage /> },
       { path: '/print/:id', element: <PrintPage /> },

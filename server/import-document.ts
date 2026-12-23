@@ -259,6 +259,23 @@ function parseTxt(text: string, originalFilename: string): {
   };
 }
 
+export function buildTextDocument(input: {
+  format: 'markdown' | 'txt';
+  text: string;
+  originalFilename: string;
+}): {
+  title: string;
+  author: string;
+  document: ReflowableDocument;
+} {
+  if (!input.text.trim()) {
+    throw new ImportError('Bu dosya boş görünüyor.');
+  }
+  return input.format === 'markdown'
+    ? parseMarkdown(input.text, input.originalFilename)
+    : parseTxt(input.text, input.originalFilename);
+}
+
 export function importTextDocument(input: {
   format: 'markdown' | 'txt';
   filePath: string;
@@ -269,11 +286,9 @@ export function importTextDocument(input: {
   document: ReflowableDocument;
 } {
   const buffer = readFileSync(input.filePath);
-  const text = decodeTextBuffer(buffer);
-  if (!text.trim()) {
-    throw new ImportError('Bu dosya boş görünüyor.');
-  }
-  return input.format === 'markdown'
-    ? parseMarkdown(text, input.originalFilename)
-    : parseTxt(text, input.originalFilename);
+  return buildTextDocument({
+    format: input.format,
+    text: decodeTextBuffer(buffer),
+    originalFilename: input.originalFilename,
+  });
 }

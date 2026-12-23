@@ -25,7 +25,7 @@ The screenshots use temporary demo data.
 | **Yaz theme** | **Günbatımı theme** |
 | ![Yaz theme with a sun and dandelion field](docs/screenshots/theme-summer.png) | ![Günbatımı theme with setting sun, sea and mountains](docs/screenshots/theme-sunset.png) |
 | **Bahar theme** | **Başka Bir Gökyüzünün Altında** |
-| ![Bahar theme with green hills, trees and flowers](docs/screenshots/theme-spring.png) | ![Snowy night grove with a crescent moon, sakura tree and child](docs/screenshots/theme-other-sky.png) |
+| ![Bahar theme with green hills, trees and flowers](docs/screenshots/theme-spring.png) | ![Snowy night grove with a bright full moon, sakura tree and child](docs/screenshots/theme-other-sky.png) |
 | **Başka Bir Gökyüzünün Altında 2** | **Choosing a theme** |
 | ![Snowy night grove with child, girl and blue bird](docs/screenshots/theme-other-sky-2.png) | ![Theme picker with all twelve themes](docs/screenshots/theme-picker.png) |
 | **PDF – two-page spread** | **PDF – continuous scroll** |
@@ -133,9 +133,9 @@ The screenshots use temporary demo data.
     blossoming tree, wild flowers along the bottom and a light drift of blossom
     petals.
   - **Başka Bir Gökyüzünün Altında** — a starry night sky with coloured stars
-    that slowly brighten and dim, a large crescent moon, snow-covered ground and
-    a small hill on the right with a sakura tree; a child sits against the trunk
-    looking up while occasional petals drift down.
+    that slowly brighten and dim, a large, bright grey-white full moon,
+    snow-covered ground and a small hill on the right with a sakura tree; a
+    child sits against the trunk looking up while occasional petals drift down.
   - **Başka Bir Gökyüzünün Altında 2** — the same snowy night grove without the
     moon, with more coloured stars, the child joined by a girl under the tree
     and a small blue bird perched on a branch.

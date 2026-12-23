@@ -6244,22 +6244,22 @@ dialog.modal.theme-dialog-modal {
   top: clamp(70px, 11vh, 140px);
   left: clamp(12%, 24vw, 32%);
   z-index: 2;
-  width: clamp(86px, 9vw, 140px);
+  width: clamp(96px, 10vw, 150px);
   aspect-ratio: 1;
   pointer-events: none;
 }
 
 .theme-other-sky-moon__glow {
   position: absolute;
-  inset: -55%;
+  inset: -64%;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(255, 241, 191, 0.45) 0%,
-    rgba(255, 231, 164, 0.18) 38%,
-    transparent 70%
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(235, 241, 255, 0.3) 38%,
+    transparent 72%
   );
-  filter: blur(8px);
+  filter: blur(10px);
 }
 
 .theme-other-sky-moon__disc {
@@ -6267,8 +6267,8 @@ dialog.modal.theme-dialog-modal {
   display: block;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0 10px rgba(255, 236, 177, 0.75))
-    drop-shadow(0 0 34px rgba(255, 224, 150, 0.35));
+  filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.9))
+    drop-shadow(0 0 52px rgba(224, 235, 255, 0.45));
 }
 
 .theme-other-sky-snowfield {

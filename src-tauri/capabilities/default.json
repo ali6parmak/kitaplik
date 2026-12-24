@@ -11,6 +11,8 @@
     "dialog:default",
     "fs:default",
     "fs:allow-app-write-recursive",
-    "fs:allow-app-meta-recursive"
+    "fs:allow-app-meta-recursive",
+    "process:allow-restart",
+    "updater:default"
   ]
 }

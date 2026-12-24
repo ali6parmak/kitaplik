@@ -2,7 +2,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -12,6 +12,8 @@ use percent_encoding::percent_decode_str;
 use serde::Deserialize;
 use serde_json::json;
 use tiny_http::{Header, Request, Response, Server};
+
+mod updater;
 
 static DIST: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../dist");
 
@@ -33,6 +35,7 @@ struct PairBody {
 struct AppState {
   base: PathBuf,
   token: String,
+  update: Arc<Mutex<updater::UpdateStatus>>,
 }
 
 fn main() {
@@ -76,9 +79,11 @@ fn run() -> Result<(), String> {
     .unwrap_or(requested_port);
   let url = format!("http://127.0.0.1:{port}/");
 
+  let update = Arc::new(Mutex::new(updater::UpdateStatus::new()));
   let state = Arc::new(AppState {
     base: base.clone(),
     token: token.clone(),
+    update: update.clone(),
   });
   thread::spawn(move || {
     for request in server.incoming_requests() {
@@ -87,6 +92,8 @@ fn run() -> Result<(), String> {
       }
     }
   });
+
+  updater::start(update);
 
   let profile_dir = base.join("chromium-profile");
   fs::create_dir_all(&profile_dir)
@@ -163,6 +170,27 @@ fn handle_request(mut request: Request, state: &AppState) -> Result<(), String> 
 
   if path == "/" || path == "/index.html" {
     return serve_index(request, state);
+  }
+
+  if path == "/update/status" {
+    if !cookie_ok {
+      return respond_text(request, 403, "forbidden");
+    }
+    let body = {
+      let status = state
+        .update
+        .lock()
+        .map_err(|_| "Güncelleme durumu kilitlenemedi.".to_string())?;
+      serde_json::to_string(&*status)
+        .map_err(|error| format!("Güncelleme durumu yazılamadı: {error}"))?
+    };
+    let response = Response::from_string(body)
+      .with_status_code(200)
+      .with_header(header("Content-Type", "application/json"))
+      .with_header(header("Cache-Control", "no-store"));
+    return request
+      .respond(response)
+      .map_err(|error| format!("Yanıt gönderilemedi: {error}"));
   }
 
   if path.starts_with("/storage/") {

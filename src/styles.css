@@ -10811,3 +10811,128 @@ html[data-webkit-perf='true'] .theme-shooting-star {
 html[data-webkit-perf='true'] .theme-star {
   box-shadow: none !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* Update notification                                                */
+/* ------------------------------------------------------------------ */
+
+.update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(600px, calc(100vw - 32px));
+  padding: 10px 12px 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: var(--forest-deep);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  line-height: 1.35;
+  transform: translateX(-50%);
+  animation: update-banner-in 220ms ease-out;
+}
+
+@keyframes update-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.update-banner__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--gold-soft);
+}
+
+.update-banner__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.update-banner__text strong {
+  font-weight: 700;
+}
+
+.update-banner__text span {
+  color: rgba(247, 240, 224, 0.76);
+  font-size: 0.78rem;
+}
+
+.update-banner__action,
+.update-banner__close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.update-banner__action {
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--on-gold);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.update-banner__action:hover {
+  background: var(--gold);
+}
+
+.update-banner__action:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.update-banner__close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--on-primary);
+  opacity: 0.8;
+}
+
+.update-banner__close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .update-banner {
+    bottom: 14px;
+    align-items: flex-start;
+    border-radius: 20px;
+    padding: 12px 12px 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-banner {
+    animation: none;
+  }
+}
+
+@media print {
+  .update-banner {
+    display: none !important;
+  }
+}

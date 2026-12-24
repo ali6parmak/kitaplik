@@ -13,6 +13,7 @@ import { BrandMark } from './components/Brand';
 import { ThemeAtmosphere } from './components/ThemeAtmosphere';
 import { ThemeProvider } from './hooks/useTheme';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { UpdateBanner } from './components/UpdateBanner';
 import { t } from './lib/i18n';
 import { isLocalAppRuntime } from './lib/runtime';
 
@@ -69,6 +70,7 @@ function AppShell() {
       <ThemeAtmosphere />
       <ToastProvider>
         <ScrollToTop />
+        <UpdateBanner />
         <Suspense fallback={<RouteFallback />}>
           <AppErrorBoundary key={location.pathname}>
             <Outlet />

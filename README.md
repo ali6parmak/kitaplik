@@ -729,12 +729,79 @@ npm run linux:appimage
 ./linux-launcher/dist/Kitaplik-0.1.0-x86_64.AppImage
 ```
 
-The AppImage contains only the launcher (about 4–5 MB) and still uses the
+The AppImage contains only the launcher (about 6 MB) and still uses the
 system Chromium; it does not bundle a browser. If FUSE is unavailable, run it
 with `--appimage-extract-and-run`.
 
 The browser/server mode below remains supported for development, tests and
 self-hosting. `npm run dev` and `npm start` do not start Tauri.
+
+### Updates and releases
+
+Updates are distributed through GitHub Releases. Both desktop shells check for
+a newer published release automatically:
+
+- **Linux (Chromium launcher):** the launcher reads the latest GitHub release
+  after startup and again every six hours. A newer AppImage is downloaded,
+  checked against the SHA-256 digest GitHub reports for the release asset, and
+  swapped into the same path; the next launch uses it. A binary installed with
+  `install.sh` is updated the same way from the matching
+  `kitaplik-linux-<arch>` release asset. A small banner tells you when the
+  update is ready; close and reopen the app to apply it. Launchers updated this
+  way need write access to the AppImage/binary location, so the AppImage or a
+  user-local install is the smoothest option (a `/usr/local` install may need
+  root). Set `KITAPLIK_AUTO_UPDATE=0` to skip the check. Only x86_64 Linux
+  assets are built today.
+- **Windows and macOS (Tauri):** the official Tauri updater checks
+  `releases/latest/download/latest.json`, downloads the signed update package
+  in the background, and shows a banner with a **Restart** button. The Linux
+  Tauri build is not part of the release and does not use this path.
+- **Browser mode:** there is no in-app updater; redeploy the server and update
+  the static client yourself.
+
+The repository slug is currently `ali6parmak/kitaplik` in both
+`src-tauri/tauri.conf.json` (Tauri endpoint) and
+`linux-launcher/src/updater.rs` (Linux GitHub API call); change both if you
+fork the project. For local testing or a mirror,
+`KITAPLIK_UPDATE_API_URL` overrides the GitHub release API used by the Linux
+launcher.
+
+Tauri update packages are signed. The public key is in
+`src-tauri/tauri.conf.json`. The matching private key and its password were
+generated into the git-ignored `.tauri-signing/` folder; add them to the
+repository's Actions secrets before the first release:
+
+```bash
+gh secret set TAURI_SIGNING_PRIVATE_KEY < .tauri-signing/kitaplik.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD < .tauri-signing/password.txt
+```
+
+(You can also paste the file contents into **Settings → Secrets and variables →
+Actions**.) Keep these files safe and never commit them. Losing the private
+key or password means future updates cannot be signed for the current public
+key; you would have to generate a new key pair, replace `pubkey` in
+`src-tauri/tauri.conf.json`, publish a release, and have users reinstall once.
+Windows code-signing certificates and Apple Developer ID/notarization are not
+configured yet, so the first install may show SmartScreen/Gatekeeper warnings
+even though Tauri's update packages are signed.
+
+To publish a release:
+
+```bash
+npm run version:bump -- 0.2.0
+git add -A
+git commit -m "Release v0.2.0"
+git tag v0.2.0
+git push origin main --tags
+```
+
+Pushing the tag runs `.github/workflows/release.yml`. It validates that the tag
+version matches `package.json`, Tauri and both Cargo manifests, creates a
+**draft** release, builds Windows and macOS Tauri bundles (with `latest.json`
+for the updater) and the Linux AppImage plus bare launcher, and uploads them to
+the draft. Review the draft on GitHub and click **Publish**. Only a published
+release that is not a prerelease is visible to `releases/latest`, so apps start
+updating after that step. If the workflow fails, the release stays a draft.
 
 Other scripts:
 
@@ -751,6 +818,7 @@ Other scripts:
 | `npm run desktop:check` | Compile the Tauri debug binary without creating bundles |
 | `npm run linux:build` | Build the frontend, then the Linux Chromium launcher binary |
 | `npm run linux:appimage` | Build the launcher and package it as a portable AppImage |
+| `npm run version:bump -- 0.2.0` | Update the version in npm, Tauri, both Cargo manifests and their lockfiles |
 
 ## Data and configuration
 
@@ -1124,26 +1192,29 @@ src-tauri/         Tauri v2 desktop shell for Windows/macOS (and optional Linux 
   icons/           Desktop, Android and iOS icons generated from the brand mark
 linux-launcher/    Linux Chromium launcher (standalone Rust 1.92+ crate)
   src/main.rs      Embedded UI server, token-protected storage/range bridge, Chromium discovery and --app launch
+  src/updater.rs   GitHub Releases check, SHA-256 verification and AppImage/binary swap
   Cargo.toml       Minimal dependencies (tiny_http, include_dir, serde, fs2, uuid, mime_guess, dirs)
   install.sh       User/system installation, desktop entry and hicolor icons; supports --uninstall
   package-appimage.sh  Reproducible AppImage packaging (downloads appimagetool into the user cache)
   kitaplik.desktop.in  Desktop-entry template with @EXEC@ substitution
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, LibraryViewMenu, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client (local/HTTP switch), localStorage-backed core adapter, local PDF helper, Tauri save/print helpers, i18n message dictionary/runtime helpers, PDF.js helpers, reader appearance preferences/canvas pass, library view preferences/column layout, text search/folding, bionic text/DOM helpers, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  components/      LibraryNav, LibraryViewMenu, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, UpdateBanner, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client (local/HTTP switch), localStorage-backed core adapter, local PDF helper, Tauri save/print helpers, update service (Tauri updater + Linux bridge), i18n message dictionary/runtime helpers, PDF.js helpers, reader appearance preferences/canvas pass, library view preferences/column layout, text search/folding, bionic text/DOM helpers, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
 tests/             Unit tests for the server store and the browser-compatible core store/API, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout, visual-quote cropping, bionic word splitting, library view settings/columns and i18n interpolation/runtime messages
   e2e/             Browser end-to-end suite (Playwright against a production build)
-.github/workflows/ CI workflow: unit tests, build, browser E2E and a Tauri desktop build check
+scripts/           Version bump, release-tag validation and packaging helpers
+.github/workflows/ CI workflow (unit tests, build, E2E and Tauri check) and tag-triggered release workflow
 ```
 
 ### API sketch
 
-The HTTP routes below belong to browser/server mode. The desktop app calls
-`LocalCore` directly with the same operations and shared data types; it does not
-open a localhost server.
+The HTTP routes below belong to browser/server mode. The Tauri desktop app calls
+`LocalCore` directly with the same operations and shared data types. The Linux
+launcher also calls `LocalCore`, but through its small localhost storage/asset
+bridge; the routes and request shapes below are separate from that bridge.
 
 | Method | Path | Purpose |
 | --- | --- | --- |

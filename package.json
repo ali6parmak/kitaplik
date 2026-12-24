@@ -20,7 +20,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "node --import tsx --test tests/e2e/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
-    "linux:appimage": "npm run linux:build && bash linux-launcher/package-appimage.sh"
+    "linux:appimage": "npm run linux:build && bash linux-launcher/package-appimage.sh",
+    "version:bump": "node scripts/bump-version.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.2",
@@ -31,6 +32,8 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@tiptap/extension-highlight": "^3.35.2",
     "@tiptap/extension-text-align": "^3.35.2",
     "@tiptap/extension-text-style": "^3.35.2",

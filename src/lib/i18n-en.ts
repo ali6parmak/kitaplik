@@ -801,4 +801,9 @@ export const EN_MESSAGES: Record<string, string> = {
   "Yazdırma penceresi açılır; PDF olarak kaydetmek için sistem yazdırma penceresini kullan.": "A print window opens; use the system print dialog to save it as a PDF.",
   "Yazdır / PDF kaydet": "Print / Save PDF",
   "Yazdırma penceresi açılamadı.": "Could not open the print window.",
+  "Güncelleme indiriliyor: v{0}": "Downloading update: v{0}",
+  "Yeni sürüm indirildi: v{0}": "New version downloaded: v{0}",
+  "Güncellemeyi uygulamak için uygulamayı kapatıp yeniden aç.": "Close and reopen the app to apply the update.",
+  "Güncellemeyi uygulamak için yeniden başlat.": "Restart to apply the update.",
+  "Yeniden başlat": "Restart",
 };

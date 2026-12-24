@@ -64,8 +64,8 @@ test('recolorPdfImageData remaps paper and ink while preserving coloured pixels'
   };
   setPixel(0, 255, 255, 255); // paper
   setPixel(1, 0, 0, 0); // ink
-  setPixel(10, 220, 50, 40); // saturated illustration/red
-  setPixel(11, 12, 120, 220); // saturated blue link
+  setPixel(2, 220, 50, 40); // saturated illustration/red
+  setPixel(14, 12, 120, 220); // saturated blue link
 
   recolorPdfImageData(pixels, {
     strength: 1,
@@ -77,8 +77,8 @@ test('recolorPdfImageData remaps paper and ink while preserving coloured pixels'
 
   assert.deepEqual(Array.from(pixels.slice(0, 4)), [242, 228, 201, 255]);
   assert.deepEqual(Array.from(pixels.slice(4, 8)), [58, 42, 28, 255]);
-  assert.deepEqual(Array.from(pixels.slice(40, 44)), [220, 50, 40, 255]);
-  assert.deepEqual(Array.from(pixels.slice(44, 48)), [12, 120, 220, 255]);
+  assert.deepEqual(Array.from(pixels.slice(8, 12)), [220, 50, 40, 255]);
+  assert.deepEqual(Array.from(pixels.slice(56, 60)), [12, 120, 220, 255]);
 });
 
 const SEPIA_PALETTE_RGB_PAPER: [number, number, number] = [242, 228, 201];
@@ -169,6 +169,31 @@ test('sparse coloured text does not leave a white halo on dark paper', () => {
   assert.deepEqual(Array.from(pixels.slice(11 * 4, 11 * 4 + 4)), [
     24, 26, 31, 255,
   ]);
+});
+
+test('subpixel text antialiasing fringes are remapped as neutral ink', () => {
+  const pixels = new Uint8ClampedArray(32 * 4).fill(255);
+  // Adjacent complementary LCD edge colours: orange on one side of a glyph
+  // stroke and blue on the other.
+  pixels.set([255, 180, 80, 255], 10 * 4);
+  pixels.set([80, 180, 255, 255], 11 * 4);
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width: 32,
+    height: 1,
+  });
+
+  const neutral = (r: number, g: number, b: number) => {
+    const level = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+    const channel = (ink: number, paper: number) =>
+      Math.round(ink + (paper - ink) * (level / 255));
+    return [channel(58, 242), channel(42, 228), channel(28, 201), 255];
+  };
+  assert.deepEqual(Array.from(pixels.slice(10 * 4, 10 * 4 + 4)), neutral(255, 180, 80));
+  assert.deepEqual(Array.from(pixels.slice(11 * 4, 11 * 4 + 4)), neutral(80, 180, 255));
+  assert.deepEqual(Array.from(pixels.slice(0, 4)), [242, 228, 201, 255]);
 });
 
 test('soft dark palettes keep readable contrast instead of collapsing to grey', () => {

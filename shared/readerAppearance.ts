@@ -408,6 +408,50 @@ export function recolorPdfImageData(
     }
   }
 
+  // LCD/subpixel text antialiasing produces strongly coloured edge pixels,
+  // but their hue direction alternates (for example orange on one side of a
+  // stroke and blue on the other). If those pixels are treated as illustration
+  // colours they are kept unchanged and the themed PDF text looks outlined and
+  // miscoloured. Only preserve strongly coloured pixels when their neighbours
+  // mostly point in the same hue direction; that keeps actual coloured figures
+  // and coloured text while letting antialiasing fringes be remapped as ink.
+  const coherentMask = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const maskIndex = y * width + x;
+      if (!coloredMask[maskIndex]) continue;
+      const x0 = Math.max(0, x - COLOR_COHERENCE_RADIUS);
+      const x1 = Math.min(width - 1, x + COLOR_COHERENCE_RADIUS);
+      const y0 = Math.max(0, y - COLOR_COHERENCE_RADIUS);
+      const y1 = Math.min(height - 1, y + COLOR_COHERENCE_RADIUS);
+      let sumRG = 0;
+      let sumBG = 0;
+      let count = 0;
+      for (let ny = y0; ny <= y1; ny += 1) {
+        const row = ny * width;
+        for (let nx = x0; nx <= x1; nx += 1) {
+          const neighbour = row + nx;
+          if (!coloredMask[neighbour]) continue;
+          const dataIndex = neighbour * 4;
+          const rg = data[dataIndex] - data[dataIndex + 1];
+          const bg = data[dataIndex + 2] - data[dataIndex + 1];
+          const magnitude = Math.sqrt(rg * rg + bg * bg);
+          if (magnitude === 0) continue;
+          sumRG += rg / magnitude;
+          sumBG += bg / magnitude;
+          count += 1;
+        }
+      }
+      if (
+        count > 0 &&
+        Math.sqrt(sumRG * sumRG + sumBG * sumBG) / count >=
+          COLOR_COHERENCE_THRESHOLD
+      ) {
+        coherentMask[maskIndex] = 1;
+      }
+    }
+  }
+
   for (let y = 0; y < height; y += 1) {
     const rowIndex = y * width * 4;
     for (let x = 0; x < width; x += 1) {
@@ -458,6 +502,11 @@ export function recolorPdfImageData(
             ? 1
             : 1 - smoothstep(NEUTRAL_CHROMA_LOW, NEUTRAL_CHROMA_HIGH, chroma);
         weight = chromaWeight;
+      } else {
+        // Strongly coloured pixels from illustrations/coloured text keep
+        // their colour; strongly coloured antialiasing fringes are remapped
+        // through the neutral tone curve on luma.
+        weight = coherentMask[y * width + x] ? 0 : 1;
       }
 
       if (weight > 0) {
@@ -483,6 +532,8 @@ export function recolorPdfImageData(
 const COLORFUL_PAGE_RATIO = 0.3;
 const PROTECTED_COLOR_RADIUS = 5;
 const LOCAL_PROTECTED_COLOR_RATIO = 0.55;
+const COLOR_COHERENCE_RADIUS = 4;
+const COLOR_COHERENCE_THRESHOLD = 0.65;
 const STRONG_COLOR_CHROMA = 48;
 const STRONG_COLOR_SATURATION = 0.25;
 

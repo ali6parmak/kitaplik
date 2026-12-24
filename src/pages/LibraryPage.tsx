@@ -45,6 +45,7 @@ import { useToast } from '../hooks/useToast';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Brand } from '../components/Brand';
 import { Shelf } from '../components/Shelf';
+import { LibraryViewMenu } from '../components/LibraryViewMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LibraryNav } from '../components/LibraryNav';
 import { LibraryDialog } from '../components/LibraryDialog';
@@ -58,6 +59,13 @@ import {
   type GlobalSearchTarget,
 } from '../components/GlobalSearchDialog';
 import { t, translateRuntimeMessage } from '../lib/i18n';
+import {
+  loadLibraryViewSettings,
+  saveLibraryViewSettings,
+  type LibraryDensity,
+  type LibraryViewMode,
+  type LibraryViewSettings,
+} from '../lib/libraryView';
 
 
 type Filter = 'all' | 'books' | 'documents' | 'written' | 'favorites';
@@ -116,6 +124,9 @@ export default function LibraryPage() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [pendingBackupFile, setPendingBackupFile] = useState<File | null>(null);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [libraryView, setLibraryView] = useState<LibraryViewSettings>(() =>
+    loadLibraryViewSettings(),
+  );
 
   const rememberedLibraryIdRef = useRef<string | null>(loadRememberedActiveLibrary());
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -154,6 +165,22 @@ export default function LibraryPage() {
     },
     [navigate],
   );
+
+  const changeLibraryViewMode = useCallback((viewMode: LibraryViewMode) => {
+    setLibraryView((current) => {
+      const next = { ...current, viewMode };
+      saveLibraryViewSettings(next);
+      return next;
+    });
+  }, []);
+
+  const changeLibraryDensity = useCallback((density: LibraryDensity) => {
+    setLibraryView((current) => {
+      const next = { ...current, density };
+      saveLibraryViewSettings(next);
+      return next;
+    });
+  }, []);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setStatus('loading');
@@ -1077,6 +1104,13 @@ export default function LibraryPage() {
                   <Check size={15} aria-hidden="true" />
                   {selectionMode ? t("Seçimi bitir") : t("Seç")}
                 </button>
+
+                <LibraryViewMenu
+                  viewMode={libraryView.viewMode}
+                  density={libraryView.density}
+                  onChangeViewMode={changeLibraryViewMode}
+                  onChangeDensity={changeLibraryDensity}
+                />
               </div>
             </div>
           )}
@@ -1162,6 +1196,8 @@ export default function LibraryPage() {
               selectedIds={selectedIds}
               onToggleSelect={toggleSelectBook}
               libraryNames={globalSearch ? libraryNames : undefined}
+              viewMode={libraryView.viewMode}
+              density={libraryView.density}
             />
           )}
 

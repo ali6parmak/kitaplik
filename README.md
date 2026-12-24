@@ -18,6 +18,8 @@ The screenshots use temporary demo data.
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
 | **English interface** | **Language selector** |
 | ![The library in English](docs/screenshots/library-en.png) | ![Theme dialog with the language selector](docs/screenshots/theme-en.png) |
+| **Library grid view** | **Library list view** |
+| ![Clean cover grid without the wooden shelf](docs/screenshots/library-grid.png) | ![Compact list of books with cover thumbnails, titles, authors and progress](docs/screenshots/library-list.png) |
 | **Sakura theme** | **Rain theme** |
 | ![Sakura theme with one large sakura tree on a grassy hill](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
 | **Catppuccin Mocha theme** | **Kış theme** |
@@ -78,6 +80,12 @@ The screenshots use temporary demo data.
 - A visual wooden bookshelf, with covers taken from PDFs, EPUBs and CBZ comics
   — or generated in the browser for PDFs without Poppler — and designed covers
   for Markdown, TXT and books you write yourself.
+- The toolbar's **Görünüm** menu switches between **Raf** (the wooden shelf,
+  default), **Izgara** (a clean cover grid) and **Liste** (compact rows with
+  cover thumbnails, format, progress, author and tags). **Kitap boyutu: Sık /
+  Normal / Ferah** changes column count and cover/row size for every view. The
+  choice is stored per browser under `kitaplik.libraryView`; search, filters,
+  sorting, favorites, selection mode and bulk actions work in all three views.
 - Search by title or author (Turkish-aware, case/diacritic-insensitive) and
   filter between **Tümü**, **Kitaplar** (PDF, EPUB and CBZ), **Belgeler**
   (Markdown and TXT), **Yazdıklarım** and **Favoriler**. A search can be
@@ -667,7 +675,8 @@ and PDF theme strength are stored under `kitaplik.readerAppearance` and
 `kitaplik.readerAppearanceStrength` (older `kitaplik.pdfAppearance*` values are
 read once as a fallback). Reflowable typography is stored under
 `kitaplik.readerTypography`, and the interface language is stored under
-`kitaplik.language`. They are not part of `library.json`, which keeps
+`kitaplik.language`. The library view mode and density are stored under
+`kitaplik.libraryView`. They are not part of `library.json`, which keeps
 documents and their metadata on disk. An unsaved new-book draft is kept under
 `kitaplik.newBookDraft.v1` and removed after saving or discarding.
 
@@ -749,6 +758,12 @@ private.
   messages against translated templates. Changing language stores
   `kitaplik.language` and reloads once so module-level labels, dates and
   numbers are all re-evaluated consistently.
+- The library view switcher reuses the same `BookItem` cards in all modes:
+  `Shelf` chunks them into wooden rows, `Grid` places them in a responsive CSS
+  grid, and `List` styles the same cards as compact rows. Column counts come
+  from `columnsForWidth(width, viewMode, density)` in
+  `src/lib/libraryView.ts`, measured from the active library container;
+  preferences are normalised on load and saved to localStorage.
 - CBZ import scans the archive twice with `yauzl`: the first pass collects
   metadata for supported image entries and sorts them; the second pass streams
   page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
@@ -911,11 +926,11 @@ server/
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, i18n message dictionary/runtime helpers, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, bionic text/DOM helpers, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  components/      LibraryNav, LibraryViewMenu, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, i18n message dictionary/runtime helpers, PDF.js helpers, reader appearance preferences/canvas pass, library view preferences/column layout, text search/folding, bionic text/DOM helpers, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout, visual-quote cropping, bionic word splitting and i18n interpolation/runtime messages
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout, visual-quote cropping, bionic word splitting, library view settings/columns and i18n interpolation/runtime messages
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```

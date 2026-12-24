@@ -2507,6 +2507,56 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       assert.equal(buffer.subarray(0, 5).toString('latin1'), '%PDF-');
     });
 
+    await t.test('kitaplık görünümü: raf, ızgara, liste ve yoğunluk', async () => {
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelf-book');
+      assert.equal(
+        await page.locator('.shelves').getAttribute('data-view'),
+        'shelf',
+      );
+      await page.locator('.library-view-trigger').click();
+      await page.getByRole('radio', { name: 'Izgara', exact: true }).click();
+      await waitForValue(
+        async () => (await page.locator('.shelves--grid').count()) === 1,
+        'ızgara görünümüne geçiş',
+      );
+      assert.equal(await page.locator('.shelf').count(), 0);
+      await page.getByRole('radio', { name: 'Liste', exact: true }).click();
+      await waitForValue(
+        async () => (await page.locator('.shelves--list').count()) === 1,
+        'liste görünümüne geçiş',
+      );
+      await page.getByRole('radio', { name: 'Ferah', exact: true }).click();
+      await waitForValue(
+        async () =>
+          (await page.locator('.shelves--list[data-density="comfortable"]').count()) ===
+          1,
+        'ferah yoğunluğa geçiş',
+      );
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelves--list[data-density="comfortable"]');
+      assert.equal(
+        await page
+          .locator('.shelves')
+          .evaluate((element) => element.classList.contains('shelves--list')),
+        true,
+      );
+
+      await page.locator('.library-view-trigger').click();
+      await page.getByRole('radio', { name: 'Raf', exact: true }).click();
+      await waitForValue(
+        async () => (await page.locator('.shelves--shelf').count()) === 1,
+        'varsayılan raf görünümüne dönüş',
+      );
+      await page.getByRole('radio', { name: 'Normal', exact: true }).click();
+      await waitForValue(
+        async () =>
+          (await page.locator('.shelves--shelf[data-density="normal"]').count()) ===
+          1,
+        'normal yoğunluğa dönüş',
+      );
+    });
+
     await t.test('dil: İngilizce arayüz ve Türkçeye dönüş', async () => {
       await page.goto(base, { waitUntil: 'networkidle' });
       await page.waitForSelector('.shelf-book');

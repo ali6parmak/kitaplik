@@ -1,18 +1,30 @@
-const numberFormatter = new Intl.NumberFormat('tr-TR');
-const dateFormatter = new Intl.DateTimeFormat('tr-TR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
+import { getLanguage, localeCode } from './i18n';
+
+const numberFormatters = {
+  tr: new Intl.NumberFormat('tr-TR'),
+  en: new Intl.NumberFormat('en-US'),
+} as const;
+const dateFormatters = {
+  tr: new Intl.DateTimeFormat('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }),
+  en: new Intl.DateTimeFormat('en-US', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }),
+} as const;
 
 export function formatNumber(value: number): string {
-  return numberFormatter.format(value);
+  return numberFormatters[getLanguage()].format(value);
 }
 
 export function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return dateFormatter.format(date);
+  return dateFormatters[getLanguage()].format(date);
 }
 
 /** Case- and diacritic-insensitive folding tuned for Turkish. */
@@ -42,4 +54,8 @@ export function readingMinutes(words: number): number {
 export function readingProgressPercent(progress: number | null): number {
   if (progress == null) return 0;
   return Math.round(Math.max(0, Math.min(1, progress)) * 100);
+}
+
+export function localeForLanguage(): string {
+  return localeCode(getLanguage());
 }

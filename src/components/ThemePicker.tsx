@@ -8,6 +8,12 @@ import {
 } from 'react';
 import { Check, Palette } from 'lucide-react';
 import { useAppTheme } from '../hooks/useTheme';
+import {
+  LANGUAGE_OPTIONS,
+  getLanguage,
+  setLanguage,
+  t,
+} from '../lib/i18n';
 
 interface ThemePickerProps {
   variant: 'library' | 'reader' | 'writer';
@@ -157,9 +163,44 @@ export function ThemePicker({ variant }: ThemePickerProps) {
             </p>
           )}
 
+          <div className="theme-language">
+            <div className="theme-language__head">
+              <span className="theme-language__label">{t('Dil')}</span>
+              <span className="theme-language__hint">
+                {t('Arayüz dili bu tarayıcıda hatırlanır.')}
+              </span>
+            </div>
+            <div
+              className="theme-language__options"
+              role="radiogroup"
+              aria-label={t('Dil seçenekleri')}
+            >
+              {LANGUAGE_OPTIONS.map((option) => {
+                const active = option.value === getLanguage();
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`theme-language__option ${
+                      active ? 'is-active' : ''
+                    }`}
+                    onClick={() => {
+                      if (!active) setLanguage(option.value);
+                    }}
+                  >
+                    <span>{option.label}</span>
+                    {active && <Check size={15} aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="modal__actions">
             <button type="button" className="btn btn--primary" onClick={() => setOpen(false)}>
-              Tamam
+              {t('Tamam')}
             </button>
           </div>
         </div>

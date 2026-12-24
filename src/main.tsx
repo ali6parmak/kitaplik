@@ -15,9 +15,11 @@ import '@fontsource/caveat/600.css';
 import './styles.css';
 
 import App from './App';
+import { getLanguage } from './lib/i18n';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Kök öğesi bulunamadı.');
+document.documentElement.lang = getLanguage();
 
 createRoot(rootElement).render(
   <StrictMode>

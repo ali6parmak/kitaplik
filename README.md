@@ -799,9 +799,12 @@ Pushing the tag runs `.github/workflows/release.yml`. It validates that the tag
 version matches `package.json`, Tauri and both Cargo manifests, creates a
 **draft** release, builds Windows and macOS Tauri bundles (with `latest.json`
 for the updater) and the Linux AppImage plus bare launcher, and uploads them to
-the draft. Review the draft on GitHub and click **Publish**. Only a published
-release that is not a prerelease is visible to `releases/latest`, so apps start
-updating after that step. If the workflow fails, the release stays a draft.
+the draft. Once every build and upload has succeeded, a final job publishes the
+release automatically with the latest release flag. If any build fails, the
+release stays a draft and is not offered to the updater; fix the failure and
+re-run the workflow. Only a published release that is not a prerelease is
+visible to `releases/latest`, so apps start updating after the workflow
+finishes.
 
 Other scripts:
 

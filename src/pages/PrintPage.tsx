@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import {
+  DEFAULT_BOOK_PAGE_SIZE,
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PARAGRAPH_SPACING,
+  getWriterPrintPageCss,
   type BookDetail,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
@@ -86,18 +88,21 @@ export default function PrintPage() {
   }
 
   return (
-    <div className="print-document">
-      <div
-        className="prose print-prose"
-        style={
-          {
-            lineHeight: book.lineHeight ?? DEFAULT_LINE_HEIGHT,
-            '--paragraph-gap': `${book.paragraphSpacing ?? DEFAULT_PARAGRAPH_SPACING}em`,
-          } as CSSProperties
-        }
-        // Stored HTML is sanitized on the server and again here.
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
-    </div>
+    <>
+      <style>{getWriterPrintPageCss(book.pageSize ?? DEFAULT_BOOK_PAGE_SIZE)}</style>
+      <div className="print-document">
+        <div
+          className="prose print-prose"
+          style={
+            {
+              lineHeight: book.lineHeight ?? DEFAULT_LINE_HEIGHT,
+              '--paragraph-gap': `${book.paragraphSpacing ?? DEFAULT_PARAGRAPH_SPACING}em`,
+            } as CSSProperties
+          }
+          // Stored HTML is sanitized on the server and again here.
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </div>
+    </>
   );
 }

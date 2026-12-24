@@ -1118,11 +1118,13 @@ data in the application-data folder.
   folder.
 - **PDF export in desktop mode** opens a dedicated Tauri print window for the
   same `/print/:id` document, adds the title and waits for fonts, then calls
-  the WebView's `window.print()`. The user saves the PDF through the OS print
-  dialog; no Chromium is bundled or launched. Other downloads (library backup,
-  notes Markdown, quote-card PNGs) use the Tauri save dialog and a small Rust
-  `write_user_file` command, while browser mode keeps its original download
-  flow.
+  the WebView's `window.print()`. The print page emits an `@page` size and
+  margins matching the book's selected A4/A5 geometry, so the OS print dialog's
+  default paper size follows that selection. The user saves the PDF through the
+  OS print dialog; no Chromium is bundled or launched. Other downloads (library
+  backup, notes Markdown, quote-card PNGs) use the Tauri save dialog and a small
+  Rust `write_user_file` command, while browser mode keeps its original
+  download flow.
 - App themes are defined in `src/lib/themes.ts`. Each theme supplies the full set
   of CSS custom-property tokens (including reader and paper palettes), a
   `colorScheme`, an optional effect and an optional static scenery. `ThemeProvider`

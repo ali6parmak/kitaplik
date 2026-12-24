@@ -271,6 +271,20 @@ export function getWriterExportMargins(size: BookPageSize) {
   };
 }
 
+/**
+ * Page geometry for printing a written book from the print window. Without an
+ * explicit @page size the system print dialog defaults to A4 regardless of the
+ * book's selected size. Must stay in sync with getWriterExportMargins, which
+ * the server-side PDF export passes to Chromium.
+ */
+export function getWriterPrintPageCss(size: BookPageSize): string {
+  const margins = getWriterExportMargins(size);
+  return `@page {
+  size: ${size} portrait;
+  margin: ${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px;
+}`;
+}
+
 export const COVER_THEMES = [
   { id: 'zeytin', label: 'Zeytin', background: '#3d5546', ink: '#f4ead4', accent: '#d8b36a' },
   { id: 'bordo', label: 'Bordo', background: '#6b2b33', ink: '#f6e9d3', accent: '#e2b777' },

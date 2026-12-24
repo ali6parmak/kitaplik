@@ -59,7 +59,17 @@ export async function generatePdfCover(url: string): Promise<GeneratedCover> {
     canvas.width = Math.max(1, Math.floor(viewport.width));
     canvas.height = Math.max(1, Math.floor(viewport.height));
 
-    await page.render({ canvas, viewport }).promise;
+    const context = canvas.getContext('2d', {
+      alpha: true,
+      willReadFrequently: true,
+    });
+    if (!context) throw new Error('Canvas 2D context is unavailable.');
+    await page.render({
+      canvas: null,
+      canvasContext: context,
+      viewport,
+      background: '#ffffff',
+    }).promise;
 
     const blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob(resolve, 'image/jpeg', 0.86);

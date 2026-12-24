@@ -564,7 +564,7 @@ The screenshots use temporary demo data.
 | Frontend | React 19, TypeScript, Vite 7, React Router |
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
-| PDF appearance | Canvas pixel tone mapping with colour/region protection and subpixel-antialiasing fringe filtering; no extra dependency |
+| PDF appearance | Canvas pixel tone mapping with colour/region protection and subpixel-antialiasing fringe filtering; PDF pages render through alpha-enabled canvases so Chromium/WebView2 uses grayscale instead of ClearType/LCD text; no extra dependency |
 | Desktop shell | Windows/macOS: Tauri v2 (Rust), system WebView, minimal Rust commands, app data via `@tauri-apps/plugin-fs`. Linux: small Rust launcher embedding the built UI, localhost storage/range bridge, system Chromium `--app` window |
 | Local application core | Browser-compatible TypeScript in `src/core`: storage adapter, library store, importers, backup, search, local API, document editing, sanitization |
 | EPUB/CBZ import | Shared core uses `fflate`, `fast-xml-parser`, `cheerio` and `sanitize-html`; browser mode keeps a `yauzl`-based server mirror of the importers |

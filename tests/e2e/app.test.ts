@@ -1072,6 +1072,17 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           initialCorner[2] > 248,
         'PDF sayfası başlangıçta beyaz olmalı.',
       );
+      const pdfCanvasContext = await page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(
+          '.pdf-page__canvas',
+        );
+        return canvas?.getContext('2d')?.getContextAttributes?.() ?? null;
+      });
+      assert.equal(
+        pdfCanvasContext?.alpha,
+        true,
+        'PDF canvas saydam zeminli olmalı; böylece ClearType/LCD alt-piksel metin kapalı kalır.',
+      );
 
       await page
         .getByRole('button', { name: 'Görsel alıntı için bölge seç' })

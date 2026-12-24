@@ -303,7 +303,23 @@ const PdfPageView = memo(function PdfPageView({
         canvas.style.width = `${Math.round(cssViewport.width)}px`;
         canvas.style.height = `${Math.round(cssViewport.height)}px`;
 
-        renderTask = page.render({ canvas, viewport: pixelViewport });
+        // Chromium/WebView2 enables ClearType/LCD subpixel text only for
+        // opaque canvases. That produces coloured glyph-edge pixels which the
+        // themed PDF appearance pass cannot distinguish from illustration
+        // colours. Use an alpha-enabled context with an explicit white
+        // background so PDF text is rendered with the same grayscale
+        // antialiasing on every platform.
+        const canvasContext = canvas.getContext('2d', {
+          alpha: true,
+          willReadFrequently: true,
+        });
+        if (!canvasContext) throw new Error('Canvas 2D context is unavailable.');
+        renderTask = page.render({
+          canvas: null,
+          canvasContext,
+          viewport: pixelViewport,
+          background: '#ffffff',
+        });
 
         // The invisible text layer sits above the canvas and makes the page's
         // text selectable and copyable. Its positioning depends on the PDF.js

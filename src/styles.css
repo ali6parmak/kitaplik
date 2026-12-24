@@ -10767,3 +10767,47 @@ dialog.visual-quote-modal {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Linux / WebKitGTK performance profile                              */
+/* ------------------------------------------------------------------ */
+/* WebKitGTK's GPU path can be very slow on NVIDIA/Wayland systems when
+   large backdrop blurs, fixed backgrounds or filtered particle layers are
+   composited during scrolling and typing. Keep the layout and palette, but
+   avoid those expensive repaint paths in the Linux desktop app. */
+html[data-webkit-perf='true'] *,
+html[data-webkit-perf='true'] *::before,
+html[data-webkit-perf='true'] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-webkit-perf='true'] dialog::backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-webkit-perf='true'] body {
+  background-attachment: scroll;
+  text-rendering: auto;
+}
+
+html[data-webkit-perf='true'] .site-header {
+  background: var(--bg);
+}
+
+html[data-webkit-perf='true'] .reader-top {
+  background: var(--reader-background);
+}
+
+html[data-webkit-perf='true'] .theme-petal,
+html[data-webkit-perf='true'] .theme-snowflake,
+html[data-webkit-perf='true'] .theme-leaf,
+html[data-webkit-perf='true'] .theme-dandelion,
+html[data-webkit-perf='true'] .theme-shooting-star {
+  filter: none !important;
+}
+
+html[data-webkit-perf='true'] .theme-star {
+  box-shadow: none !important;
+}

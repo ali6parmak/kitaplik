@@ -663,6 +663,18 @@ and the operating system's print dialog; choose **Print to File / Save as PDF**
 (the exact label depends on the platform) to save the PDF. This keeps the app
 free of a bundled browser.
 
+On Linux, WebKitGTK's DMA-BUF renderer can be very slow with the proprietary
+NVIDIA driver, especially on Wayland compositors such as Hyprland. The Tauri
+shell detects an NVIDIA driver and, unless you have already set the variables,
+enables `WEBKIT_FORCE_DMABUF_RENDERER=1` and
+`WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` (keeping GPU composition on the
+shared-memory path) and sets `__NV_DISABLE_EXPLICIT_SYNC=1` on Wayland. The
+Linux desktop build also disables expensive backdrop blurs, filtered particle
+layers and fixed backgrounds. Set `KITAPLIK_LINUX_WEBVIEW_TUNING=0` to disable
+the automatic WebKit environment changes; you can also launch with
+`GDK_BACKEND=x11` to compare the XWayland path on your machine. None of this
+affects the web build.
+
 The browser/server mode below remains supported for development, tests and
 self-hosting. `npm run dev` and `npm start` do not start Tauri.
 

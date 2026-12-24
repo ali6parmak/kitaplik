@@ -16,10 +16,18 @@ import './styles.css';
 
 import App from './App';
 import { getLanguage, t } from './lib/i18n';
+import { isLinuxTauriRuntime } from './lib/runtime';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error(t("Kök öğesi bulunamadı."));
 document.documentElement.lang = getLanguage();
+
+// WebKitGTK repaints large backdrop blurs and fixed backgrounds on every
+// scroll/typing transaction. Keep the same layout and colours in the Linux
+// desktop app while skipping those expensive composites.
+if (isLinuxTauriRuntime()) {
+  document.documentElement.dataset.webkitPerf = 'true';
+}
 
 createRoot(rootElement).render(
   <StrictMode>

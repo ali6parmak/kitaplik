@@ -214,6 +214,7 @@ function WriterWorkspace({
   const [stageWidth, setStageWidth] = useState(0);
   const [editorHeight, setEditorHeight] = useState(0);
   const [zoom, setZoom] = useState(1);
+  const revisionTimerRef = useRef<number | null>(null);
 
   const pageFrame = useMemo(() => getWriterPageFrame(pageSize), [pageSize]);
   const fitScale = getWriterFitScale(stageWidth, pageFrame.pageWidth);
@@ -224,10 +225,27 @@ function WriterWorkspace({
 
   const touch = useCallback(() => {
     revisionRef.current += 1;
-    setRevision(revisionRef.current);
-    setSaveError(null);
     setDirty(true);
+    setSaveError(null);
+    if (revisionTimerRef.current !== null) return;
+    // Re-rendering the whole writer on every keystroke is unnecessary work
+    // for WebKitGTK; coalesce revision/autosave updates while still marking
+    // the document dirty immediately.
+    revisionTimerRef.current = window.setTimeout(() => {
+      revisionTimerRef.current = null;
+      setRevision(revisionRef.current);
+    }, 120);
   }, []);
+
+  useEffect(
+    () => () => {
+      if (revisionTimerRef.current !== null) {
+        window.clearTimeout(revisionTimerRef.current);
+        revisionTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const editor = useEditor({
     extensions: [

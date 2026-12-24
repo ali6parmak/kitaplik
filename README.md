@@ -711,6 +711,28 @@ theme, language and window preferences survive restarts. Launching the
 launcher while another instance is running exits with a message instead of
 opening a second window.
 
+To make it appear in the application menu, run the local installer once after
+building:
+
+```bash
+./linux-launcher/install.sh              # installs for the current user
+sudo ./linux-launcher/install.sh --system # installs under /usr/local
+./linux-launcher/install.sh --uninstall   # removes the installed files
+```
+
+The user install places the binary in `~/.local/bin`, a desktop entry in
+`~/.local/share/applications`, and icons in the hicolor theme. No root access
+is needed. A portable AppImage can be produced as well:
+
+```bash
+npm run linux:appimage
+./linux-launcher/dist/Kitaplik-0.1.0-x86_64.AppImage
+```
+
+The AppImage contains only the launcher (about 4–5 MB) and still uses the
+system Chromium; it does not bundle a browser. If FUSE is unavailable, run it
+with `--appimage-extract-and-run`.
+
 The browser/server mode below remains supported for development, tests and
 self-hosting. `npm run dev` and `npm start` do not start Tauri.
 
@@ -728,6 +750,7 @@ Other scripts:
 | `npm run desktop:build` | Build the release desktop binary and platform bundles with Tauri |
 | `npm run desktop:check` | Compile the Tauri debug binary without creating bundles |
 | `npm run linux:build` | Build the frontend, then the Linux Chromium launcher binary |
+| `npm run linux:appimage` | Build the launcher and package it as a portable AppImage |
 
 ## Data and configuration
 
@@ -1102,6 +1125,9 @@ src-tauri/         Tauri v2 desktop shell for Windows/macOS (and optional Linux 
 linux-launcher/    Linux Chromium launcher (standalone Rust 1.92+ crate)
   src/main.rs      Embedded UI server, token-protected storage/range bridge, Chromium discovery and --app launch
   Cargo.toml       Minimal dependencies (tiny_http, include_dir, serde, fs2, uuid, mime_guess, dirs)
+  install.sh       User/system installation, desktop entry and hicolor icons; supports --uninstall
+  package-appimage.sh  Reproducible AppImage packaging (downloads appimagetool into the user cache)
+  kitaplik.desktop.in  Desktop-entry template with @EXEC@ substitution
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
   components/      LibraryNav, LibraryViewMenu, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
@@ -1159,6 +1185,10 @@ open a localhost server.
   mobile build will need Android SDK/NDK setup, a SAF/file-picker bridge for
   uploads and backups, and a mobile-specific print/share flow instead of the
   desktop print window and `std::fs` save bridge.
+- Linux distribution currently consists of the local install script (application
+  menu entry plus hicolor icons) and an optional portable AppImage, neither of
+  which bundles Chromium. Signed repository packages, auto-updates and a
+  desktop-store submission are future work.
 - Desktop PDF export uses the OS print dialog (choose the Print-to-File /
   Save-as-PDF option) rather than producing PDF bytes silently in-process. The
   app deliberately does not bundle Chromium. Browser mode keeps its silent

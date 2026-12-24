@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Kitaplık
+Name[en]=Kitaplık
+Comment=Kişisel, yerel kütüphane
+Comment[en]=Private, local-first library
+Exec="@EXEC@"
+Icon=kitaplik
+Terminal=false
+Categories=Office;
+StartupNotify=true
+StartupWMClass=Kitaplik

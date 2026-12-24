@@ -6,3 +6,4 @@ data
 /linux-launcher/target/
 *.log
 .DS_Store
+/linux-launcher/dist/

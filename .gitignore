@@ -3,5 +3,6 @@ dist
 data
 .cache
 .tmp-*
+/linux-launcher/target/
 *.log
 .DS_Store

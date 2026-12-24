@@ -3,7 +3,7 @@ import { CircleCheck, FileDown, LoaderCircle } from 'lucide-react';
 import { BOOK_PAGE_SIZES, type BookPageSize } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import { saveFile } from '../lib/fileSave';
-import { isTauriRuntime } from '../lib/runtime';
+import { isLocalAppRuntime } from '../lib/runtime';
 import { printWrittenBook } from '../lib/tauriPrint';
 import { t } from '../lib/i18n';
 
@@ -70,7 +70,7 @@ export function ExportDialog({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
 
-  const localRuntime = isTauriRuntime();
+  const localRuntime = isLocalAppRuntime();
   const filePickerAvailable = localRuntime || Boolean(getSavePicker());
   const filename = suggestedFilename(title);
 

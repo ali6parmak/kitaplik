@@ -1,10 +1,22 @@
+import { t } from './i18n';
+import { isTauriRuntime } from './runtime';
+
 export async function printWrittenBook(
   bookId: string,
   title: string,
 ): Promise<void> {
+  const url = `/#/print/${encodeURIComponent(bookId)}?print=1`;
+  if (!isTauriRuntime()) {
+    const opened = window.open(
+      url,
+      'kitaplik-print',
+      'popup=yes,width=920,height=1100',
+    );
+    if (!opened) throw new Error(t("Yazdırma penceresi açılamadı."));
+    return;
+  }
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
   const label = `print-${Date.now()}`;
-  const url = `/#/print/${encodeURIComponent(bookId)}?print=1`;
   await new Promise<void>((resolve, reject) => {
     const window = new WebviewWindow(label, {
       url,

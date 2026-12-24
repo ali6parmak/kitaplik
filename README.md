@@ -11,9 +11,12 @@ this document are in English.
 
 It runs in two modes:
 
-- **Desktop (Tauri v2)** — a native window for Linux, macOS and Windows. The
-  UI and a Node-free TypeScript application core run inside the system WebView;
-  there is no Electron, bundled Chromium, Node runtime, Poppler or HTTP server
+- **Desktop** — for Windows and macOS it is a Tauri v2 window using the system
+  WebView (WebView2 / WKWebView). For Linux it is a small Rust launcher that
+  starts a localhost storage bridge and opens the UI in the system Chromium as
+  a chromeless app window, because WebKitGTK is not smooth on some NVIDIA +
+  Wayland setups. Chromium is not bundled. Both desktop paths use the same
+  Node-free TypeScript application core; there is no Electron or Node runtime
   in the installed app. Data is stored in the OS application-data directory.
 - **Browser mode** — the original Node/Express server plus the Vite build. It
   remains useful for development, the browser end-to-end suite and self-hosting
@@ -562,7 +565,7 @@ The screenshots use temporary demo data.
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
 | PDF appearance | Canvas pixel tone mapping with colour/region protection; no extra dependency |
-| Desktop shell | Tauri v2 (Rust), system WebView, minimal Rust commands, app data via `@tauri-apps/plugin-fs` |
+| Desktop shell | Windows/macOS: Tauri v2 (Rust), system WebView, minimal Rust commands, app data via `@tauri-apps/plugin-fs`. Linux: small Rust launcher embedding the built UI, localhost storage/range bridge, system Chromium `--app` window |
 | Local application core | Browser-compatible TypeScript in `src/core`: storage adapter, library store, importers, backup, search, local API, document editing, sanitization |
 | EPUB/CBZ import | Shared core uses `fflate`, `fast-xml-parser`, `cheerio` and `sanitize-html`; browser mode keeps a `yauzl`-based server mirror of the importers |
 | Markdown import | `markdown-it` |
@@ -572,25 +575,32 @@ The screenshots use temporary demo data.
 | Pagination | `tiptap-pagination-plus` |
 | PDF export | Desktop: a print window and the system print/PDF dialog (no Chromium bundled). Browser: headless Chromium via `playwright-core` |
 | Library backup | Desktop: `fflate` ZIP in the local core. Browser: streaming ZIP via `yazl` and `yauzl`, with nested data directories |
-| Backend | Desktop: no HTTP server; UI calls the local TypeScript core. Browser: Node.js, Express 5, Multer, TypeScript (run with `tsx`) |
+| Backend | Desktop: no application server; UI calls the local TypeScript core. The Linux launcher only exposes a token-protected localhost storage/asset bridge. Browser: Node.js, Express 5, Multer, TypeScript (run with `tsx`) |
 | Data | A JSON index plus files on disk — no database or external service |
 | Fonts | Self-hosted via Fontsource (Fraunces, Manrope, Lora, Caveat, JetBrains Mono) |
 
-The client is a single-page app. In desktop mode Tauri embeds the built client
-and the UI calls `LocalCore` directly; in browser mode the API and (in
-production) the built client are served by the same Express process.
+The client is a single-page app. On Windows/macOS Tauri embeds the built client
+and the UI calls `LocalCore` through Tauri IPC; on Linux the launcher serves the
+same client from its embedded `dist/` and the UI calls `LocalCore` through a
+small HTTP storage bridge. In browser mode the API and (in production) the built
+client are served by the same Express process.
 
 ## Requirements
 
 - **Node.js 20.19 or newer** (developed and tested on Node 24) and npm.
-- For the **desktop build** only: Rust 1.92+ with Cargo and the usual Tauri v2
-  platform prerequisites. On Debian/Ubuntu install `libwebkit2gtk-4.1-dev`,
+- For the **desktop build** only: Rust 1.92+ with Cargo. Windows/macOS Tauri
+  builds also need the usual Tauri v2 platform prerequisites. On Debian/Ubuntu install `libwebkit2gtk-4.1-dev`,
   `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`,
   `libayatana-appindicator3-dev` and `librsvg2-dev`; Windows needs the
   WebView2 runtime (already present on Windows 10/11 in practice) and the
   Visual Studio C++ build tools, macOS needs Xcode command-line tools.
-  Installed desktop releases do not need Node, Rust, Chromium, Poppler or a
-  separate WebView install on most systems.
+  Installed Windows/macOS releases do not need Node, Rust, Chromium, Poppler
+  or a separate WebView install on most systems.
+- **Linux desktop launcher runtime:** a Chromium-family browser (`chromium`,
+  `chromium-browser`, Google Chrome, Brave or Microsoft Edge). The launcher
+  finds it automatically, or uses `KITAPLIK_CHROMIUM_PATH`; if none is
+  installed it falls back to opening the app in the default browser with
+  `xdg-open`. Chromium is not bundled, so the Linux launcher itself stays small.
 - **Browser mode only, optional:** [Poppler](https://poppler.freedesktop.org/)
   utilities `pdfinfo` and
   `pdftoppm`. On Debian/Ubuntu: `sudo apt install poppler-utils`. Without them
@@ -608,10 +618,11 @@ production) the built client are served by the same Express process.
   highlights and notes still save, list, edit and export, but the inline
   highlight colour is not painted.
 
-Desktop builds use the operating system's WebView instead of bundling a browser.
-The Linux WebKitGTK version should be reasonably current (2.40+); the
-application's highlight and CSS features are also tested with WebView2 on
-Windows and WKWebView on macOS.
+Windows/macOS desktop builds use the operating system's WebView. The Linux
+launcher uses the system Chromium as a chromeless app window; this avoids the
+WebKitGTK performance problems seen on some NVIDIA + Wayland machines. The
+Tauri Linux build remains available for development and fallback testing, but
+WebKitGTK should be reasonably current (2.40+).
 
 Python is not used, so there is no virtual environment to manage.
 
@@ -639,11 +650,13 @@ the Vite dev server.
 
 Open <http://localhost:3001>. The API and the built frontend are served together.
 
-### Desktop application (Tauri)
+### Desktop application
 
-The desktop app is the lightweight target: it has no Node server, no bundled
-Chromium and no Electron. The current machine needs Rust/Tauri tooling only for
-development and building; users of an installed build do not.
+The desktop app has no Node server, no bundled Chromium and no Electron. The
+UI and the Node-free TypeScript core (`src/core`) are shared by two small
+platform shells:
+
+#### Windows and macOS (Tauri v2)
 
 ```bash
 # Development: Vite dev server + Tauri window (no Express server is started)
@@ -654,26 +667,49 @@ npm run desktop:build
 ```
 
 `npm run desktop:dev` runs Tauri with the same UI, but the frontend detects the
-Tauri runtime and calls the local TypeScript core (`src/core`) instead of
-`/api`. The app stores its data under the platform application-data directory,
-uses Tauri's asset protocol for covers, CBZ pages and EPUB images, native
-system dialogs for upload/backup/export, and hash-based routes so reloading on a
-reader or editor page keeps working. PDF export opens a dedicated print window
-and the operating system's print dialog; choose **Print to File / Save as PDF**
-(the exact label depends on the platform) to save the PDF. This keeps the app
-free of a bundled browser.
+Tauri runtime and calls the local TypeScript core instead of `/api`. The app
+stores its data under the platform application-data directory, uses Tauri's
+asset protocol for covers/EPUB images/CBZ pages, native system dialogs for
+upload/backup/export, and hash-based routes so reloading on a reader or editor
+page keeps working. PDF export opens a dedicated print window and the operating
+system's print dialog; choose **Print to File / Save as PDF** (the exact label
+depends on the platform) to save the PDF.
 
-On Linux, WebKitGTK's DMA-BUF renderer can be very slow with the proprietary
-NVIDIA driver, especially on Wayland compositors such as Hyprland. The Tauri
-shell detects an NVIDIA driver and, unless you have already set the variables,
-enables `WEBKIT_FORCE_DMABUF_RENDERER=1` and
-`WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` (keeping GPU composition on the
-shared-memory path) and sets `__NV_DISABLE_EXPLICIT_SYNC=1` on Wayland. The
-Linux desktop build also disables expensive backdrop blurs, filtered particle
-layers and fixed backgrounds. Set `KITAPLIK_LINUX_WEBVIEW_TUNING=0` to disable
-the automatic WebKit environment changes; you can also launch with
-`GDK_BACKEND=x11` to compare the XWayland path on your machine. None of this
-affects the web build.
+Tauri Linux builds (`npm run desktop:build`) still work and receive the NVIDIA
+WebKitGTK environment tuning and reduced-effects CSS profile described in
+`src-tauri/src/lib.rs` and `src/styles.css`, including
+`KITAPLIK_LINUX_WEBVIEW_TUNING=0` as an opt-out. They are no longer the
+recommended Linux app because WebKitGTK can remain sluggish on NVIDIA + Wayland
+even with those workarounds.
+
+#### Linux (system Chromium launcher)
+
+The Linux shell is a small Rust binary that embeds the built UI, starts a
+token-protected localhost bridge for file storage and assets, and opens a
+chromeless Chromium `--app` window using a dedicated browser profile under the
+app data directory. The application logic still runs as the same local
+TypeScript core, so library data, backups and features are identical. This
+uses the system's Chromium renderer instead of WebKitGTK and therefore matches
+the browser build's scrolling and typing responsiveness.
+
+```bash
+# Build the frontend and the Linux launcher (requires Rust/Cargo)
+npm run linux:build
+
+# Run it
+./linux-launcher/target/release/kitaplik-linux
+```
+
+The launcher looks for `chromium`, `chromium-browser`, Google Chrome, Brave or
+Microsoft Edge. Set `KITAPLIK_CHROMIUM_PATH` to use a specific executable. If
+no Chromium-family browser is found it falls back to opening the app in the
+default browser with `xdg-open`. The bridge listens on `127.0.0.1:47321` by
+default (override with `KITAPLIK_LOCAL_PORT`) and stores data in the same
+`~/.local/share/com.kitaplik.reader/data/` folder as the Tauri build. Chromium
+keeps its profile at `~/.local/share/com.kitaplik.reader/chromium-profile/`, so
+theme, language and window preferences survive restarts. Launching the
+launcher while another instance is running exits with a message instead of
+opening a second window.
 
 The browser/server mode below remains supported for development, tests and
 self-hosting. `npm run dev` and `npm start` do not start Tauri.
@@ -691,6 +727,7 @@ Other scripts:
 | `npm run desktop:dev` | Run the Tauri desktop window against the Vite dev server and local core |
 | `npm run desktop:build` | Build the release desktop binary and platform bundles with Tauri |
 | `npm run desktop:check` | Compile the Tauri debug binary without creating bundles |
+| `npm run linux:build` | Build the frontend, then the Linux Chromium launcher binary |
 
 ## Data and configuration
 
@@ -702,6 +739,11 @@ mode stores it under the OS application-data directory for the identifier
 - Linux: `~/.local/share/com.kitaplik.reader/data/`
 - macOS: `~/Library/Application Support/com.kitaplik.reader/data/`
 - Windows: `%APPDATA%\com.kitaplik.reader\data\`
+
+The Linux Chromium launcher also keeps its isolated browser profile at
+`~/.local/share/com.kitaplik.reader/chromium-profile/` for localStorage (theme,
+language, view settings) and browser session data. That profile is separate
+from `data/` and is not included in library backups.
 
 Both modes use the same on-disk layout, so backups are interchangeable:
 
@@ -773,15 +815,27 @@ data in the application-data folder.
 ## How it works
 
 - **Desktop runtime:** `src/lib/api.ts` checks for Tauri's
-  `__TAURI_INTERNALS__` marker and routes every operation to
-  `src/core/localApi.ts` (`LocalCore`) instead of HTTP. `TauriStorage` wraps
+  `__TAURI_INTERNALS__` marker or the Linux launcher's injected
+  `window.__KITAPLIK_LOCAL__` marker and routes every operation to
+  `src/core/localApi.ts` (`LocalCore`) instead of the Node `/api` server.
+  `TauriStorage` wraps
   `@tauri-apps/plugin-fs` with `BaseDirectory.AppData` and maps the same
   `data/` layout used by the server. `LocalCore` reuses the Node-free modules
   for the library store, importers, backup, search, document edits and content
   sanitization, and emits Tauri asset URLs for covers, source files, EPUB
-  images and CBZ pages. The desktop shell (`src-tauri`) only supplies files,
-  the native save dialog bridge and a print window; the UI stays React and
+  images and CBZ pages. The Tauri shell (`src-tauri`) only supplies files, the
+  native save dialog bridge and a print window; the UI stays React and
   TypeScript.
+- **Linux Chromium bridge:** `linux-launcher/src/main.rs` embeds the built
+  `dist/` and listens on `127.0.0.1:47321` (overridable). It sets an HttpOnly
+  session cookie when serving `index.html`, injects the
+  `window.__KITAPLIK_LOCAL__` marker, and exposes token-protected `/storage/*`
+  operations (read/write text and bytes, list, mkdir, remove, rename, copy,
+  stat) plus `/files/*` with HTTP range support for PDFs, covers, EPUB assets
+  and CBZ pages. `HttpStorage` is the matching browser-side `AppStorage`
+  implementation. The launcher then asks Chromium-family browsers to open the
+  bridge URL with `--app` and a dedicated profile; no WebKitGTK, Node or
+  embedded Chromium is involved.
 - `POST /api/books/upload` accepts any number of files plus a `libraryId` field.
   Multer streams uploads into `data/.uploads/` under generated names; each file
   is classified by extension (`.pdf`, `.epub`, `.cbz`, `.md`/`.markdown`,
@@ -1028,9 +1082,10 @@ server/
   search.ts        Global search across metadata, annotations and book text (including PDF.js extraction)
   content.ts       Written-content sanitization and text cleanup
   paths.ts         Data and build paths
-src/core/          Node-free application core used by Tauri:
+src/core/          Node-free application core used by the desktop shells:
   storage.ts       AppStorage interface used by the local core and tests
   tauriStorage.ts  Tauri plugin-fs adapter, data directory setup and asset URL resolver
+  httpStorage.ts   Browser-side storage adapter for the Linux launcher's localhost bridge
   store.ts         Async version of the JSON library store with migrations and backup recovery
   import-document.ts / import-epub.ts / import-cbz.ts  Browser-compatible importers
   import-utils.ts  ZIP reading via fflate, path resolution and text decoding
@@ -1038,12 +1093,15 @@ src/core/          Node-free application core used by Tauri:
   search.ts        Global search using storage + an injected PDF text extractor
   localApi.ts      LocalCore operations mirroring the browser API (books, libraries, annotations, documents, backups, uploads)
   content.ts / document-edit.ts / errors.ts  Sanitization, annotation remapping and local API errors
-src-tauri/         Tauri v2 desktop shell (Rust 1.92+)
+src-tauri/         Tauri v2 desktop shell for Windows/macOS (and optional Linux builds)
   src/lib.rs       Plugins, write_user_file command and mobile entry point
   src/main.rs      Desktop entry point
   tauri.conf.json  App identifier, window, asset protocol, bundle settings
   capabilities/default.json  Permissions for the main and print windows
   icons/           Desktop, Android and iOS icons generated from the brand mark
+linux-launcher/    Linux Chromium launcher (standalone Rust 1.92+ crate)
+  src/main.rs      Embedded UI server, token-protected storage/range bridge, Chromium discovery and --app launch
+  Cargo.toml       Minimal dependencies (tiny_http, include_dir, serde, fs2, uuid, mime_guess, dirs)
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
   components/      LibraryNav, LibraryViewMenu, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
@@ -1091,16 +1149,21 @@ open a localhost server.
 ## Current boundaries and ideas for the next round
 
 - Single user, local-only design: no accounts, sharing, sync or cloud storage.
-- The desktop app is a functional Tauri v2 build with native packaging
-  configuration, but code signing, notarization, auto-updates and store
-  distribution are not set up yet. Android is not packaged yet; the Tauri
+- The desktop app has two shells: Tauri v2 for Windows/macOS and the Chromium
+  launcher for Linux. Code signing, notarization, auto-updates and store
+  distribution are not set up yet. The Linux launcher needs a Chromium-family
+  browser for the chromeless window; without one it falls back to the default
+  browser and remains functional but less integrated. Its fixed localhost port
+  and single-instance lock keep browser storage preferences stable; a second
+  launch prints a message and exits. Android is not packaged yet; the Tauri
   mobile build will need Android SDK/NDK setup, a SAF/file-picker bridge for
   uploads and backups, and a mobile-specific print/share flow instead of the
   desktop print window and `std::fs` save bridge.
 - Desktop PDF export uses the OS print dialog (choose the Print-to-File /
   Save-as-PDF option) rather than producing PDF bytes silently in-process. The
   app deliberately does not bundle Chromium. Browser mode keeps its silent
-  Chromium-based export.
+  Chromium-based export. The Linux launcher's export opens a second Chromium
+  window and uses the browser print dialog.
 - In desktop mode there is no compatibility layer for an existing browser
   server's `data/` directory: move the library with the **Yedek** ZIP export
   and import it in the desktop app. Both modes use the same backup format.

@@ -14,7 +14,7 @@ import { ThemeAtmosphere } from './components/ThemeAtmosphere';
 import { ThemeProvider } from './hooks/useTheme';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { t } from './lib/i18n';
-import { isTauriRuntime } from './lib/runtime';
+import { isLocalAppRuntime } from './lib/runtime';
 
 
 // The editor and the PDF reader are only loaded when they are needed, so the
@@ -96,7 +96,7 @@ const routes = [
 
 // Tauri serves a static bundle without a history fallback. Hash routes keep
 // reloads on reader/editor pages working in the desktop and mobile shells.
-const router = isTauriRuntime()
+const router = isLocalAppRuntime()
   ? createHashRouter(routes)
   : createBrowserRouter(routes);
 

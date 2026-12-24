@@ -64,6 +64,7 @@ import { ExportDialog } from '../components/ExportDialog';
 import { ThemePicker } from '../components/ThemePicker';
 import { PageZoomControls } from '../components/PageZoomControls';
 import { t } from '../lib/i18n';
+import { isLocalAppRuntime } from '../lib/runtime';
 
 
 export default function WriterPage() {
@@ -505,7 +506,13 @@ function WriterWorkspace({
           setSavedAt(new Date(created.updatedAt));
           if (revisionRef.current === savedRevision && !options?.keepDirty) setDirty(false);
           savedBook = created;
-          window.history.replaceState(window.history.state, '', `/write/${created.id}`);
+          window.history.replaceState(
+            window.history.state,
+            '',
+            isLocalAppRuntime()
+              ? `#/write/${created.id}`
+              : `/write/${created.id}`,
+          );
           if (!options?.silent) notify(t("Kitabın rafa eklendi."), 'success');
         }
 

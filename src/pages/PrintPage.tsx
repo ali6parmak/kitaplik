@@ -7,7 +7,7 @@ import {
   type BookDetail,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
-import { isTauriRuntime } from '../lib/runtime';
+import { isLocalAppRuntime } from '../lib/runtime';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { t } from '../lib/i18n';
 
@@ -20,7 +20,7 @@ export default function PrintPage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const autoPrint =
-    searchParams.get('print') === '1' && isTauriRuntime();
+    searchParams.get('print') === '1' && isLocalAppRuntime();
   const printedRef = useRef(false);
   const [book, setBook] = useState<BookDetail | null>(null);
   const [error, setError] = useState('');

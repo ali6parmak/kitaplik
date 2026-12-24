@@ -22,7 +22,7 @@ import type {
 import { LocalApiError } from '../core/errors';
 import type { LocalCore } from '../core/localApi';
 import { t, translateRuntimeMessage } from './i18n';
-import { isTauriRuntime } from './runtime';
+import { isLocalAppRuntime } from './runtime';
 
 
 export class ApiError extends Error {
@@ -105,7 +105,7 @@ export function uploadFiles(
   libraryId: string,
   onProgress?: (fraction: number) => void,
 ): Promise<UploadResult> {
-  if (isTauriRuntime()) {
+  if (isLocalAppRuntime()) {
     return (async () => {
       const payload = await Promise.all(
         files.map(async (file) => ({
@@ -156,7 +156,7 @@ export function uploadFiles(
 
 export const api = {
   async listBooks(): Promise<BookMeta[]> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.listBooks());
     }
     const data = await request<BooksResponse>('/api/books');
@@ -164,7 +164,7 @@ export const api = {
   },
 
   async listLibraries(): Promise<Library[]> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.listLibraries());
     }
     const data = await request<LibrariesResponse>('/api/libraries');
@@ -172,7 +172,7 @@ export const api = {
   },
 
   async searchGlobal(query: string): Promise<GlobalSearchResponse> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.searchGlobal(query));
     }
     return request<GlobalSearchResponse>(
@@ -181,7 +181,7 @@ export const api = {
   },
 
   async createLibrary(name: string): Promise<Library> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.createLibrary(name));
     }
     const data = await request<{ library: Library }>(
@@ -192,7 +192,7 @@ export const api = {
   },
 
   async renameLibrary(id: string, name: string): Promise<Library> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.renameLibrary(id, name));
     }
     const data = await request<{ library: Library }>(
@@ -203,7 +203,7 @@ export const api = {
   },
 
   async deleteLibrary(id: string): Promise<void> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       await withLocal((core) => core.deleteLibrary(id));
       return;
     }
@@ -213,7 +213,7 @@ export const api = {
   },
 
   async getBook(id: string): Promise<BookDetail> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.getBook(id));
     }
     const data = await request<{ book: BookDetail }>(`/api/books/${encodeURIComponent(id)}`);
@@ -221,7 +221,7 @@ export const api = {
   },
 
   async createBook(input: CreateBookInput): Promise<BookDetail> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.createBook(input));
     }
     const data = await request<{ book: BookDetail }>('/api/books', jsonInit('POST', input));
@@ -229,7 +229,7 @@ export const api = {
   },
 
   async updateBook(id: string, patch: UpdateBookPatch): Promise<BookDetail> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.updateBook(id, patch));
     }
     const data = await request<{ book: BookDetail }>(
@@ -240,7 +240,7 @@ export const api = {
   },
 
   async deleteBook(id: string): Promise<void> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       await withLocal((core) => core.deleteBook(id));
       return;
     }
@@ -248,7 +248,7 @@ export const api = {
   },
 
   async exportBookPdf(bookId: string): Promise<Blob> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal(async (core) =>
         bytesToBlob(await core.exportBookPdf(bookId), 'application/pdf'),
       );
@@ -266,7 +266,7 @@ export const api = {
     bookId: string,
     input: AnnotationInput | DocumentAnnotationInput,
   ): Promise<BookAnnotation> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.createAnnotation(bookId, input));
     }
     const data = await request<{ annotation: BookAnnotation }>(
@@ -281,7 +281,7 @@ export const api = {
     annotationId: string,
     patch: AnnotationPatch,
   ): Promise<BookAnnotation> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) =>
         core.updateAnnotation(bookId, annotationId, patch),
       );
@@ -294,7 +294,7 @@ export const api = {
   },
 
   async deleteAnnotation(bookId: string, annotationId: string): Promise<void> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       await withLocal((core) => core.deleteAnnotation(bookId, annotationId));
       return;
     }
@@ -305,7 +305,7 @@ export const api = {
   },
 
   async uploadCover(id: string, blob: Blob): Promise<BookDetail> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal(async (core) => {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         return core.uploadCover(id, bytes);
@@ -323,7 +323,7 @@ export const api = {
   },
 
   async getDocument(id: string): Promise<ReflowableDocument> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.getDocument(id));
     }
     const data = await request<{ document: ReflowableDocument }>(
@@ -333,7 +333,7 @@ export const api = {
   },
 
   async getDocumentSource(id: string): Promise<DocumentSource> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.getDocumentSource(id));
     }
     return request<DocumentSource>(
@@ -346,7 +346,7 @@ export const api = {
     text: string,
     format: 'markdown' | 'txt',
   ): Promise<DocumentSourceSaveResult> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal((core) => core.saveDocumentSource(id, text));
     }
     return request<DocumentSourceSaveResult>(
@@ -365,7 +365,7 @@ export const api = {
   },
 
   async exportBackup(): Promise<Blob> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal(async (core) =>
         bytesToBlob(await core.exportBackup(), 'application/zip'),
       );
@@ -385,7 +385,7 @@ export const api = {
   },
 
   async importBackup(file: File): Promise<BackupImportResult> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       return withLocal(async (core) => {
         const bytes = new Uint8Array(await file.arrayBuffer());
         return core.importBackup({ name: file.name, bytes });
@@ -418,7 +418,7 @@ export const api = {
    * Web mode keeps the request alive; Tauri mode awaits the local write.
    */
   async flushBookPatch(id: string, patch: UpdateBookPatch): Promise<void> {
-    if (isTauriRuntime()) {
+    if (isLocalAppRuntime()) {
       await withLocal((core) => core.updateBook(id, patch).then(() => undefined));
       return;
     }

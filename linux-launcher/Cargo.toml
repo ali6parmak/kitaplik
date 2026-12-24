@@ -1,6 +1,6 @@
 [package]
 name = "kitaplik-linux"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Kitaplık Linux launcher: localhost bridge + system Chromium app window"
 license = ""

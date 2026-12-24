@@ -8924,6 +8924,75 @@ dialog.modal.tags-dialog-modal {
   cursor: default;
 }
 
+.reader-appearance-bionic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--reader-ink) 12%, transparent);
+}
+
+.reader-appearance-bionic__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.reader-appearance-bionic .reader-appearance-section__label {
+  margin-bottom: 0;
+}
+
+.reader-appearance-bionic__hint {
+  color: color-mix(in srgb, var(--reader-ink) 52%, transparent);
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  line-height: 1.45;
+}
+
+.reader-appearance-switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  background: color-mix(in srgb, var(--reader-ink) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 23%, transparent);
+  border-radius: 999px;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.reader-appearance-switch > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: color-mix(in srgb, var(--reader-ink) 82%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+  transition:
+    background-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.reader-appearance-switch.is-on {
+  background: var(--gold-soft);
+  border-color: transparent;
+}
+
+.reader-appearance-switch.is-on > span {
+  background: var(--on-gold);
+  transform: translateX(16px);
+}
+
+.reflow-chapter__body .bionic-lead {
+  font-weight: 700;
+}
+
 @media (max-width: 760px) {
   .reader-dropdown__menu.pdf-appearance-menu {
     position: fixed;

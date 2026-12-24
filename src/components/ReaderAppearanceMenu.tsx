@@ -138,7 +138,8 @@ export function ReaderAppearanceMenu({
     (typography.fontFamily === DEFAULT_READER_TYPOGRAPHY.fontFamily &&
       typography.fontSize === DEFAULT_READER_TYPOGRAPHY.fontSize &&
       typography.lineHeight === DEFAULT_READER_TYPOGRAPHY.lineHeight &&
-      typography.measure === DEFAULT_READER_TYPOGRAPHY.measure);
+      typography.measure === DEFAULT_READER_TYPOGRAPHY.measure &&
+      typography.bionicReading === DEFAULT_READER_TYPOGRAPHY.bionicReading);
 
   const toggle = () => {
     setOpen((currentOpen) => {
@@ -277,6 +278,33 @@ export function ReaderAppearanceMenu({
 
           {showTypography && typography && onChangeTypography && (
             <div className="pdf-appearance-menu__footer reader-appearance-typography">
+              <div className="reader-appearance-bionic">
+                <div className="reader-appearance-bionic__copy">
+                  <span className="reader-appearance-section__label">
+                    Bionic okuma
+                  </span>
+                  <span className="reader-appearance-bionic__hint">
+                    Kelimelerin ilk harflerini kalınlaştırarak satırı takip
+                    etmeyi kolaylaştırır.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={typography.bionicReading}
+                  aria-label="Bionic okumayı aç veya kapat"
+                  className={`reader-appearance-switch ${
+                    typography.bionicReading ? 'is-on' : ''
+                  }`}
+                  onClick={() =>
+                    updateTypography({
+                      bionicReading: !typography.bionicReading,
+                    })
+                  }
+                >
+                  <span aria-hidden="true" />
+                </button>
+              </div>
               <ChoiceGroup<ReaderFontFamily>
                 label="Yazı tipi"
                 options={READER_FONT_FAMILY_OPTIONS}

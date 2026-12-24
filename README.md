@@ -40,6 +40,8 @@ The screenshots use temporary demo data.
 | ![Markdown appearance menu with paper modes and typography controls](docs/screenshots/reader-markdown-appearance.png) | ![Source editor for an imported Markdown document](docs/screenshots/document-editor.png) |
 | **Global search** | **Note filters** |
 | ![Global search dialog with book, note and text results](docs/screenshots/global-search.png) | ![Notes drawer with search, kind and colour filters](docs/screenshots/notes-filters.png) |
+| **Bionic reading** | **Bionic reading option** |
+| ![Markdown text with the opening letters of words bolded](docs/screenshots/bionic-reading.png) | ![Appearance menu with the Bionic reading switch, off by default](docs/screenshots/bionic-menu.png) |
 | **Quote card** | **Quote card dialog** |
 | ![Cream quote card with excerpt, book title and author](docs/screenshots/quote-card.png) | ![Quote card dialog with style picker, copy and PNG download controls](docs/screenshots/quote-card-dialog.png) |
 | **Visual quote** | **Long quote card** |
@@ -326,7 +328,13 @@ The screenshots use temporary demo data.
   - **Yazı boyutu:** Küçük, Normal, Büyük or Çok büyük.
   - **Satır aralığı:** Sık, Normal or Geniş.
   - **Sayfa genişliği:** Dar (620 px), Normal (780 px) or Geniş (940 px).
-  - **Varsayılana dön** resets all four typography choices. The theme mode and
+  - **Bionic okuma:** off by default. It bolds the opening grapheme share of
+    each prose word (about 45% of the word, kept with its combining marks) to
+    make the eye follow the line more easily. Code blocks, preformatted text
+    and already-bold runs are left alone. The text content is unchanged, so
+    highlights, notes, search and copying keep working; enabling it never
+    writes to the book file. PDF and CBZ do not offer this option.
+  - **Varsayılana dön** resets all five typography choices. The theme mode and
     typography are working independently: changing the app theme only affects
     the page when **Temaya uyumlu** is selected, while typography always
     applies.
@@ -499,8 +507,10 @@ The screenshots use temporary demo data.
 - Your written books appear on the active library's shelf and open in a
   **paginated reading view** that uses the same A4/A5 layout engine as the
   editor and PDF export. It has a page navigator, zoom controls, keyboard page
-  turning (`←`/`→`, `PageUp`/`PageDown`, `Home`/`End`) and shows word count,
-  reading time and last edit date.
+  turning (`←`/`→`, `PageUp`/`PageDown`, `Home`/`End`), a **Bionic** toggle in
+  the reader top bar and word count, reading time and last edit date. Bionic
+  mode re-renders the read-only view with bold word openings; it never saves
+  that emphasis into the book.
 
 ## Tech stack
 
@@ -704,6 +714,14 @@ private.
   drawn onto a fresh output canvas with the same self-hosted fonts, then
   downloaded or copied; the source page is never modified and no file upload or
   server round-trip is involved.
+- Bionic reading lives in `src/lib/bionic.ts` (grapheme-aware splitting) and
+  `src/lib/bionicDom.ts` (reversible wrapping of prose text nodes in
+  `.bionic-lead` spans, or `<strong>` tags before Tiptap loads the written-book
+  reader). The reflowable reader unwraps the spans when the preference is
+  disabled, and both reflowable and written readers keep the original text
+  content, so search, highlights, selection and copy are unaffected. The
+  preference shares the `kitaplik.readerTypography` localStorage entry with
+  typography settings.
 - CBZ import scans the archive twice with `yauzl`: the first pass collects
   metadata for supported image entries and sorts them; the second pass streams
   page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
@@ -867,10 +885,10 @@ server/
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
   components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, bionic text/DOM helpers, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout and visual-quote cropping
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout, visual-quote cropping and bionic word splitting
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```

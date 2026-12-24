@@ -32,10 +32,12 @@ import {
   writerFrameKey,
 } from '../lib/writerLayout';
 import { createBookTextExtensions } from '../lib/writerExtensions';
+import { applyBionicToHtml } from '../lib/bionicDom';
 import { PageZoomControls } from './PageZoomControls';
 
 interface WrittenBookReaderProps {
   book: BookDetail;
+  bionicReading?: boolean;
 }
 
 function prefersReducedMotion(): boolean {
@@ -50,15 +52,22 @@ function prefersReducedMotion(): boolean {
  * Tiptap + PaginationPlus layout as the writer and PDF export, so page breaks
  * and page counts stay consistent across all three views.
  */
-export default function WrittenBookReader({ book }: WrittenBookReaderProps) {
+export default function WrittenBookReader({
+  book,
+  bionicReading = false,
+}: WrittenBookReaderProps) {
   const pageSize = book.pageSize ?? DEFAULT_BOOK_PAGE_SIZE;
   const lineHeight = book.lineHeight ?? DEFAULT_LINE_HEIGHT;
   const paragraphSpacing = book.paragraphSpacing ?? DEFAULT_PARAGRAPH_SPACING;
   const safeHtml = useMemo(() => DOMPurify.sanitize(book.content ?? ''), [book.content]);
+  const [initialContent] = useState(() =>
+    bionicReading ? applyBionicToHtml(safeHtml) : safeHtml,
+  );
   const words = useMemo(() => countWordsInHtml(safeHtml), [safeHtml]);
   const pageFrame = useMemo(() => getWriterPageFrame(pageSize), [pageSize]);
   const frameKey = useMemo(() => writerFrameKey(pageFrame), [pageFrame]);
   const appliedFrameRef = useRef(frameKey);
+  const bionicAppliedRef = useRef(bionicReading);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -92,7 +101,7 @@ export default function WrittenBookReader({ book }: WrittenBookReaderProps) {
         footerRight: 'Sayfa {page}',
       }),
     ],
-    content: safeHtml,
+    content: initialContent,
     editorProps: {
       attributes: {
         class: 'prose writer-editor written-page-editor',
@@ -121,6 +130,19 @@ export default function WrittenBookReader({ book }: WrittenBookReaderProps) {
       // The editor view may not be mounted yet.
     }
   }, [editor, pageFrame]);
+
+  useEffect(() => {
+    if (!editor || bionicAppliedRef.current === bionicReading) return;
+    bionicAppliedRef.current = bionicReading;
+    try {
+      editor.commands.setContent(
+        bionicReading ? applyBionicToHtml(safeHtml) : safeHtml,
+        { emitUpdate: false },
+      );
+    } catch {
+      // The read-only editor view may not be mounted yet.
+    }
+  }, [bionicReading, editor, safeHtml]);
 
   useEffect(() => {
     const key = writerFrameKey(pageFrame);
@@ -275,7 +297,7 @@ export default function WrittenBookReader({ book }: WrittenBookReaderProps) {
       cancelled = true;
       timers.forEach((timer) => window.clearTimeout(timer));
     };
-  }, [editor, updateCurrentPage, words]);
+  }, [bionicReading, editor, updateCurrentPage, words]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -346,7 +368,7 @@ export default function WrittenBookReader({ book }: WrittenBookReaderProps) {
 
   if (words === 0) {
     return (
-      <div className="written-reader">
+      <div className="written-reader" data-bionic={bionicReading ? 'true' : 'false'}>
         <article className="reader-paper">
           <header className="reader-paper__header">
             <span className="reader-paper__imprint">
@@ -368,7 +390,11 @@ export default function WrittenBookReader({ book }: WrittenBookReaderProps) {
   }
 
   return (
-    <div ref={scrollRef} className="written-reader written-reader--paged">
+    <div
+      ref={scrollRef}
+      className="written-reader written-reader--paged"
+      data-bionic={bionicReading ? 'true' : 'false'}
+    >
       <header className="written-reader__head">
         <span className="reader-paper__imprint">
           Kitaplık · {formatDate(book.createdAt)}

@@ -9,6 +9,7 @@ import {
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Bold,
   Bookmark,
   CircleAlert,
   Crop,
@@ -634,10 +635,30 @@ export default function ReaderPage() {
           )}
 
           {isWritten && (
-            <Link to={`/write/${book.id}`} className="reader-btn reader-btn--accent">
-              <Pencil size={15} aria-hidden="true" />
-              Düzenle
-            </Link>
+            <>
+              <button
+                type="button"
+                className={`reader-notes-btn ${
+                  typographySettings.bionicReading ? 'is-open' : ''
+                }`}
+                onClick={() =>
+                  changeTypography({
+                    ...typographySettings,
+                    bionicReading: !typographySettings.bionicReading,
+                  })
+                }
+                aria-pressed={typographySettings.bionicReading}
+                aria-label="Bionic okumayı aç veya kapat"
+                title="Bionic okuma"
+              >
+                <Bold size={15} aria-hidden="true" />
+                <span className="reader-notes-btn__label">Bionic</span>
+              </button>
+              <Link to={`/write/${book.id}`} className="reader-btn reader-btn--accent">
+                <Pencil size={15} aria-hidden="true" />
+                Düzenle
+              </Link>
+            </>
           )}
 
           {(isPdf || isCbz) && (
@@ -857,7 +878,10 @@ export default function ReaderPage() {
             </div>
           }
         >
-          <WrittenBookReader book={book} />
+          <WrittenBookReader
+            book={book}
+            bionicReading={typographySettings.bionicReading}
+          />
         </Suspense>
       )}
     </div>

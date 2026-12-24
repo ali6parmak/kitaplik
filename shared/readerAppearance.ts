@@ -148,6 +148,7 @@ export interface ReaderTypographySettings {
   fontSize: ReaderFontSize;
   lineHeight: ReaderLineHeight;
   measure: ReaderMeasure;
+  bionicReading: boolean;
 }
 
 export const READER_FONT_FAMILY_OPTIONS = [
@@ -188,6 +189,7 @@ export const DEFAULT_READER_TYPOGRAPHY: ReaderTypographySettings = {
   fontSize: 'normal',
   lineHeight: 'normal',
   measure: 'normal',
+  bionicReading: false,
 };
 
 function isOptionValue<T extends string>(
@@ -215,6 +217,7 @@ export function normalizeReaderTypographySettings(
     measure: isOptionValue(record.measure, READER_MEASURE_OPTIONS)
       ? record.measure
       : DEFAULT_READER_TYPOGRAPHY.measure,
+    bionicReading: record.bionicReading === true,
   };
 }
 

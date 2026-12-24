@@ -42,6 +42,7 @@ import {
 } from '../../shared/readerAppearance';
 import { NoteEditorDialog } from './NoteEditorDialog';
 import { QuoteCardDialog } from './QuoteCardDialog';
+import { applyBionicToElement, removeBionicFromElement } from '../lib/bionicDom';
 
 export interface ReflowJumpTarget {
   nonce: number;
@@ -343,6 +344,19 @@ export function ReflowableReader({
     };
   }, [reportLocation]);
 
+  // Optionally bold the opening letters of every prose word (Bionic reading).
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !typography.bionicReading) return;
+    const bodies = Array.from(
+      container.querySelectorAll<HTMLElement>('.reflow-chapter__body'),
+    );
+    for (const body of bodies) applyBionicToElement(body);
+    return () => {
+      for (const body of bodies) removeBionicFromElement(body);
+    };
+  }, [chapters, typography.bionicReading]);
+
   // Paint stored highlights using the CSS Custom Highlight API.
   useEffect(() => {
     const support = getHighlightSupport();
@@ -372,7 +386,7 @@ export function ReflowableReader({
         support.registry.delete(`kitaplik-${name}`);
       }
     };
-  }, [annotations, chapters, bookDocument]);
+  }, [annotations, chapters, bookDocument, typography.bionicReading]);
 
   useEffect(() => {
     const support = getHighlightSupport();
@@ -390,7 +404,7 @@ export function ReflowableReader({
     return () => {
       support.registry.delete('kitaplik-active');
     };
-  }, [activeHighlight, chapters]);
+  }, [activeHighlight, chapters, typography.bionicReading]);
 
   useEffect(
     () => () => {
@@ -630,6 +644,7 @@ export function ReflowableReader({
         className="reader-paper reflow-paper"
         style={appearanceStyle}
         data-appearance={appearance}
+        data-bionic={typography.bionicReading ? 'true' : 'false'}
       >
         <header className="reader-paper__header">
           <span className="reader-paper__imprint">

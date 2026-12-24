@@ -251,12 +251,14 @@ test('reader typography settings normalise invalid values to defaults', () => {
       fontSize: 'large',
       lineHeight: 'relaxed',
       measure: 'wide',
+      bionicReading: true,
     }),
     {
       fontFamily: 'sans',
       fontSize: 'large',
       lineHeight: 'relaxed',
       measure: 'wide',
+      bionicReading: true,
     },
   );
   assert.deepEqual(

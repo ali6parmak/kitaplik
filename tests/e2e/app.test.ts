@@ -984,6 +984,43 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           zoomBefore,
         'okuma görünümünde yakınlaştırma',
       );
+
+      const writtenTextBeforeBionic = await page
+        .locator('.written-page-editor')
+        .innerText();
+      const writtenStrongBefore = await page
+        .locator('.written-page-editor strong')
+        .count();
+      const writtenBionic = page.getByRole('button', {
+        name: 'Bionic okumayı aç veya kapat',
+      });
+      await writtenBionic.click();
+      await waitForValue(
+        async () =>
+          (await page.locator('.written-reader').getAttribute('data-bionic')) ===
+            'true' &&
+          (await page.locator('.written-page-editor strong').count()) >
+            writtenStrongBefore,
+        'yazılı kitapta bionic okumanın uygulanması',
+        15_000,
+      );
+      assert.equal(
+        (
+          await page.locator('.written-page-editor').innerText()
+        ).replace(/\s+/g, ' '),
+        writtenTextBeforeBionic.replace(/\s+/g, ' '),
+        'Bionic okuma yazılı kitabın metnini değiştirmemeli.',
+      );
+      await writtenBionic.click();
+      await waitForValue(
+        async () =>
+          (await page.locator('.written-reader').getAttribute('data-bionic')) ===
+            'false' &&
+          (await page.locator('.written-page-editor strong').count()) ===
+            writtenStrongBefore,
+        'yazılı kitapta bionic okumanın kapatılması',
+        15_000,
+      );
     });
 
     let pdfBookId = '';
@@ -1454,14 +1491,14 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         await page.waitForSelector('.reader-appearance-typography');
         assert.equal(
           await page.locator('.reader-appearance-section__label').count(),
-          4,
+          5,
         );
         assert.equal(
           await page
             .locator('.reader-appearance-section__label')
             .first()
             .textContent(),
-          'Yazı tipi',
+          'Bionic okuma',
         );
         const paperBackground = () =>
           page
@@ -1610,6 +1647,80 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
               return Boolean(registry?.has('kitaplik-yellow'));
             }),
           'belge vurgusunun CSS ile çizilmesi',
+        );
+
+        const chapterTextBeforeBionic = await page
+          .locator('.reflow-content')
+          .innerText();
+        await page
+          .getByRole('button', { name: /^Belge görünümü:/ })
+          .click();
+        await page.waitForSelector('.pdf-appearance-menu');
+        const bionicSwitch = page.getByRole('switch', {
+          name: 'Bionic okumayı aç veya kapat',
+        });
+        assert.equal(await bionicSwitch.getAttribute('aria-checked'), 'false');
+        await bionicSwitch.click();
+        await waitForValue(
+          async () =>
+            (await page
+              .locator('.reflow-chapter__body .bionic-lead')
+              .count()) > 0,
+          'bionic okuma harflerinin kalınlaştırılması',
+        );
+        assert.equal(
+          await page
+            .locator('.reflow-paper')
+            .getAttribute('data-bionic'),
+          'true',
+        );
+        assert.equal(
+          (
+            await page.locator('.reflow-content').innerText()
+          ).replace(/\s+/g, ' '),
+          chapterTextBeforeBionic.replace(/\s+/g, ' '),
+          'Bionic okuma metin içeriğini değiştirmemeli.',
+        );
+        assert.equal(
+          await page.evaluate(() => {
+            const registry = (
+              CSS as unknown as {
+                highlights?: { has(name: string): boolean };
+              }
+            ).highlights;
+            return Boolean(registry?.has('kitaplik-yellow'));
+          }),
+          true,
+          'Bionic okuma açıkken mevcut vurgu çizilmeye devam etmeli.',
+        );
+        assert.equal(
+          await page.evaluate(() => {
+            const raw = window.localStorage.getItem('kitaplik.readerTypography');
+            if (!raw) return null;
+            return (JSON.parse(raw) as { bionicReading?: boolean }).bionicReading;
+          }),
+          true,
+          'Bionic okuma tercihi kalıcı olmalı.',
+        );
+        await bionicSwitch.click();
+        await waitForValue(
+          async () =>
+            (await page
+              .locator('.reflow-chapter__body .bionic-lead')
+              .count()) === 0,
+          'bionic okumanın kapatılması',
+        );
+        assert.equal(
+          await page
+            .locator('.reflow-paper')
+            .getAttribute('data-bionic'),
+          'false',
+        );
+        await page.keyboard.press('Escape');
+        await waitForValue(
+          async () =>
+            (await page.locator('.pdf-appearance-menu').count()) === 0,
+          'görünüm menüsünün kapanması',
         );
 
         await selectParagraph(2);

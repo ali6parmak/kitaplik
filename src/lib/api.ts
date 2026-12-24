@@ -4,19 +4,25 @@ import type {
   BookAnnotation,
   BookDetail,
   BookMeta,
-  BookPageSize,
   BooksResponse,
-  CoverColor,
   DocumentAnnotationInput,
-  DocumentBookmark,
   LibrariesResponse,
   Library,
-  LineHeightValue,
   ReflowableDocument,
   UploadResult,
 } from '../../shared/types';
 import type { GlobalSearchResponse } from '../../shared/search';
+import type {
+  BackupImportResult,
+  CreateBookInput,
+  DocumentSource,
+  DocumentSourceSaveResult,
+  UpdateBookPatch,
+} from '../../shared/api';
+import { LocalApiError } from '../core/errors';
+import type { LocalCore } from '../core/localApi';
 import { t, translateRuntimeMessage } from './i18n';
+import { isTauriRuntime } from './runtime';
 
 
 export class ApiError extends Error {
@@ -29,53 +35,13 @@ export class ApiError extends Error {
   }
 }
 
-export interface CreateBookInput {
-  title: string;
-  author: string;
-  content: string;
-  coverColor: CoverColor;
-  libraryId?: string;
-  lineHeight?: LineHeightValue;
-  paragraphSpacing?: number;
-  pageSize?: BookPageSize;
-}
-
-export interface UpdateBookPatch {
-  title?: string;
-  author?: string;
-  content?: string;
-  coverColor?: CoverColor;
-  libraryId?: string;
-  lineHeight?: LineHeightValue;
-  paragraphSpacing?: number;
-  pageSize?: BookPageSize;
-  currentPage?: number;
-  pageCount?: number;
-  bookmarks?: number[];
-  favorite?: boolean;
-  tags?: string[];
-  readingProgress?: number;
-  documentBookmarks?: DocumentBookmark[];
-}
-
-export interface BackupImportResult {
-  ok: boolean;
-  books: number;
-  libraries: number;
-  safetySnapshot?: string;
-}
-
-export interface DocumentSource {
-  text: string;
-  format: 'markdown' | 'txt';
-  filename: string;
-}
-
-export interface DocumentSourceSaveResult {
-  book: BookDetail;
-  removedAnnotations: number;
-  removedBookmarks: number;
-}
+export type {
+  BackupImportResult,
+  CreateBookInput,
+  DocumentSource,
+  DocumentSourceSaveResult,
+  UpdateBookPatch,
+} from '../../shared/api';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -116,11 +82,42 @@ function jsonInit(method: string, body: unknown): RequestInit {
   };
 }
 
+async function withLocal<T>(
+  operation: (core: LocalCore) => Promise<T>,
+): Promise<T> {
+  try {
+    const core = await (await import('./localBackend')).getLocalBackend();
+    return await operation(core);
+  } catch (error) {
+    if (error instanceof LocalApiError) {
+      throw new ApiError(error.message, error.status);
+    }
+    throw error;
+  }
+}
+
+function bytesToBlob(bytes: Uint8Array, type: string): Blob {
+  return new Blob([bytes.slice().buffer], { type });
+}
+
 export function uploadFiles(
   files: File[],
   libraryId: string,
   onProgress?: (fraction: number) => void,
 ): Promise<UploadResult> {
+  if (isTauriRuntime()) {
+    return (async () => {
+      const payload = await Promise.all(
+        files.map(async (file) => ({
+          name: file.name,
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        })),
+      );
+      return withLocal((core) =>
+        core.uploadFiles(payload, libraryId, onProgress),
+      );
+    })();
+  }
   return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append('libraryId', libraryId);
@@ -159,22 +156,34 @@ export function uploadFiles(
 
 export const api = {
   async listBooks(): Promise<BookMeta[]> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.listBooks());
+    }
     const data = await request<BooksResponse>('/api/books');
     return data.books;
   },
 
   async listLibraries(): Promise<Library[]> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.listLibraries());
+    }
     const data = await request<LibrariesResponse>('/api/libraries');
     return data.libraries;
   },
 
   async searchGlobal(query: string): Promise<GlobalSearchResponse> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.searchGlobal(query));
+    }
     return request<GlobalSearchResponse>(
       `/api/search?q=${encodeURIComponent(query)}`,
     );
   },
 
   async createLibrary(name: string): Promise<Library> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.createLibrary(name));
+    }
     const data = await request<{ library: Library }>(
       '/api/libraries',
       jsonInit('POST', { name }),
@@ -183,6 +192,9 @@ export const api = {
   },
 
   async renameLibrary(id: string, name: string): Promise<Library> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.renameLibrary(id, name));
+    }
     const data = await request<{ library: Library }>(
       `/api/libraries/${encodeURIComponent(id)}`,
       jsonInit('PATCH', { name }),
@@ -191,22 +203,35 @@ export const api = {
   },
 
   async deleteLibrary(id: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await withLocal((core) => core.deleteLibrary(id));
+      return;
+    }
     await request<{ ok: true }>(`/api/libraries/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   },
 
   async getBook(id: string): Promise<BookDetail> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.getBook(id));
+    }
     const data = await request<{ book: BookDetail }>(`/api/books/${encodeURIComponent(id)}`);
     return data.book;
   },
 
   async createBook(input: CreateBookInput): Promise<BookDetail> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.createBook(input));
+    }
     const data = await request<{ book: BookDetail }>('/api/books', jsonInit('POST', input));
     return data.book;
   },
 
   async updateBook(id: string, patch: UpdateBookPatch): Promise<BookDetail> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.updateBook(id, patch));
+    }
     const data = await request<{ book: BookDetail }>(
       `/api/books/${encodeURIComponent(id)}`,
       jsonInit('PATCH', patch),
@@ -215,10 +240,19 @@ export const api = {
   },
 
   async deleteBook(id: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await withLocal((core) => core.deleteBook(id));
+      return;
+    }
     await request<{ ok: true }>(`/api/books/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   async exportBookPdf(bookId: string): Promise<Blob> {
+    if (isTauriRuntime()) {
+      return withLocal(async (core) =>
+        bytesToBlob(await core.exportBookPdf(bookId), 'application/pdf'),
+      );
+    }
     const response = await fetch(`/api/books/${encodeURIComponent(bookId)}/export-pdf`, {
       method: 'POST',
     });
@@ -232,6 +266,9 @@ export const api = {
     bookId: string,
     input: AnnotationInput | DocumentAnnotationInput,
   ): Promise<BookAnnotation> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.createAnnotation(bookId, input));
+    }
     const data = await request<{ annotation: BookAnnotation }>(
       `/api/books/${encodeURIComponent(bookId)}/annotations`,
       jsonInit('POST', input),
@@ -244,6 +281,11 @@ export const api = {
     annotationId: string,
     patch: AnnotationPatch,
   ): Promise<BookAnnotation> {
+    if (isTauriRuntime()) {
+      return withLocal((core) =>
+        core.updateAnnotation(bookId, annotationId, patch),
+      );
+    }
     const data = await request<{ annotation: BookAnnotation }>(
       `/api/books/${encodeURIComponent(bookId)}/annotations/${encodeURIComponent(annotationId)}`,
       jsonInit('PATCH', patch),
@@ -252,6 +294,10 @@ export const api = {
   },
 
   async deleteAnnotation(bookId: string, annotationId: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await withLocal((core) => core.deleteAnnotation(bookId, annotationId));
+      return;
+    }
     await request<{ ok: true }>(
       `/api/books/${encodeURIComponent(bookId)}/annotations/${encodeURIComponent(annotationId)}`,
       { method: 'DELETE' },
@@ -259,6 +305,12 @@ export const api = {
   },
 
   async uploadCover(id: string, blob: Blob): Promise<BookDetail> {
+    if (isTauriRuntime()) {
+      return withLocal(async (core) => {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        return core.uploadCover(id, bytes);
+      });
+    }
     const data = await request<{ book: BookDetail }>(
       `/api/books/${encodeURIComponent(id)}/cover`,
       {
@@ -271,6 +323,9 @@ export const api = {
   },
 
   async getDocument(id: string): Promise<ReflowableDocument> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.getDocument(id));
+    }
     const data = await request<{ document: ReflowableDocument }>(
       `/api/books/${encodeURIComponent(id)}/document`,
     );
@@ -278,6 +333,9 @@ export const api = {
   },
 
   async getDocumentSource(id: string): Promise<DocumentSource> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.getDocumentSource(id));
+    }
     return request<DocumentSource>(
       `/api/books/${encodeURIComponent(id)}/source`,
     );
@@ -288,6 +346,9 @@ export const api = {
     text: string,
     format: 'markdown' | 'txt',
   ): Promise<DocumentSourceSaveResult> {
+    if (isTauriRuntime()) {
+      return withLocal((core) => core.saveDocumentSource(id, text));
+    }
     return request<DocumentSourceSaveResult>(
       `/api/books/${encodeURIComponent(id)}/source`,
       {
@@ -304,6 +365,11 @@ export const api = {
   },
 
   async exportBackup(): Promise<Blob> {
+    if (isTauriRuntime()) {
+      return withLocal(async (core) =>
+        bytesToBlob(await core.exportBackup(), 'application/zip'),
+      );
+    }
     let response: Response;
     try {
       response = await fetch('/api/backup/export');
@@ -319,6 +385,12 @@ export const api = {
   },
 
   async importBackup(file: File): Promise<BackupImportResult> {
+    if (isTauriRuntime()) {
+      return withLocal(async (core) => {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        return core.importBackup({ name: file.name, bytes });
+      });
+    }
     const formData = new FormData();
     formData.append('file', file, file.name);
     let response: Response;
@@ -339,6 +411,27 @@ export const api = {
       throw new ApiError(data?.error ?? t("Yedek geri yüklenemedi."), response.status);
     }
     return data;
+  },
+
+  /**
+   * Persist a final reading-position patch from pagehide/unmount handlers.
+   * Web mode keeps the request alive; Tauri mode awaits the local write.
+   */
+  async flushBookPatch(id: string, patch: UpdateBookPatch): Promise<void> {
+    if (isTauriRuntime()) {
+      await withLocal((core) => core.updateBook(id, patch).then(() => undefined));
+      return;
+    }
+    try {
+      await fetch(`/api/books/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+        keepalive: true,
+      });
+    } catch {
+      // Best effort while the page is being unloaded.
+    }
   },
 };
 

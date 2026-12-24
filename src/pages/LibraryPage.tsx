@@ -34,6 +34,7 @@ import {
 import { api, errorMessage, uploadFiles } from '../lib/api';
 import { foldForSearch, formatNumber } from '../lib/format';
 import { generatePdfCover } from '../lib/pdf';
+import { saveFile } from '../lib/fileSave';
 import {
   displayLibraryName,
   libraryHref,
@@ -412,14 +413,12 @@ export default function LibraryPage() {
     setBackupBusy(true);
     try {
       const blob = await api.exportBackup();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `kitaplik-yedek-${new Date().toISOString().slice(0, 10)}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      const saved = await saveFile(
+        blob,
+        `kitaplik-yedek-${new Date().toISOString().slice(0, 10)}.zip`,
+        { description: t("Yedek"), accept: { 'application/zip': ['.zip'] } },
+      );
+      if (!saved) return;
       notify(t("Kitaplık yedeği indirildi."), 'success');
     } catch (error) {
       notify(errorMessage(error), 'error');

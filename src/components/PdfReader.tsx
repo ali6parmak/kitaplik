@@ -1203,12 +1203,9 @@ export function PdfReader({
       pendingProgressPageRef.current = null;
       if (pending === null || pending === lastSavedPage.current) return;
       lastSavedPage.current = pending;
-      void fetch(`/api/books/${encodeURIComponent(book.id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPage: pending }),
-        keepalive: true,
-      }).catch(() => undefined);
+      void api
+        .flushBookPatch(book.id, { currentPage: pending })
+        .catch(() => undefined);
     };
 
     window.addEventListener('pagehide', flushOnLeave);

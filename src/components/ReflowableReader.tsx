@@ -45,6 +45,15 @@ import { QuoteCardDialog } from './QuoteCardDialog';
 import { applyBionicToElement, removeBionicFromElement } from '../lib/bionicDom';
 import { t } from '../lib/i18n';
 
+// Tauri serves local EPUB/CBZ files through the `asset:` scheme (or
+// `http://asset.localhost` on some platforms). DOMPurify's default URI
+// allow-list does not include `asset`, so chapter images would be stripped.
+const CHAPTER_SANITIZE_OPTIONS = {
+  ADD_ATTR: ['target', 'rel', 'data-kitaplik-jump', 'data-kitaplik-anchor'],
+  ALLOWED_URI_REGEXP:
+    /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|asset):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+};
+
 
 export interface ReflowJumpTarget {
   nonce: number;
@@ -237,9 +246,7 @@ export function ReflowableReader({
     () =>
       bookDocument.chapters.map((chapter, index) => ({
         title: chapter.title?.trim() || t("Bölüm {0}", [index + 1]),
-        html: DOMPurify.sanitize(chapter.html, {
-          ADD_ATTR: ['target', 'rel', 'data-kitaplik-jump', 'data-kitaplik-anchor'],
-        }),
+        html: DOMPurify.sanitize(chapter.html, CHAPTER_SANITIZE_OPTIONS),
       })),
     [bookDocument],
   );

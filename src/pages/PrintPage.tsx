@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import {
   DEFAULT_LINE_HEIGHT,
@@ -7,6 +7,7 @@ import {
   type BookDetail,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
+import { isTauriRuntime } from '../lib/runtime';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { t } from '../lib/i18n';
 
@@ -17,6 +18,10 @@ import { t } from '../lib/i18n';
  */
 export default function PrintPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const autoPrint =
+    searchParams.get('print') === '1' && isTauriRuntime();
+  const printedRef = useRef(false);
   const [book, setBook] = useState<BookDetail | null>(null);
   const [error, setError] = useState('');
 
@@ -49,6 +54,28 @@ export default function PrintPage() {
   }, [id]);
 
   const html = useMemo(() => DOMPurify.sanitize(book?.content ?? ''), [book?.content]);
+
+  useEffect(() => {
+    if (!book || !autoPrint || printedRef.current) return;
+    let cancelled = false;
+    const run = async () => {
+      try {
+        await document.fonts?.ready;
+      } catch {
+        // Printing can continue with fallback fonts.
+      }
+      if (cancelled) return;
+      window.setTimeout(() => {
+        if (cancelled || printedRef.current) return;
+        printedRef.current = true;
+        window.print();
+      }, 250);
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [autoPrint, book]);
 
   if (error) {
     return <div className="print-document print-document--message">{error}</div>;

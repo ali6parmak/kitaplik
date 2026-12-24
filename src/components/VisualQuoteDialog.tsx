@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { Copy, Download, LoaderCircle, X } from 'lucide-react';
 import { errorMessage } from '../lib/api';
+import { saveFile } from '../lib/fileSave';
 import { useToast } from '../hooks/useToast';
 import {
   FULL_CROP_RECT,
@@ -341,14 +342,12 @@ export function VisualQuoteDialog({
     try {
       const output = await buildOutputCanvas();
       const blob = await canvasToPngBlob(output);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${safeFilename(bookTitle)}-gorsel-alinti.png`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      const saved = await saveFile(
+        blob,
+        `${safeFilename(bookTitle)}-gorsel-alinti.png`,
+        { description: t("PNG"), accept: { 'image/png': ['.png'] } },
+      );
+      if (!saved) return;
       notify(t("Görsel alıntı PNG olarak indirildi."), 'success');
     } catch (downloadError) {
       setError(errorMessage(downloadError));

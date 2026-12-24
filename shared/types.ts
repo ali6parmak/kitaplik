@@ -358,6 +358,8 @@ export interface BookDetail extends BookMeta {
   annotations: BookAnnotation[];
   bookmarks: number[];
   documentBookmarks: DocumentBookmark[];
+  /** Local/Tauri builds can supply ready-to-use CBZ page asset URLs. */
+  cbzPageUrls?: string[];
 }
 
 export interface UploadResult {

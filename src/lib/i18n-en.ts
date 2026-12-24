@@ -795,4 +795,10 @@ export const EN_MESSAGES: Record<string, string> = {
   "Kitap boyutu seçenekleri": "Book size options",
   "Kitaplık görünümü": "Library view",
   "Seçimler bu tarayıcıda hatırlanır.": "Your choices are remembered in this browser.",
+  "Dosya kaydedilemedi.": "Could not save the file.",
+  "Yazdırma penceresi açıldı": "Print window opened",
+  "PDF olarak kaydetmek için açılan yazdırma penceresini kullan.": "Use the opened print window to save it as a PDF.",
+  "Yazdırma penceresi açılır; PDF olarak kaydetmek için sistem yazdırma penceresini kullan.": "A print window opens; use the system print dialog to save it as a PDF.",
+  "Yazdır / PDF kaydet": "Print / Save PDF",
+  "Yazdırma penceresi açılamadı.": "Could not open the print window.",
 };

@@ -19,6 +19,7 @@ import {
   type BookAnnotation,
 } from '../../shared/types';
 import { errorMessage } from '../lib/api';
+import { saveFile } from '../lib/fileSave';
 import { foldForSearch } from '../lib/format';
 import { useToast } from '../hooks/useToast';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -193,7 +194,7 @@ export function NotesPanel({
     }
   };
 
-  const exportMarkdown = () => {
+  const exportMarkdown = async () => {
     const lines: string[] = [
       t("# {0} — Notlar ve vurgular", [bookTitle]),
       '',
@@ -225,14 +226,11 @@ export function NotesPanel({
     const blob = new Blob([`${lines.join('\n').trimEnd()}\n`], {
       type: 'text/markdown;charset=utf-8',
     });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${safeTitle}-notlar.md`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    const saved = await saveFile(blob, `${safeTitle}-notlar.md`, {
+      description: t("Markdown"),
+      accept: { 'text/markdown': ['.md'] },
+    });
+    if (!saved) return;
     notify(t("Notlar Markdown olarak indirildi."), 'success');
   };
 
@@ -258,7 +256,7 @@ export function NotesPanel({
             <button
               type="button"
               className="notes-panel__close"
-              onClick={exportMarkdown}
+              onClick={() => void exportMarkdown()}
               aria-label={t("Notları Markdown olarak indir")}
               title={t("Markdown olarak indir")}
             >

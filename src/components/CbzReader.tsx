@@ -42,6 +42,7 @@ function clampZoom(value: number): number {
 
 function CbzPageView({
   bookId,
+  src: providedSrc,
   bookTitle,
   pageNumber,
   width,
@@ -50,6 +51,7 @@ function CbzPageView({
   onRatio,
 }: {
   bookId: string;
+  src?: string;
   bookTitle: string;
   pageNumber: number;
   width: number;
@@ -60,9 +62,9 @@ function CbzPageView({
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const source = `/api/books/${encodeURIComponent(bookId)}/pages/${pageNumber}${
-    attempt > 0 ? `?retry=${attempt}` : ''
-  }`;
+  const baseSource =
+    providedSrc ?? `/api/books/${encodeURIComponent(bookId)}/pages/${pageNumber}`;
+  const source = `${baseSource}${attempt > 0 ? `?retry=${attempt}` : ''}`;
 
   return (
     <figure
@@ -347,12 +349,9 @@ export function CbzReader({
       pendingProgressPageRef.current = null;
       if (pending === null || pending === lastSavedPage.current) return;
       lastSavedPage.current = pending;
-      void fetch(`/api/books/${encodeURIComponent(book.id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPage: pending }),
-        keepalive: true,
-      }).catch(() => undefined);
+      void api
+        .flushBookPatch(book.id, { currentPage: pending })
+        .catch(() => undefined);
     };
     window.addEventListener('pagehide', flushOnLeave);
     return () => {
@@ -437,6 +436,7 @@ export function CbzReader({
                 <CbzPageView
                   key={`single-${page}`}
                   bookId={book.id}
+                  src={book.cbzPageUrls?.[page - 1]}
                   bookTitle={book.title}
                   pageNumber={page}
                   width={pageWidth}
@@ -453,6 +453,7 @@ export function CbzReader({
                   <CbzPageView
                     key={`spread-${spreadStart}`}
                     bookId={book.id}
+                    src={book.cbzPageUrls?.[spreadStart - 1]}
                     bookTitle={book.title}
                     pageNumber={spreadStart}
                     width={spreadPageWidth}
@@ -464,6 +465,7 @@ export function CbzReader({
                     <CbzPageView
                       key={`spread-${spreadEnd}`}
                       bookId={book.id}
+                      src={book.cbzPageUrls?.[spreadEnd - 1]}
                       bookTitle={book.title}
                       pageNumber={spreadEnd}
                       width={spreadPageWidth}
@@ -483,6 +485,7 @@ export function CbzReader({
                     <CbzPageView
                       key={`scroll-${index + 1}`}
                       bookId={book.id}
+                      src={book.cbzPageUrls?.[index]}
                       bookTitle={book.title}
                       pageNumber={index + 1}
                       width={pageWidth}

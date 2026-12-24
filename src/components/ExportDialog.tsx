@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { CircleCheck, FileDown, LoaderCircle } from 'lucide-react';
 import { BOOK_PAGE_SIZES, type BookPageSize } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
+import { saveFile } from '../lib/fileSave';
+import { isTauriRuntime } from '../lib/runtime';
+import { printWrittenBook } from '../lib/tauriPrint';
 import { t } from '../lib/i18n';
 
 
@@ -30,7 +33,7 @@ type SavePicker = (options: {
 
 interface ExportResult {
   name: string;
-  mode: 'saved' | 'downloaded';
+  mode: 'saved' | 'downloaded' | 'printed';
 }
 
 function suggestedFilename(title: string): string {
@@ -52,26 +55,6 @@ function getSavePicker(): SavePicker | undefined {
     : undefined;
 }
 
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-
-function isAbortError(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === 'AbortError';
-}
-
-function isSecurityError(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === 'SecurityError';
-}
-
 export function ExportDialog({
   open,
   bookId,
@@ -87,7 +70,8 @@ export function ExportDialog({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
 
-  const filePickerAvailable = Boolean(getSavePicker());
+  const localRuntime = isTauriRuntime();
+  const filePickerAvailable = localRuntime || Boolean(getSavePicker());
   const filename = suggestedFilename(title);
 
   useEffect(() => {
@@ -111,46 +95,22 @@ export function ExportDialog({
   const submit = async () => {
     if (!bookId || busy) return;
 
-    // Ask for the destination first: the File System Access API needs the
-    // original click as its user gesture, before we start the slow PDF render.
-    let handle: SavePickerHandle | undefined;
-    const picker = getSavePicker();
-    if (picker) {
-      try {
-        handle = await picker({
-          suggestedName: filename,
-          types: [
-            {
-              description: t("PDF belgesi"),
-              accept: { 'application/pdf': ['.pdf'] },
-            },
-          ],
-        });
-      } catch (pickerError) {
-        if (isAbortError(pickerError)) return;
-        if (!isSecurityError(pickerError)) {
-          setError(errorMessage(pickerError));
-          return;
-        }
-        // Embedded/restricted contexts can block the picker; fall back to a
-        // regular browser download below.
-        handle = undefined;
-      }
-    }
-
     setBusy(true);
     setError(null);
     try {
-      const blob = await api.exportBookPdf(bookId);
-      if (handle) {
-        const writable = await handle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        setResult({ name: handle.name, mode: 'saved' });
-      } else {
-        downloadBlob(blob, filename);
-        setResult({ name: filename, mode: 'downloaded' });
+      if (localRuntime) {
+        await printWrittenBook(bookId, title);
+        setResult({ name: filename, mode: 'printed' });
+        return;
       }
+      const blob = await api.exportBookPdf(bookId);
+      const saved = await saveFile(blob, filename, {
+        usePicker: true,
+        description: t("PDF belgesi"),
+        accept: { 'application/pdf': ['.pdf'] },
+      });
+      if (!saved) return;
+      setResult(saved);
     } catch (exportError) {
       setError(errorMessage(exportError));
     } finally {
@@ -184,14 +144,22 @@ export function ExportDialog({
               <CircleCheck size={26} />
             </span>
             <h2 id={titleId}>
-              {result.mode === 'saved' ? t("PDF kaydedildi") : t("PDF indirildi")}
+              {result.mode === 'printed'
+                ? t("Yazdırma penceresi açıldı")
+                : result.mode === 'saved'
+                  ? t("PDF kaydedildi")
+                  : t("PDF indirildi")}
             </h2>
             <p className="export-dialog__lead">
-              {result.mode === 'saved'
-                ? t("PDF seçtiğin konuma kaydedildi.")
-                : t("PDF tarayıcının indirme klasörüne kaydedildi.")}
+              {result.mode === 'printed'
+                ? t("PDF olarak kaydetmek için açılan yazdırma penceresini kullan.")
+                : result.mode === 'saved'
+                  ? t("PDF seçtiğin konuma kaydedildi.")
+                  : t("PDF tarayıcının indirme klasörüne kaydedildi.")}
             </p>
-            <code className="export-dialog__saved-path">{result.name}</code>
+            {result.mode !== 'printed' && (
+              <code className="export-dialog__saved-path">{result.name}</code>
+            )}
             <div className="modal__actions">
               <button type="button" className="btn btn--primary" onClick={onClose}>
                 {t("Kapat")}
@@ -217,9 +185,11 @@ export function ExportDialog({
               {t("Önerilen dosya adı:")} <code>{filename}</code>
             </p>
             <p className="export-dialog__hint">
-              {filePickerAvailable
-                ? t("Kaydet’e bastığında tarayıcının dosya kaydetme penceresi açılır; dosyanı istediğin klasöre kaydedebilirsin.")
-                : t("Bu tarayıcı dosya konumu seçmeyi desteklemiyor; PDF tarayıcının indirme klasörüne kaydedilir.")}
+              {localRuntime
+                ? t("Yazdırma penceresi açılır; PDF olarak kaydetmek için sistem yazdırma penceresini kullan.")
+                : filePickerAvailable
+                  ? t("Kaydet’e bastığında tarayıcının dosya kaydetme penceresi açılır; dosyanı istediğin klasöre kaydedebilirsin.")
+                  : t("Bu tarayıcı dosya konumu seçmeyi desteklemiyor; PDF tarayıcının indirme klasörüne kaydedilir.")}
             </p>
 
             {error && (
@@ -240,9 +210,11 @@ export function ExportDialog({
                 )}
                 {busy
                   ? t("Hazırlanıyor…")
-                  : filePickerAvailable
-                    ? t("Kaydet…")
-                    : t("PDF indir")}
+                  : localRuntime
+                    ? t("Yazdır / PDF kaydet")
+                    : filePickerAvailable
+                      ? t("Kaydet…")
+                      : t("PDF indir")}
               </button>
             </div>
           </>

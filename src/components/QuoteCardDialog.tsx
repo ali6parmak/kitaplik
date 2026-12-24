@@ -11,6 +11,7 @@ import {
   type QuoteCardMeasure,
 } from '../lib/quoteCard';
 import { errorMessage } from '../lib/api';
+import { saveFile } from '../lib/fileSave';
 import { useToast } from '../hooks/useToast';
 import { t } from '../lib/i18n';
 
@@ -260,14 +261,11 @@ export function QuoteCardDialog({
     setBusyAction('download');
     try {
       const blob = await canvasBlob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${safeFilename(bookTitle)}-alinti.png`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      const saved = await saveFile(blob, `${safeFilename(bookTitle)}-alinti.png`, {
+        description: t("PNG"),
+        accept: { 'image/png': ['.png'] },
+      });
+      if (!saved) return;
       notify(t("Alıntı kartı PNG olarak indirildi."), 'success');
     } catch (error) {
       notify(errorMessage(error), 'error');

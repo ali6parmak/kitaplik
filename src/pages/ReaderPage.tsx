@@ -196,12 +196,9 @@ export default function ReaderPage() {
       const value = pendingDocProgressRef.current;
       pendingDocProgressRef.current = null;
       if (value !== null && id) {
-        void fetch(`/api/books/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ readingProgress: value }),
-          keepalive: true,
-        }).catch(() => undefined);
+        void api
+          .flushBookPatch(id, { readingProgress: value })
+          .catch(() => undefined);
       }
     };
   }, [id]);

@@ -9,6 +9,9 @@
   },
   "scripts": {
     "dev": "concurrently -k -n server,web -c green,cyan \"npm run dev:server\" \"npm run dev:web\"",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
+    "desktop:check": "tauri build --debug --no-bundle",
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "build": "npm run typecheck && vite build",
@@ -23,6 +26,9 @@
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/lora": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
     "@tiptap/extension-highlight": "^3.35.2",
     "@tiptap/extension-text-align": "^3.35.2",
     "@tiptap/extension-text-style": "^3.35.2",
@@ -34,6 +40,7 @@
     "dompurify": "^3.5.1",
     "express": "^5.3.0",
     "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.91.0",
     "markdown-it": "^15.1.0",
     "multer": "^2.5.0",
@@ -48,6 +55,7 @@
     "yazl": "^3.3.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/express": "^5.0.6",
     "@types/markdown-it": "^14.2.0",
     "@types/multer": "^2.3.0",

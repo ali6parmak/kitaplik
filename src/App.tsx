@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import {
   createBrowserRouter,
+  createHashRouter,
   Outlet,
   RouterProvider,
   useLocation,
@@ -13,6 +14,7 @@ import { ThemeAtmosphere } from './components/ThemeAtmosphere';
 import { ThemeProvider } from './hooks/useTheme';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { t } from './lib/i18n';
+import { isTauriRuntime } from './lib/runtime';
 
 
 // The editor and the PDF reader are only loaded when they are needed, so the
@@ -77,7 +79,7 @@ function AppShell() {
   );
 }
 
-const router = createBrowserRouter([
+const routes = [
   {
     element: <AppShell />,
     children: [
@@ -90,7 +92,13 @@ const router = createBrowserRouter([
       { path: '*', element: <NotFoundPage /> },
     ],
   },
-]);
+];
+
+// Tauri serves a static bundle without a history fallback. Hash routes keep
+// reloads on reader/editor pages working in the desktop and mobile shells.
+const router = isTauriRuntime()
+  ? createHashRouter(routes)
+  : createBrowserRouter(routes);
 
 export default function App() {
   return <RouterProvider router={router} />;

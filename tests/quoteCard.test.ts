@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  QUOTE_CARD_HEIGHT,
+  QUOTE_CARD_TALL_HEIGHT,
   QUOTE_CARD_STYLES,
   fitWrappedText,
   getQuoteCardStyle,
+  layoutQuoteCard,
   layoutQuoteCardText,
   normalizeQuoteCardText,
   truncateQuoteCardText,
@@ -65,4 +68,22 @@ test('quote card styles are complete and addressable by id', () => {
     assert.ok(style.accent);
     assert.equal(getQuoteCardStyle(style.id).id, style.id);
   }
+});
+
+test('layoutQuoteCard keeps short quotes compact and switches long ones to a tall card', () => {
+  const short = layoutQuoteCard('Kısa bir alıntı.', 600, measure);
+  assert.equal(short.format, 'short');
+  assert.equal(short.cardHeight, QUOTE_CARD_HEIGHT);
+  assert.ok(short.lines.length * short.lineHeight <= short.quoteHeight);
+
+  const longText = Array.from(
+    { length: 100 },
+    (_, index) => `kelime${index}`,
+  ).join(' ');
+  const long = layoutQuoteCard(longText, 600, measure);
+  assert.equal(long.format, 'tall');
+  assert.equal(long.cardHeight, QUOTE_CARD_TALL_HEIGHT);
+  assert.ok(long.lines.length * long.lineHeight <= long.quoteHeight);
+  assert.ok(long.lines.join(' ').length > 0);
+  assert.ok(long.text.length > 600);
 });

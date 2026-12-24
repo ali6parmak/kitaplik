@@ -1037,6 +1037,83 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       );
 
       await page
+        .getByRole('button', { name: 'Görsel alıntı için bölge seç' })
+        .click();
+      await page.waitForSelector('dialog[open] .visual-quote-dialog');
+      await waitForValue(
+        async () =>
+          await page
+            .locator('dialog[open] .visual-quote__preview')
+            .evaluate((canvas) => {
+              const preview = canvas as HTMLCanvasElement;
+              return preview.width > 0 && preview.height > 0;
+            }),
+        'görsel alıntı sayfa görüntüsünün hazırlanması',
+        15_000,
+      );
+      const visualQuoteSource = await page
+        .locator('dialog[open] .visual-quote__preview')
+        .evaluate((canvas) => {
+          const preview = canvas as HTMLCanvasElement;
+          return { width: preview.width, height: preview.height };
+        });
+      const visualQuoteStage = await page
+        .locator('dialog[open] .visual-quote__stage')
+        .boundingBox();
+      assert.ok(visualQuoteStage, 'Görsel alıntı alanı bulunamadı.');
+      await page.mouse.move(
+        visualQuoteStage.x + visualQuoteStage.width * 0.1,
+        visualQuoteStage.y + visualQuoteStage.height * 0.1,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        visualQuoteStage.x + visualQuoteStage.width * 0.6,
+        visualQuoteStage.y + visualQuoteStage.height * 0.5,
+        { steps: 5 },
+      );
+      await page.mouse.up();
+      await waitForValue(
+        async () => {
+          const selection = page.locator(
+            'dialog[open] .visual-quote__selection',
+          );
+          if ((await selection.count()) === 0) return false;
+          const width = await selection.evaluate((element) =>
+            Number.parseFloat((element as HTMLElement).style.width),
+          );
+          const height = await selection.evaluate((element) =>
+            Number.parseFloat((element as HTMLElement).style.height),
+          );
+          return width > 20 && width < 80 && height > 20 && height < 80;
+        },
+        'görsel alıntı bölgesinin seçilmesi',
+      );
+      const [visualDownload] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'PNG indir', exact: true }).click(),
+      ]);
+      assert.match(visualDownload.suggestedFilename(), /-gorsel-alinti\.png$/);
+      const visualPath = await visualDownload.path();
+      assert.ok(visualPath, 'Görsel alıntı indirilemedi.');
+      const visualBuffer = readFileSync(visualPath);
+      assert.equal(
+        visualBuffer.subarray(0, 8).toString('hex'),
+        '89504e470d0a1a0a',
+      );
+      const visualWidth = visualBuffer.readUInt32BE(16);
+      const visualHeight = visualBuffer.readUInt32BE(20);
+      assert.ok(visualWidth > 10 && visualHeight > 10);
+      assert.ok(visualWidth < visualQuoteSource.width);
+      assert.ok(visualHeight < visualQuoteSource.height + 200);
+      await page
+        .getByRole('button', { name: 'Görsel alıntıyı kapat' })
+        .click();
+      await waitForValue(
+        async () => (await page.locator('dialog[open]').count()) === 0,
+        'görsel alıntı penceresinin kapanması',
+      );
+
+      await page
         .getByRole('button', { name: /^Belge görünümü:/ })
         .click();
       await page.waitForSelector('.pdf-appearance-menu');
@@ -1953,6 +2030,28 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
               ),
           'CBZ sayfa görselinin yüklenmesi',
           15_000,
+        );
+        await page
+          .getByRole('button', { name: 'Görsel alıntı için bölge seç' })
+          .click();
+        await page.waitForSelector('dialog[open] .visual-quote-dialog');
+        await waitForValue(
+          async () =>
+            await page
+              .locator('dialog[open] .visual-quote__preview')
+              .evaluate((canvas) => {
+                const preview = canvas as HTMLCanvasElement;
+                return preview.width > 0 && preview.height > 0;
+              }),
+          'CBZ sayfasından görsel alıntı görüntüsünün hazırlanması',
+          15_000,
+        );
+        await page
+          .getByRole('button', { name: 'Görsel alıntıyı kapat' })
+          .click();
+        await waitForValue(
+          async () => (await page.locator('dialog[open]').count()) === 0,
+          'CBZ görsel alıntı penceresinin kapanması',
         );
         assert.equal(await page.locator('.pdf-page-input input').inputValue(), '1');
         await page.locator('.pdf-side--next').click();

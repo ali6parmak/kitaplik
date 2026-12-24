@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   Bookmark,
   CircleAlert,
+  Crop,
   List,
   LoaderCircle,
   Pencil,
@@ -119,6 +120,7 @@ export default function ReaderPage() {
     page: number;
     nonce: number;
   } | null>(null);
+  const visualQuoteRef = useRef<(() => void) | null>(null);
   const jumpNonceRef = useRef(0);
   const docJumpNonceRef = useRef(0);
   const cbzJumpNonceRef = useRef(0);
@@ -227,6 +229,15 @@ export default function ReaderPage() {
     setNotesOpen(false);
     setFocusAnnotationId(null);
   }, []);
+
+  const handleOpenVisualQuote = useCallback(() => {
+    closePanels();
+    if (!visualQuoteRef.current) {
+      notify('Sayfa hazır olduğunda tekrar dene.', 'info');
+      return;
+    }
+    visualQuoteRef.current();
+  }, [closePanels, notify]);
 
   const handlePageCountKnown = useCallback(
     (pageCount: number) => {
@@ -585,6 +596,18 @@ export default function ReaderPage() {
               onOpen={closePanels}
             />
           )}
+          {(isPdf || isCbz) && (
+            <button
+              type="button"
+              className="reader-notes-btn reader-visual-quote-btn"
+              onClick={handleOpenVisualQuote}
+              aria-label="Görsel alıntı için bölge seç"
+              title="Görsel alıntı"
+            >
+              <Crop size={15} aria-hidden="true" />
+              <span className="reader-notes-btn__label">Görsel alıntı</span>
+            </button>
+          )}
           <ThemePicker variant="reader" />
           {(isPdf || isReflowable) && (
             <ReaderAppearanceMenu
@@ -706,6 +729,7 @@ export default function ReaderPage() {
             onCreateAnnotation={createPdfAnnotation}
             onOpenAnnotation={handleOpenAnnotation}
             jumpTarget={jumpTarget}
+            visualQuoteRef={visualQuoteRef}
             onPageChange={setPdfPage}
             onDocumentChange={setPdfDocument}
           />
@@ -804,6 +828,7 @@ export default function ReaderPage() {
               viewMode={viewMode}
               onPageChange={setCbzPage}
               jumpTarget={cbzJumpTarget}
+              visualQuoteRef={visualQuoteRef}
             />
           </Suspense>
           {studyOpen && (

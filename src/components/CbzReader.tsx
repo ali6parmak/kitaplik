@@ -15,13 +15,18 @@ import {
 } from 'lucide-react';
 import type { BookDetail } from '../../shared/types';
 import { api } from '../lib/api';
+import type { VisualQuoteTrigger } from '../lib/visualQuote';
+import { snapshotImage } from '../lib/visualQuoteSnapshot';
 import type { PdfViewMode } from '../lib/readerPrefs';
+import { useToast } from '../hooks/useToast';
+import { VisualQuoteDialog } from './VisualQuoteDialog';
 
 interface CbzReaderProps {
   book: BookDetail;
   viewMode: PdfViewMode;
   onPageChange?: (page: number) => void;
   jumpTarget?: { page: number; nonce: number } | null;
+  visualQuoteRef?: VisualQuoteTrigger;
 }
 
 const MIN_ZOOM = 0.5;
@@ -109,6 +114,7 @@ export function CbzReader({
   viewMode,
   onPageChange,
   jumpTarget,
+  visualQuoteRef,
 }: CbzReaderProps) {
   const totalPages = Math.max(0, book.pageCount ?? 0);
   const initialPage = Math.min(
@@ -122,7 +128,10 @@ export function CbzReader({
   const [stageWidth, setStageWidth] = useState(0);
   const [ratio, setRatio] = useState<number | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [visualQuoteSource, setVisualQuoteSource] =
+    useState<HTMLCanvasElement | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
+  const { notify } = useToast();
   const lastModeRef = useRef<PdfViewMode | null>(null);
   const lastJumpNonceRef = useRef<number | null>(null);
   const onPageChangeRef = useRef(onPageChange);
@@ -205,6 +214,32 @@ export function CbzReader({
     lastJumpNonceRef.current = jumpTarget.nonce;
     jumpToPage(jumpTarget.page);
   }, [jumpTarget, jumpToPage]);
+
+  const openVisualQuote = useCallback(() => {
+    const image = readerRef.current?.querySelector<HTMLImageElement>(
+      `.cbz-page[data-page-number="${page}"] img`,
+    );
+    if (!image) {
+      notify('Bu sayfanın görüntüsü henüz hazır değil.', 'info');
+      return;
+    }
+    const snapshot = snapshotImage(image);
+    if (!snapshot) {
+      notify('Sayfa yüklenene kadar bekle.', 'info');
+      return;
+    }
+    setVisualQuoteSource(snapshot);
+  }, [notify, page]);
+
+  useEffect(() => {
+    if (!visualQuoteRef) return;
+    visualQuoteRef.current = openVisualQuote;
+    return () => {
+      if (visualQuoteRef.current === openVisualQuote) {
+        visualQuoteRef.current = null;
+      }
+    };
+  }, [openVisualQuote, visualQuoteRef]);
 
   const goNext = useCallback(() => {
     if (viewMode === 'spread') {
@@ -597,6 +632,14 @@ export function CbzReader({
           </div>
         </>
       )}
+
+      <VisualQuoteDialog
+        open={Boolean(visualQuoteSource)}
+        source={visualQuoteSource}
+        bookTitle={book.title}
+        bookAuthor={book.author}
+        onClose={() => setVisualQuoteSource(null)}
+      />
     </div>
   );
 }

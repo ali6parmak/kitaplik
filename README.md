@@ -42,6 +42,8 @@ The screenshots use temporary demo data.
 | ![Global search dialog with book, note and text results](docs/screenshots/global-search.png) | ![Notes drawer with search, kind and colour filters](docs/screenshots/notes-filters.png) |
 | **Quote card** | **Quote card dialog** |
 | ![Cream quote card with excerpt, book title and author](docs/screenshots/quote-card.png) | ![Quote card dialog with style picker, copy and PNG download controls](docs/screenshots/quote-card-dialog.png) |
+| **Visual quote** | **Long quote card** |
+| ![PDF page with a dimmed crop region and corner handles in the visual quote dialog](docs/screenshots/visual-quote.png) | ![Tall cream quote card for a long excerpt](docs/screenshots/quote-card-long.png) |
 | **Selection actions** | **Blank note** |
 | ![Text selection toolbar with highlight colours, Alıntı and Not ekle actions](docs/screenshots/selection-toolbar.png) | ![Note editor explaining that leaving the note empty saves a blank note marker](docs/screenshots/blank-note.png) |
 | **Markdown – contents and bookmarks** | **CBZ – single page** |
@@ -399,21 +401,31 @@ The screenshots use temporary demo data.
 - The editor works on desktop and narrow screens, keeps the app theme picker
   available, and returns to the reader with **Okuyucuya dön**.
 
-### Quote cards
+### Quote cards and visual quotes
 
 - Every highlight and note card in **Notlar** has an **Alıntı kartı oluştur**
   action, and the text-selection toolbar in PDFs and reflowable books has an
   **Alıntı** action for creating a card directly from the current selection
-  without saving a note or highlight. Both open a dialog with a live
-  1080 × 1350 preview of the selected excerpt with its book title and author.
+  without saving a note or highlight. Both open a dialog with a live preview of
+  the selected excerpt with its book title and author.
 - Four card styles are available: **Krem**, **Gece**, **Sakura** and **Orman**.
-  Long excerpts are whitespace-normalised, bounded and fitted with a smaller
-  quote size; the card layout includes a quote mark, an attribution rule and a
-  subtle **✦ Kitaplık** mark.
+  Excerpts are whitespace-normalised and support up to 1600 characters. Short
+  quotes stay on the 1080 × 1350 card; longer quotes automatically use a taller
+  1080 × 1920 card and a smaller fitted font, so most passages stay readable
+  instead of being cut off. The layout includes a quote mark, an attribution
+  rule and a subtle **✦ Kitaplık** mark.
 - The card is rendered entirely in the browser on a canvas; **PNG indir**
   downloads `<kitap-adı>-alinti.png` and **Kopyala** copies the PNG to the
   clipboard where the browser supports image clipboard writes. Nothing is
   uploaded and no server route is involved.
+- PDF and CBZ readers also show **Görsel alıntı** in the top bar. It snapshots
+  the current page and opens a region selector: drag a rectangle over the page,
+  drag its corner handles to fine-tune it, or reset to **Tüm sayfayı seç**.
+  **Kitap adı ve yazarı ekle** optionally adds a small footer strip with the
+  title, author and **✦ Kitaplık** mark. **PNG indir** / **Kopyala** export the
+  cropped region; nothing is saved to the library and no OCR or text extraction
+  is attempted. Visual quotes are especially useful for CBZ comics and
+  illustrated pages where there is no selectable text.
 
 ### CBZ reading
 
@@ -435,7 +447,9 @@ The screenshots use temporary demo data.
   from the first loaded page so lazy images do not jump the scroll position,
   and a failed page shows a **Tekrar dene** retry control.
 - CBZ is image-only: there is no text search, text selection, highlighting or
-  notes. Spread mode pairs pages 1–2, 3–4 and so on rather than accounting for
+  notes, but **Görsel alıntı** can crop any region of the current comic page and
+  export it as PNG with an optional title/author footer. Spread mode pairs
+  pages 1–2, 3–4 and so on rather than accounting for
   right-to-left comic binding or cover-only first pages.
 
 ### Writing your own books
@@ -679,10 +693,17 @@ private.
   queries shorter than two characters return no results.
 - Quote cards use the browser canvas directly with the self-hosted Lora,
   Fraunces and Manrope fonts. `src/lib/quoteCard.ts` normalises and truncates
-  long excerpts, wraps words/long tokens to fit the card width, and steps the
-  font size down until the text fits the quote area; the dialog's `toBlob`
-  output is either downloaded or written with `navigator.clipboard.write` and
-  `ClipboardItem`.
+  excerpts beyond 1600 characters, wraps words/long tokens to fit the card
+  width, steps the font size down and switches from the 1080 × 1350 card to a
+  1080 × 1920 tall card when the text no longer fits comfortably. The dialog's
+  `toBlob` output is either downloaded or written with
+  `navigator.clipboard.write` and `ClipboardItem`.
+- Visual quotes snapshot the current PDF page canvas or CBZ page image, show it
+  in a modal with a normalized crop rectangle, and crop the original pixels with
+  `cropPixelRect` in `src/lib/visualQuote.ts`. The optional attribution footer is
+  drawn onto a fresh output canvas with the same self-hosted fonts, then
+  downloaded or copied; the source page is never modified and no file upload or
+  server round-trip is involved.
 - CBZ import scans the archive twice with `yauzl`: the first pass collects
   metadata for supported image entries and sorts them; the second pass streams
   page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
@@ -845,11 +866,11 @@ server/
   paths.ts         Data and build paths
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
-  components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, quote card layout, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
+  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search and quote-card layout
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout and visual-quote cropping
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```
@@ -917,7 +938,8 @@ tests/             Unit tests for the store, migrations, format importers, backu
   exact line of a scroll-based resume point can shift slightly with layout
   changes.
 - CBZ is image-only: no text search, selection, annotations or metadata
-  extraction from ComicInfo.xml. Spreads always pair pages 1–2, 3–4, … (no
+  extraction from ComicInfo.xml (visual quotes can still crop page regions).
+  Spreads always pair pages 1–2, 3–4, … (no
   right-to-left reading mode or cover-only pairing), and page images are
   limited to JPEG/PNG/WebP/GIF/AVIF. There are no file-size or page-count caps;
   CBZ extraction streams to disk, while the continuous view lays out every

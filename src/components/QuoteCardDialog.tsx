@@ -6,7 +6,7 @@ import {
   QUOTE_CARD_WIDTH,
   fitWrappedText,
   getQuoteCardStyle,
-  layoutQuoteCardText,
+  layoutQuoteCard,
   type QuoteCardStyleId,
   type QuoteCardMeasure,
 } from '../lib/quoteCard';
@@ -52,14 +52,23 @@ function drawQuoteCard(
     bookAuthor: string;
     styleId: QuoteCardStyleId;
   },
-): void {
+): number {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return QUOTE_CARD_HEIGHT;
   const style = getQuoteCardStyle(input.styleId);
   const width = QUOTE_CARD_WIDTH;
-  const height = QUOTE_CARD_HEIGHT;
   const padding = 96;
   const contentWidth = width - padding * 2;
+  const quoteMeasure: QuoteCardMeasure = (text, fontSize) => {
+    ctx.font = `400 ${fontSize}px "Lora", Georgia, serif`;
+    return ctx.measureText(text).width;
+  };
+  const quoteLayout = layoutQuoteCard(
+    input.excerpt,
+    contentWidth,
+    quoteMeasure,
+  );
+  const height = quoteLayout.cardHeight;
 
   canvas.width = width;
   canvas.height = height;
@@ -108,17 +117,7 @@ function drawQuoteCard(
   ctx.fillText('“', width / 2, 164);
 
   const quoteTop = 205;
-  const quoteHeight = 690;
-  const quoteMeasure: QuoteCardMeasure = (text, fontSize) => {
-    ctx.font = `400 ${fontSize}px "Lora", Georgia, serif`;
-    return ctx.measureText(text).width;
-  };
-  const quoteLayout = layoutQuoteCardText(
-    input.excerpt,
-    contentWidth,
-    quoteHeight,
-    quoteMeasure,
-  );
+  const quoteHeight = quoteLayout.quoteHeight;
   ctx.font = `400 ${quoteLayout.fontSize}px "Lora", Georgia, serif`;
   ctx.fillStyle = style.ink;
   ctx.textAlign = 'left';
@@ -135,7 +134,8 @@ function drawQuoteCard(
   });
 
   ctx.fillStyle = style.accent;
-  ctx.fillRect(padding, 946, 78, 3);
+  const attributionRuleY = quoteLayout.format === 'tall' ? 1408 : 946;
+  ctx.fillRect(padding, attributionRuleY, 78, 3);
 
   const titleMeasure: QuoteCardMeasure = (text, fontSize) => {
     ctx.font = `600 ${fontSize}px "Fraunces Variable", Georgia, serif`;
@@ -152,7 +152,7 @@ function drawQuoteCard(
   ctx.fillStyle = style.ink;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
-  let cursorTop = 984;
+  let cursorTop = attributionRuleY + 38;
   titleLines.forEach((line, index) => {
     ctx.fillText(line, padding, cursorTop + index * 50);
   });
@@ -176,7 +176,8 @@ function drawQuoteCard(
   ctx.textBaseline = 'alphabetic';
   ctx.font = '600 22px "Manrope Variable", system-ui, sans-serif';
   ctx.fillStyle = style.inkSoft;
-  ctx.fillText('✦  Kitaplık', width / 2, 1284);
+  ctx.fillText('✦  Kitaplık', width / 2, height - 66);
+  return height;
 }
 
 export function QuoteCardDialog({
@@ -192,6 +193,7 @@ export function QuoteCardDialog({
   const { notify } = useToast();
   const [styleId, setStyleId] = useState<QuoteCardStyleId>('cream');
   const [ready, setReady] = useState(false);
+  const [cardHeight, setCardHeight] = useState(QUOTE_CARD_HEIGHT);
   const [drawError, setDrawError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'download' | 'copy' | null>(null);
 
@@ -222,13 +224,16 @@ export function QuoteCardDialog({
       try {
         await ensureCardFonts();
         if (cancelled) return;
-        drawQuoteCard(canvas, {
+        const height = drawQuoteCard(canvas, {
           excerpt,
           bookTitle,
           bookAuthor,
           styleId,
         });
-        if (!cancelled) setReady(true);
+        if (!cancelled) {
+          setCardHeight(height);
+          setReady(true);
+        }
       } catch (error) {
         if (!cancelled) setDrawError(errorMessage(error));
       }
@@ -335,8 +340,6 @@ export function QuoteCardDialog({
             <canvas
               ref={canvasRef}
               className="quote-card-dialog__canvas"
-              width={QUOTE_CARD_WIDTH}
-              height={QUOTE_CARD_HEIGHT}
               role="img"
               aria-label={`${bookTitle || 'Kitap'} alıntı kartı önizlemesi`}
             />
@@ -410,8 +413,8 @@ export function QuoteCardDialog({
             </div>
 
             <span className="quote-card-dialog__note">
-              Kart, seçili alıntıyı kitap adı ve yazarıyla birlikte 1080 × 1350
-              piksel PNG olarak dışa aktarır.
+              Kart, seçili alıntıyı kitap adı ve yazarıyla birlikte{' '}
+              {QUOTE_CARD_WIDTH} × {cardHeight} piksel PNG olarak dışa aktarır.
             </span>
           </div>
         </div>

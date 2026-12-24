@@ -14,8 +14,12 @@ export interface QuoteCardStyle {
 
 export const QUOTE_CARD_WIDTH = 1080;
 export const QUOTE_CARD_HEIGHT = 1350;
-export const QUOTE_CARD_MAX_CHARS = 360;
+export const QUOTE_CARD_TALL_HEIGHT = 1920;
+export const QUOTE_CARD_MAX_CHARS = 1600;
 export const QUOTE_CARD_FONT_SIZES = [78, 70, 62, 55, 48, 42, 37, 33, 30] as const;
+export const QUOTE_CARD_SHORT_QUOTE_HEIGHT = 690;
+export const QUOTE_CARD_TALL_QUOTE_HEIGHT = 1160;
+export const QUOTE_CARD_MIN_SHORT_FONT_SIZE = 36;
 
 export const QUOTE_CARD_STYLES: readonly QuoteCardStyle[] = [
   {
@@ -147,6 +151,51 @@ export interface QuoteCardTextLayout {
   lines: string[];
 }
 
+export type QuoteCardFormat = 'short' | 'tall';
+
+export interface QuoteCardRenderLayout extends QuoteCardTextLayout {
+  format: QuoteCardFormat;
+  cardHeight: number;
+  quoteHeight: number;
+}
+
+function tryLayoutQuoteText(
+  text: string,
+  maxWidth: number,
+  maxHeight: number,
+  measure: QuoteCardMeasure,
+  minFontSize = 0,
+): Omit<QuoteCardTextLayout, 'text'> | null {
+  for (const fontSize of QUOTE_CARD_FONT_SIZES) {
+    if (fontSize < minFontSize) continue;
+    const lines = wrapQuoteCardText(text, maxWidth, measure, fontSize);
+    const lineHeight = Math.round(fontSize * 1.3);
+    if (lines.length * lineHeight <= maxHeight) {
+      return { fontSize, lines, lineHeight };
+    }
+  }
+  return null;
+}
+
+function fallbackLayout(
+  text: string,
+  maxWidth: number,
+  maxHeight: number,
+  measure: QuoteCardMeasure,
+): Omit<QuoteCardTextLayout, 'text'> {
+  const fontSize = QUOTE_CARD_FONT_SIZES[QUOTE_CARD_FONT_SIZES.length - 1];
+  const lineHeight = Math.round(fontSize * 1.3);
+  const allLines = wrapQuoteCardText(text, maxWidth, measure, fontSize);
+  const maxLines = Math.max(1, Math.floor(maxHeight / lineHeight));
+  const lines = allLines.slice(0, maxLines);
+  let last = lines[lines.length - 1] ?? '';
+  while (last.length > 0 && measure(`${last}…`, fontSize) > maxWidth) {
+    last = Array.from(last).slice(0, -1).join('').trimEnd();
+  }
+  lines[lines.length - 1] = `${last.replace(/[\s,.;:!?…-]+$/u, '')}…`;
+  return { fontSize, lines, lineHeight };
+}
+
 export function layoutQuoteCardText(
   rawText: string,
   maxWidth: number,
@@ -154,22 +203,61 @@ export function layoutQuoteCardText(
   measure: QuoteCardMeasure,
 ): QuoteCardTextLayout {
   const text = truncateQuoteCardText(rawText);
-  for (const fontSize of QUOTE_CARD_FONT_SIZES) {
-    const lines = wrapQuoteCardText(text, maxWidth, measure, fontSize);
-    const lineHeight = Math.round(fontSize * 1.3);
-    if (lines.length * lineHeight <= maxHeight) {
-      return { text, fontSize, lines, lineHeight };
-    }
+  const fitted = tryLayoutQuoteText(text, maxWidth, maxHeight, measure);
+  if (fitted) return { text, ...fitted };
+  return { text, ...fallbackLayout(text, maxWidth, maxHeight, measure) };
+}
+
+export function layoutQuoteCard(
+  rawText: string,
+  maxWidth: number,
+  measure: QuoteCardMeasure,
+): QuoteCardRenderLayout {
+  const text = truncateQuoteCardText(rawText);
+  const shortFit = tryLayoutQuoteText(
+    text,
+    maxWidth,
+    QUOTE_CARD_SHORT_QUOTE_HEIGHT,
+    measure,
+    QUOTE_CARD_MIN_SHORT_FONT_SIZE,
+  );
+  if (shortFit) {
+    return {
+      text,
+      ...shortFit,
+      format: 'short',
+      cardHeight: QUOTE_CARD_HEIGHT,
+      quoteHeight: QUOTE_CARD_SHORT_QUOTE_HEIGHT,
+    };
   }
 
-  const fontSize = QUOTE_CARD_FONT_SIZES[QUOTE_CARD_FONT_SIZES.length - 1];
-  const lineHeight = Math.round(fontSize * 1.3);
-  const allLines = wrapQuoteCardText(text, maxWidth, measure, fontSize);
+  const tallFit = tryLayoutQuoteText(
+    text,
+    maxWidth,
+    QUOTE_CARD_TALL_QUOTE_HEIGHT,
+    measure,
+  );
+  if (tallFit) {
+    return {
+      text,
+      ...tallFit,
+      format: 'tall',
+      cardHeight: QUOTE_CARD_TALL_HEIGHT,
+      quoteHeight: QUOTE_CARD_TALL_QUOTE_HEIGHT,
+    };
+  }
+
   return {
     text,
-    fontSize,
-    lineHeight,
-    lines: allLines.slice(0, Math.max(1, Math.floor(maxHeight / lineHeight))),
+    ...fallbackLayout(
+      text,
+      maxWidth,
+      QUOTE_CARD_TALL_QUOTE_HEIGHT,
+      measure,
+    ),
+    format: 'tall',
+    cardHeight: QUOTE_CARD_TALL_HEIGHT,
+    quoteHeight: QUOTE_CARD_TALL_QUOTE_HEIGHT,
   };
 }
 

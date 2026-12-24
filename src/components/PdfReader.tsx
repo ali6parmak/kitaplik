@@ -50,6 +50,9 @@ import { useAppTheme } from '../hooks/useTheme';
 import { useToast } from '../hooks/useToast';
 import { NoteEditorDialog } from './NoteEditorDialog';
 import { QuoteCardDialog } from './QuoteCardDialog';
+import { VisualQuoteDialog } from './VisualQuoteDialog';
+import type { VisualQuoteTrigger } from '../lib/visualQuote';
+import { snapshotCanvas } from '../lib/visualQuoteSnapshot';
 
 export interface AnnotationJumpTarget {
   annotationId?: string;
@@ -68,6 +71,7 @@ interface PdfReaderProps {
   onCreateAnnotation: (input: AnnotationInput) => Promise<PdfAnnotation>;
   onOpenAnnotation: (annotationId: string) => void;
   jumpTarget: AnnotationJumpTarget | null;
+  visualQuoteRef?: VisualQuoteTrigger;
   onPageChange?: (page: number) => void;
   onDocumentChange?: (document: PDFDocumentProxy | null) => void;
 }
@@ -498,6 +502,7 @@ export function PdfReader({
   onCreateAnnotation,
   onOpenAnnotation,
   jumpTarget,
+  visualQuoteRef,
   onPageChange,
   onDocumentChange,
 }: PdfReaderProps) {
@@ -522,6 +527,8 @@ export function PdfReader({
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [quoteText, setQuoteText] = useState<string | null>(null);
+  const [visualQuoteSource, setVisualQuoteSource] =
+    useState<HTMLCanvasElement | null>(null);
   const [annotationBusy, setAnnotationBusy] = useState(false);
 
   const { theme } = useAppTheme();
@@ -1005,6 +1012,34 @@ export function PdfReader({
     setSelectionTarget(null);
     window.getSelection()?.removeAllRanges();
   };
+
+  const openVisualQuote = useCallback(() => {
+    if (status !== 'ready') {
+      notify('PDF sayfası hazır olduğunda tekrar dene.', 'info');
+      return;
+    }
+    const pageElement = readerRef.current?.querySelector<HTMLElement>(
+      `.pdf-page[data-page-number="${page}"]`,
+    );
+    const canvas = pageElement?.querySelector<HTMLCanvasElement>(
+      'canvas.pdf-page__canvas',
+    );
+    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+      notify('Bu sayfanın görüntüsü henüz hazır değil.', 'info');
+      return;
+    }
+    setVisualQuoteSource(snapshotCanvas(canvas));
+  }, [notify, page, status]);
+
+  useEffect(() => {
+    if (!visualQuoteRef) return;
+    visualQuoteRef.current = openVisualQuote;
+    return () => {
+      if (visualQuoteRef.current === openVisualQuote) {
+        visualQuoteRef.current = null;
+      }
+    };
+  }, [openVisualQuote, visualQuoteRef]);
 
   const handleNoteSave = async (note: string, color: AnnotationColor) => {
     if (!noteTarget) return;
@@ -1496,6 +1531,14 @@ export function PdfReader({
         bookTitle={book.title}
         bookAuthor={book.author}
         onClose={() => setQuoteText(null)}
+      />
+
+      <VisualQuoteDialog
+        open={Boolean(visualQuoteSource)}
+        source={visualQuoteSource}
+        bookTitle={book.title}
+        bookAuthor={book.author}
+        onClose={() => setVisualQuoteSource(null)}
       />
 
       {ready && (

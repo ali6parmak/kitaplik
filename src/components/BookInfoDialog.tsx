@@ -5,6 +5,8 @@ import {
   type BookMeta,
 } from '../../shared/types';
 import { BookCover, type CoverBook } from './BookCover';
+import { t } from '../lib/i18n';
+
 
 const COVER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -86,7 +88,7 @@ export function BookInfoDialog({
     input.value = '';
     if (!file) return;
     if (!COVER_TYPES.has(file.type)) {
-      setLocalError('Kapak için JPEG, PNG veya WebP bir görsel seç.');
+      setLocalError(t("Kapak için JPEG, PNG veya WebP bir görsel seç."));
       return;
     }
     revokePreview();
@@ -123,7 +125,7 @@ export function BookInfoDialog({
           event.preventDefault();
           const nextTitle = title.replace(/\s+/g, ' ').trim();
           if (!nextTitle) {
-            setLocalError('Kitabına bir isim ver.');
+            setLocalError(t("Kitabına bir isim ver."));
             titleRef.current?.focus();
             return;
           }
@@ -135,9 +137,9 @@ export function BookInfoDialog({
           });
         }}
       >
-        <h2 id={titleId}>Kitap bilgileri</h2>
+        <h2 id={titleId}>{t("Kitap bilgileri")}</h2>
         <p className="book-info-dialog__lead">
-          Dosyadan gelen başlık, yazar ve kapağı rafına yakışacak şekilde düzenle.
+          {t("Dosyadan gelen başlık, yazar ve kapağı rafına yakışacak şekilde düzenle.")}
         </p>
 
         <div className="book-info-layout">
@@ -145,12 +147,12 @@ export function BookInfoDialog({
             <div className="book-info-preview__book">
               <BookCover book={previewBook} />
             </div>
-            <span className="aside-hint">Rafındaki görünüm</span>
+            <span className="aside-hint">{t("Rafındaki görünüm")}</span>
           </div>
 
           <div className="book-info-fields">
             <label className="field">
-              <span className="field__label">Kitap adı</span>
+              <span className="field__label">{t("Kitap adı")}</span>
               <input
                 ref={titleRef}
                 className="text-input"
@@ -166,19 +168,19 @@ export function BookInfoDialog({
             </label>
 
             <label className="field">
-              <span className="field__label">Yazar</span>
+              <span className="field__label">{t("Yazar")}</span>
               <input
                 className="text-input"
                 value={author}
                 onChange={(event) => setAuthor(event.target.value)}
                 maxLength={120}
-                placeholder="Yazar adı (isteğe bağlı)"
+                placeholder={t("Yazar adı (isteğe bağlı)")}
                 autoComplete="off"
               />
             </label>
 
             <div className="field">
-              <span className="field__label">Kapak</span>
+              <span className="field__label">{t("Kapak")}</span>
               <input
                 ref={fileInputRef}
                 id={coverInputId}
@@ -195,15 +197,15 @@ export function BookInfoDialog({
                   disabled={busy}
                 >
                   <ImagePlus size={15} aria-hidden="true" />
-                  {book.coverUrl || coverFile ? 'Kapağı değiştir' : 'Kapak görseli seç'}
+                  {book.coverUrl || coverFile ? t("Kapağı değiştir") : t("Kapak görseli seç")}
                 </button>
                 {(coverFile || book.coverUrl) && (
                   <span className="book-info-cover-name">
-                    {coverFile ? coverFile.name : 'Mevcut kapak'}
+                    {coverFile ? coverFile.name : t("Mevcut kapak")}
                   </span>
                 )}
               </div>
-              <p className="book-info-cover-hint">JPEG, PNG veya WebP</p>
+              <p className="book-info-cover-hint">{t("JPEG, PNG veya WebP")}</p>
             </div>
           </div>
         </div>
@@ -216,11 +218,11 @@ export function BookInfoDialog({
 
         <div className="modal__actions">
           <button type="button" className="btn btn--soft" onClick={onCancel} disabled={busy}>
-            Vazgeç
+            {t("Vazgeç")}
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            Kaydet
+            {t("Kaydet")}
           </button>
         </div>
       </form>

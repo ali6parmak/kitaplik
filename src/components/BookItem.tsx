@@ -13,6 +13,8 @@ import type { BookMeta } from '../../shared/types';
 import { readingProgressPercent } from '../lib/format';
 import { useDismiss } from '../hooks/useDismiss';
 import { BookCover } from './BookCover';
+import { t } from '../lib/i18n';
+
 
 interface BookItemProps {
   book: BookMeta;
@@ -60,10 +62,10 @@ export function BookItem({
   let kindLabel: string;
   switch (book.format) {
     case 'pdf':
-      kindLabel = book.pageCount ? `PDF · ${book.pageCount} sayfa` : 'PDF';
+      kindLabel = book.pageCount ? t("PDF · {0} sayfa", [book.pageCount]) : 'PDF';
       break;
     case 'cbz':
-      kindLabel = book.pageCount ? `CBZ · ${book.pageCount} sayfa` : 'CBZ';
+      kindLabel = book.pageCount ? t("CBZ · {0} sayfa", [book.pageCount]) : 'CBZ';
       break;
     case 'epub':
       kindLabel = 'EPUB';
@@ -75,7 +77,7 @@ export function BookItem({
       kindLabel = 'TXT';
       break;
     default:
-      kindLabel = 'Kendi kitabın';
+      kindLabel = t("Kendi kitabın");
   }
   const tilt = index % 2 === 0 ? '-0.4deg' : '0.35deg';
 
@@ -92,8 +94,8 @@ export function BookItem({
         onClick={() => (selectable ? onToggleSelect?.(book) : onOpen(book))}
         aria-label={
           selectable
-            ? `${book.title}${selected ? ', seçili' : ''} — seç`
-            : `${book.title}${book.author ? `, ${book.author}` : ''} — oku`
+            ? t("{0}{1} — seç", [book.title, selected ? ', seçili' : ''])
+            : t("{0}{1} — oku", [book.title, book.author ? `, ${book.author}` : ''])
         }
         aria-pressed={selectable ? selected : undefined}
       >
@@ -143,7 +145,7 @@ export function BookItem({
         <button
           type="button"
           className="shelf-book__menu-btn"
-          aria-label={`${book.title} için seçenekler`}
+          aria-label={t("{0} için seçenekler", [book.title])}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
@@ -152,7 +154,7 @@ export function BookItem({
         </button>
 
         {menuOpen && (
-          <div className="book-menu" role="menu" aria-label={`${book.title} seçenekleri`}>
+          <div className="book-menu" role="menu" aria-label={t("{0} seçenekleri", [book.title])}>
             <button
               type="button"
               role="menuitem"
@@ -163,7 +165,7 @@ export function BookItem({
               }}
             >
               <BookOpen size={15} aria-hidden="true" />
-              Oku
+              {t("Oku")}
             </button>
             {book.format === 'written' && (
               <button
@@ -176,7 +178,7 @@ export function BookItem({
                 }}
               >
                 <Pencil size={15} aria-hidden="true" />
-                Düzenle
+                {t("Düzenle")}
               </button>
             )}
             {book.format !== 'written' && (
@@ -190,7 +192,7 @@ export function BookItem({
                 }}
               >
                 <Pencil size={15} aria-hidden="true" />
-                Bilgileri düzenle
+                {t("Bilgileri düzenle")}
               </button>
             )}
             <button
@@ -203,7 +205,7 @@ export function BookItem({
               }}
             >
               <Star size={15} fill={book.favorite ? 'currentColor' : 'none'} aria-hidden="true" />
-              {book.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+              {book.favorite ? t("Favorilerden çıkar") : t("Favorilere ekle")}
             </button>
             <button
               type="button"
@@ -215,7 +217,7 @@ export function BookItem({
               }}
             >
               <Tag size={15} aria-hidden="true" />
-              Etiketler
+              {t("Etiketler")}
             </button>
             {canMove && (
               <button
@@ -228,7 +230,7 @@ export function BookItem({
                 }}
               >
                 <FolderInput size={15} aria-hidden="true" />
-                Taşı
+                {t("Taşı")}
               </button>
             )}
             <span className="book-menu__divider" role="separator" />
@@ -242,7 +244,7 @@ export function BookItem({
               }}
             >
               <Trash2 size={15} aria-hidden="true" />
-              Sil
+              {t("Sil")}
             </button>
           </div>
         )}

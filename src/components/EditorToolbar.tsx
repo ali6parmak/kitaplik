@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { FONT_SIZES, WRITER_FONTS } from '../../shared/types';
 import { ColorControl } from './ColorControl';
+import { t } from '../lib/i18n';
+
 
 interface ToolButtonProps {
   label: string;
@@ -97,7 +99,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
   if (state.fontFamily && !matchedFont) {
     fontFamilyOptions.push({
       value: state.fontFamily,
-      label: state.fontFamily.length > 22 ? 'Özel yazı tipi' : state.fontFamily,
+      label: state.fontFamily.length > 22 ? t("Özel yazı tipi") : state.fontFamily,
     });
   }
 
@@ -110,10 +112,10 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
   }
 
   return (
-    <div className="editor-toolbar" role="toolbar" aria-label="Yazım araçları">
+    <div className="editor-toolbar" role="toolbar" aria-label={t("Yazım araçları")}>
       <div className="tool-group">
         <label className="tool-select-wrap tool-select-wrap--block">
-          <span className="sr-only">Paragraf biçimi</span>
+          <span className="sr-only">{t("Paragraf biçimi")}</span>
           <select
             className="tool-select"
             value={state.block}
@@ -123,18 +125,18 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
               else if (value === 'h3') editor.chain().focus().setHeading({ level: 3 }).run();
               else editor.chain().focus().setParagraph().run();
             }}
-            aria-label="Paragraf biçimi"
-            title="Paragraf biçimi"
+            aria-label={t("Paragraf biçimi")}
+            title={t("Paragraf biçimi")}
           >
-            <option value="p">Paragraf</option>
-            <option value="h2">Başlık</option>
-            <option value="h3">Alt başlık</option>
+            <option value="p">{t("Paragraf")}</option>
+            <option value="h2">{t("Başlık")}</option>
+            <option value="h3">{t("Alt başlık")}</option>
           </select>
           <ChevronDown size={13} aria-hidden="true" />
         </label>
 
         <label className="tool-select-wrap tool-select-wrap--font">
-          <span className="sr-only">Yazı tipi</span>
+          <span className="sr-only">{t("Yazı tipi")}</span>
           <select
             className="tool-select"
             value={fontSelectValue}
@@ -143,10 +145,10 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
               if (value) editor.chain().focus().setFontFamily(value).run();
               else editor.chain().focus().unsetFontFamily().run();
             }}
-            aria-label="Yazı tipi"
-            title="Yazı tipi"
+            aria-label={t("Yazı tipi")}
+            title={t("Yazı tipi")}
           >
-            <option value="">Yazı tipi</option>
+            <option value="">{t("Yazı tipi")}</option>
             {fontFamilyOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -157,7 +159,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
         </label>
 
         <label className="tool-select-wrap tool-select-wrap--size">
-          <span className="sr-only">Punto büyüklüğü</span>
+          <span className="sr-only">{t("Punto büyüklüğü")}</span>
           <select
             className="tool-select"
             value={state.fontSize}
@@ -166,10 +168,10 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
               if (value) editor.chain().focus().setFontSize(value).run();
               else editor.chain().focus().unsetFontSize().run();
             }}
-            aria-label="Punto büyüklüğü"
-            title="Punto büyüklüğü"
+            aria-label={t("Punto büyüklüğü")}
+            title={t("Punto büyüklüğü")}
           >
-            <option value="">Punto</option>
+            <option value="">{t("Punto")}</option>
             {fontSizeOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -201,28 +203,28 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
 
       <div className="tool-group">
         <ToolButton
-          label="Kalın (Ctrl+B)"
+          label={t("Kalın (Ctrl+B)")}
           pressed={state.bold}
           onClick={() => editor.chain().focus().toggleBold().run()}
         >
           <Bold size={16} />
         </ToolButton>
         <ToolButton
-          label="İtalik (Ctrl+I)"
+          label={t("İtalik (Ctrl+I)")}
           pressed={state.italic}
           onClick={() => editor.chain().focus().toggleItalic().run()}
         >
           <Italic size={16} />
         </ToolButton>
         <ToolButton
-          label="Altı çizili (Ctrl+U)"
+          label={t("Altı çizili (Ctrl+U)")}
           pressed={state.underline}
           onClick={() => editor.chain().focus().toggleUnderline().run()}
         >
           <Underline size={16} />
         </ToolButton>
         <ToolButton
-          label="Üstü çizili"
+          label={t("Üstü çizili")}
           pressed={state.strike}
           onClick={() => editor.chain().focus().toggleStrike().run()}
         >
@@ -234,21 +236,21 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
 
       <div className="tool-group">
         <ToolButton
-          label="Sola hizala"
+          label={t("Sola hizala")}
           pressed={state.alignLeft}
           onClick={() => editor.chain().focus().setTextAlign('left').run()}
         >
           <AlignLeft size={16} />
         </ToolButton>
         <ToolButton
-          label="Ortala"
+          label={t("Ortala")}
           pressed={state.alignCenter}
           onClick={() => editor.chain().focus().setTextAlign('center').run()}
         >
           <AlignCenter size={16} />
         </ToolButton>
         <ToolButton
-          label="Sağa hizala"
+          label={t("Sağa hizala")}
           pressed={state.alignRight}
           onClick={() => editor.chain().focus().setTextAlign('right').run()}
         >
@@ -260,21 +262,21 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
 
       <div className="tool-group">
         <ToolButton
-          label="Madde listesi"
+          label={t("Madde listesi")}
           pressed={state.bulletList}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
         >
           <List size={17} />
         </ToolButton>
         <ToolButton
-          label="Numaralı liste"
+          label={t("Numaralı liste")}
           pressed={state.orderedList}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         >
           <ListOrdered size={17} />
         </ToolButton>
         <ToolButton
-          label="Alıntı"
+          label={t("Alıntı")}
           pressed={state.blockquote}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         >
@@ -286,14 +288,14 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
 
       <div className="tool-group tool-group--end">
         <ToolButton
-          label="Geri al (Ctrl+Z)"
+          label={t("Geri al (Ctrl+Z)")}
           onClick={() => editor.chain().focus().undo().run()}
           disabled={!state.canUndo}
         >
           <Undo2 size={17} />
         </ToolButton>
         <ToolButton
-          label="Yinele (Ctrl+Shift+Z)"
+          label={t("Yinele (Ctrl+Shift+Z)")}
           onClick={() => editor.chain().focus().redo().run()}
           disabled={!state.canRedo}
         >

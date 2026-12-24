@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BookMeta } from '../../shared/types';
 import { BookItem } from './BookItem';
+import { t } from '../lib/i18n';
+
 
 interface ShelfProps {
   books: BookMeta[];
@@ -69,7 +71,7 @@ export function Shelf({
   return (
     <div className="shelves" ref={containerRef}>
       {rows.map((row, rowIndex) => (
-        <section className="shelf" key={row[0]?.id ?? rowIndex} aria-label="Kitap rafı">
+        <section className="shelf" key={row[0]?.id ?? rowIndex} aria-label={t("Kitap rafı")}>
           <div
             className="shelf__books"
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}

@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { t } from '../lib/i18n';
+
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -17,8 +19,8 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = 'Onayla',
-  cancelLabel = 'Vazgeç',
+  confirmLabel = t("Onayla"),
+  cancelLabel = t("Vazgeç"),
   tone = 'default',
   busy = false,
   onConfirm,

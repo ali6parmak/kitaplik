@@ -18,6 +18,9 @@ import {
 import { api, errorMessage } from '../lib/api';
 import { formatNumber } from '../lib/format';
 import { BookCover } from './BookCover';
+import { t, translateRuntimeMessage } from '../lib/i18n';
+import { displayLibraryName } from '../lib/libraryRoutes';
+
 
 type SearchScope = 'all' | 'books' | 'annotations' | 'content';
 
@@ -49,7 +52,7 @@ function formatLabel(format: BookFormat): string {
     case 'txt':
       return 'TXT';
     case 'written':
-      return 'Kendi kitabın';
+      return t("Kendi kitabın");
   }
 }
 
@@ -153,10 +156,10 @@ export function GlobalSearchDialog({
   const counts = results?.totals ?? { books: 0, annotations: 0, content: 0 };
   const allCount = counts.books + counts.annotations + counts.content;
   const tabs: readonly { id: SearchScope; label: string; count: number }[] = [
-    { id: 'all', label: 'Tümü', count: allCount },
-    { id: 'books', label: 'Kitaplar', count: counts.books },
-    { id: 'annotations', label: 'Notlar', count: counts.annotations },
-    { id: 'content', label: 'Metin', count: counts.content },
+    { id: 'all', label: t("Tümü"), count: allCount },
+    { id: 'books', label: t("Kitaplar"), count: counts.books },
+    { id: 'annotations', label: t("Notlar"), count: counts.annotations },
+    { id: 'content', label: t("Metin"), count: counts.content },
   ];
 
   const openTarget = (target: GlobalSearchTarget) => {
@@ -181,10 +184,10 @@ export function GlobalSearchDialog({
     if (!results || results.books.length === 0) return null;
     const items = limit ? results.books.slice(0, limit) : results.books;
     return (
-      <section className="global-search-section" aria-label="Kitap sonuçları">
+      <section className="global-search-section" aria-label={t("Kitap sonuçları")}>
         <div className="global-search-section__head">
-          <h3>Kitaplar</h3>
-          <span>{formatNumber(counts.books)} sonuç</span>
+          <h3>{t("Kitaplar")}</h3>
+          <span>{t("{0} sonuç", [formatNumber(counts.books)])}</span>
         </div>
         <div className="global-search-list">
           {items.map(({ book, libraryName, matchedFields }) => (
@@ -203,14 +206,21 @@ export function GlobalSearchDialog({
                   {[
                     book.author,
                     formatLabel(book.format),
-                    libraryName,
+                    displayLibraryName(libraryName),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
                 {matchedFields.length > 0 && (
                   <span className="global-search-result__hint">
-                    {matchedFields.join(' · ')}
+                    {matchedFields
+                      .map((field) => {
+                        if (field.startsWith('Etiket: ')) {
+                          return `${t("Etiket:")} ${field.slice('Etiket: '.length)}`;
+                        }
+                        return t(field);
+                      })
+                      .join(' · ')}
                   </span>
                 )}
               </span>
@@ -223,7 +233,7 @@ export function GlobalSearchDialog({
             className="global-search-more"
             onClick={() => setScope('books')}
           >
-            Tüm kitap sonuçlarını gör ({formatNumber(counts.books)})
+            {t("Tüm kitap sonuçlarını gör (")}{formatNumber(counts.books)})
           </button>
         )}
       </section>
@@ -236,10 +246,10 @@ export function GlobalSearchDialog({
       ? results.annotations.slice(0, limit)
       : results.annotations;
     return (
-      <section className="global-search-section" aria-label="Not sonuçları">
+      <section className="global-search-section" aria-label={t("Not sonuçları")}>
         <div className="global-search-section__head">
-          <h3>Notlar ve vurgular</h3>
-          <span>{formatNumber(counts.annotations)} sonuç</span>
+          <h3>{t("Notlar ve vurgular")}</h3>
+          <span>{t("{0} sonuç", [formatNumber(counts.annotations)])}</span>
         </div>
         <div className="global-search-list">
           {items.map((result) => {
@@ -259,19 +269,19 @@ export function GlobalSearchDialog({
                     <span
                       className={`global-search-kind global-search-kind--${annotation.kind}`}
                     >
-                      {annotation.kind === 'note' ? 'Not' : 'Vurgu'}
+                      {annotation.kind === 'note' ? t("Not") : t("Vurgu")}
                     </span>
                     <span
                       className="global-search-color"
                       style={{ background: color.value }}
-                      title={color.label}
+                      title={t(color.label)}
                       aria-hidden="true"
                     />
                     <span className="global-search-result__book">
                       {result.book.title}
                     </span>
                     {result.locationLabel !== result.book.title && (
-                      <span>{result.locationLabel}</span>
+                      <span>{translateRuntimeMessage(result.locationLabel)}</span>
                     )}
                   </span>
                   {result.textSnippet ? (
@@ -304,7 +314,7 @@ export function GlobalSearchDialog({
             className="global-search-more"
             onClick={() => setScope('annotations')}
           >
-            Tüm not sonuçlarını gör ({formatNumber(counts.annotations)})
+            {t("Tüm not sonuçlarını gör (")}{formatNumber(counts.annotations)})
           </button>
         )}
       </section>
@@ -315,10 +325,10 @@ export function GlobalSearchDialog({
     if (!results || results.content.length === 0) return null;
     const items = limit ? results.content.slice(0, limit) : results.content;
     return (
-      <section className="global-search-section" aria-label="Metin sonuçları">
+      <section className="global-search-section" aria-label={t("Metin sonuçları")}>
         <div className="global-search-section__head">
-          <h3>Kitap metinleri</h3>
-          <span>{formatNumber(counts.content)} sonuç</span>
+          <h3>{t("Kitap metinleri")}</h3>
+          <span>{t("{0} sonuç", [formatNumber(counts.content)])}</span>
         </div>
         <div className="global-search-list">
           {items.map((result, index) => (
@@ -344,7 +354,7 @@ export function GlobalSearchDialog({
                   <span>{formatLabel(result.book.format)}</span>
                   {result.locationLabel !== result.book.title &&
                     result.locationLabel !== formatLabel(result.book.format) && (
-                      <span>{result.locationLabel}</span>
+                      <span>{translateRuntimeMessage(result.locationLabel)}</span>
                     )}
                 </span>
                 <Snippet
@@ -362,7 +372,7 @@ export function GlobalSearchDialog({
             className="global-search-more"
             onClick={() => setScope('content')}
           >
-            Tüm metin sonuçlarını gör ({formatNumber(counts.content)})
+            {t("Tüm metin sonuçlarını gör (")}{formatNumber(counts.content)})
           </button>
         )}
       </section>
@@ -373,7 +383,7 @@ export function GlobalSearchDialog({
     <dialog
       ref={dialogRef}
       className="modal global-search-modal"
-      aria-label="Tüm içerikte ara"
+      aria-label={t("Tüm içerikte ara")}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -395,8 +405,8 @@ export function GlobalSearchDialog({
             className="global-search__input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Kitaplarda, notlarda ve metinlerde ara…"
-            aria-label="Tüm içerikte ara"
+            placeholder={t("Kitaplarda, notlarda ve metinlerde ara…")}
+            aria-label={t("Tüm içerikte ara")}
             autoComplete="off"
             spellCheck={false}
           />
@@ -411,8 +421,8 @@ export function GlobalSearchDialog({
             type="button"
             className="global-search__close"
             onClick={onClose}
-            aria-label="Aramayı kapat"
-            title="Kapat"
+            aria-label={t("Aramayı kapat")}
+            title={t("Kapat")}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -422,7 +432,7 @@ export function GlobalSearchDialog({
           <div
             className="global-search__scopes"
             role="group"
-            aria-label="Arama kapsamı"
+            aria-label={t("Arama kapsamı")}
           >
             {tabs.map((tab) => (
               <button
@@ -449,14 +459,12 @@ export function GlobalSearchDialog({
               <span className="global-search__intro-icon">
                 <Search size={24} aria-hidden="true" />
               </span>
-              <h3>Tüm kütüphanende ara</h3>
+              <h3>{t("Tüm kütüphanende ara")}</h3>
               <p>
-                Kitap adı, yazar, etiket, not ve vurgular ile EPUB, Markdown,
-                TXT, PDF ve kendi yazdığın kitapların metinlerinde ara.
+                {t("Kitap adı, yazar, etiket, not ve vurgular ile EPUB, Markdown, TXT, PDF ve kendi yazdığın kitapların metinlerinde ara.")}
               </p>
               <span className="global-search__hint">
-                Aramaya başlamak için en az {MIN_GLOBAL_SEARCH_QUERY_LENGTH} harf
-                yaz.
+                {t("Aramaya başlamak için en az")} {MIN_GLOBAL_SEARCH_QUERY_LENGTH} {t("harf yaz.")}
               </span>
             </div>
           )}
@@ -464,7 +472,7 @@ export function GlobalSearchDialog({
           {loading && (
             <div className="global-search__state" role="status" aria-live="polite">
               <LoaderCircle size={24} className="spin" aria-hidden="true" />
-              <span>Kitaplar, notlar ve metinler taranıyor…</span>
+              <span>{t("Kitaplar, notlar ve metinler taranıyor…")}</span>
             </div>
           )}
 
@@ -478,15 +486,15 @@ export function GlobalSearchDialog({
           {showEmpty && (
             <div className="global-search__state">
               <SearchX size={26} aria-hidden="true" />
-              <strong>Sonuç bulunamadı</strong>
-              <span>Farklı bir kelime ya da daha kısa bir ifade dene.</span>
+              <strong>{t("Sonuç bulunamadı")}</strong>
+              <span>{t("Farklı bir kelime ya da daha kısa bir ifade dene.")}</span>
             </div>
           )}
 
           {scopeEmpty && (
             <div className="global-search__state">
               <SearchX size={24} aria-hidden="true" />
-              <span>Bu kategoride sonuç yok.</span>
+              <span>{t("Bu kategoride sonuç yok.")}</span>
             </div>
           )}
 
@@ -502,13 +510,13 @@ export function GlobalSearchDialog({
                 <p className="global-search__truncated">
                   {scope === 'books' &&
                     counts.books > results.books.length &&
-                    `İlk ${formatNumber(results.books.length)} kitap sonucu gösteriliyor.`}
+                    t("İlk {0} kitap sonucu gösteriliyor.", [formatNumber(results.books.length)])}
                   {scope === 'annotations' &&
                     counts.annotations > results.annotations.length &&
-                    `İlk ${formatNumber(results.annotations.length)} not sonucu gösteriliyor.`}
+                    t("İlk {0} not sonucu gösteriliyor.", [formatNumber(results.annotations.length)])}
                   {scope === 'content' &&
                     counts.content > results.content.length &&
-                    `İlk ${formatNumber(results.content.length)} metin sonucu gösteriliyor.`}
+                    t("İlk {0} metin sonucu gösteriliyor.", [formatNumber(results.content.length)])}
                 </p>
               )}
             </>
@@ -517,9 +525,9 @@ export function GlobalSearchDialog({
 
         <div className="global-search__footer">
           <span>
-            <kbd>Esc</kbd> kapat
+            <kbd>Esc</kbd> {t("kapat")}
           </span>
-          <span>Sonucu seçmek için tıkla</span>
+          <span>{t("Sonucu seçmek için tıkla")}</span>
         </div>
       </div>
     </dialog>

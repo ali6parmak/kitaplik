@@ -6,6 +6,8 @@ import {
   type ReaderSearchHit,
   type ReaderSearchSink,
 } from './ReaderSearchBox';
+import { t } from '../lib/i18n';
+
 
 interface DocumentSearchHit extends ReaderSearchHit {
   chapter: number;
@@ -47,7 +49,7 @@ export function DocumentSearchBox({
       for (let chapter = 0; chapter < total; chapter += 1) {
         if (sink.cancelled()) return;
         const title =
-          document.chapters[chapter]?.title?.trim() || `Bölüm ${chapter + 1}`;
+          document.chapters[chapter]?.title?.trim() || t("Bölüm {0}", [chapter + 1]);
         const locationLabel =
           title.length > 42 ? `${title.slice(0, 40).trim()}…` : title;
         const matches = findTextMatches(
@@ -79,9 +81,9 @@ export function DocumentSearchBox({
   return (
     <ReaderSearchBox<DocumentSearchHit>
       disabled={!document}
-      placeholder="Belge içinde ara…"
-      openLabel="Belge içinde ara"
-      progressLabel={(scanned, total) => `${scanned} / ${total} bölüm tarandı…`}
+      placeholder={t("Belge içinde ara…")}
+      openLabel={t("Belge içinde ara")}
+      progressLabel={(scanned, total) => t("{0} / {1} bölüm tarandı…", [scanned, total])}
       onOpen={onOpen}
       run={run}
       onSelect={(hit) => onJump(hit.chapter, hit.offset, hit.endOffset)}

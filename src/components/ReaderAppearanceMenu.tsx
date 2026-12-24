@@ -26,30 +26,32 @@ import {
 } from '../../shared/readerAppearance';
 import { useAppTheme } from '../hooks/useTheme';
 import { useDismiss } from '../hooks/useDismiss';
+import { t } from '../lib/i18n';
+
 
 const MODE_OPTIONS = [
   {
     mode: 'original',
-    label: 'Belge',
-    description: 'Sayfayı olduğu gibi göster',
+    label: t("Belge"),
+    description: t("Sayfayı olduğu gibi göster"),
     Icon: FileText,
   },
   {
     mode: 'theme',
-    label: 'Temaya uyumlu',
-    description: 'Kâğıt ve yazı seçili temaya uyar',
+    label: t("Temaya uyumlu"),
+    description: t("Kâğıt ve yazı seçili temaya uyar"),
     Icon: Palette,
   },
   {
     mode: 'sepia',
-    label: 'Sepya',
-    description: 'Sıcak, eski kâğıt tonu',
+    label: t("Sepya"),
+    description: t("Sıcak, eski kâğıt tonu"),
     Icon: Coffee,
   },
   {
     mode: 'night',
-    label: 'Gece',
-    description: 'Koyu zemin, açık yazı',
+    label: t("Gece"),
+    description: t("Koyu zemin, açık yazı"),
     Icon: Moon,
   },
 ] as const;
@@ -82,7 +84,7 @@ function ChoiceGroup<T extends string>({
               className={`reader-appearance-choice ${active ? 'is-active' : ''}`}
               onClick={() => onChange(option.value)}
             >
-              {option.label}
+              {t(option.label)}
             </button>
           );
         })}
@@ -163,11 +165,11 @@ export function ReaderAppearanceMenu({
         onClick={toggle}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Belge görünümü: ${current.label}`}
-        title="Belge görünümü"
+        aria-label={t("Belge görünümü: {0}", [current.label])}
+        title={t("Belge görünümü")}
       >
         <Paintbrush size={15} aria-hidden="true" />
-        <span className="reader-mode-toggle__label">Görünüm</span>
+        <span className="reader-mode-toggle__label">{t("Görünüm")}</span>
         <ChevronDown
           size={13}
           className="reader-mode-toggle__caret"
@@ -179,30 +181,30 @@ export function ReaderAppearanceMenu({
         <div
           className="reader-dropdown__menu pdf-appearance-menu"
           role="dialog"
-          aria-label="Belge görünümü"
+          aria-label={t("Belge görünümü")}
         >
           <div className="pdf-appearance-menu__head">
-            <strong>Belge görünümü</strong>
+            <strong>{t("Belge görünümü")}</strong>
             <small>
               {variant === 'pdf'
-                ? 'PDF sayfasının görünümü; dosya değişmez.'
-                : 'Okuma görünümü ve yazı ayarları; dosya değişmez.'}
+                ? t("PDF sayfasının görünümü; dosya değişmez.")
+                : t("Okuma görünümü ve yazı ayarları; dosya değişmez.")}
             </small>
           </div>
 
           <div
             className="pdf-appearance-options"
             role="radiogroup"
-            aria-label="Belge görünümü seçenekleri"
+            aria-label={t("Belge görünümü seçenekleri")}
           >
             {MODE_OPTIONS.map(({ mode: optionMode, label, description, Icon }) => {
               const active = mode === optionMode;
               const palette = resolveReaderAppearancePalette(optionMode, themeColors);
               const shownDescription =
                 optionMode === 'theme'
-                  ? `${theme.name} temasının kâğıt ve yazı renkleri`
+                  ? t("{0} temasının kâğıt ve yazı renkleri", [theme.name])
                   : optionMode === 'original' && variant === 'reflowable'
-                    ? 'Temadan bağımsız, sade beyaz sayfa'
+                    ? t("Temadan bağımsız, sade beyaz sayfa")
                     : description;
               return (
                 <button
@@ -246,11 +248,11 @@ export function ReaderAppearanceMenu({
 
           {showStrength && onChangeStrength && (
             <div className="pdf-appearance-menu__footer">
-              <span className="pdf-appearance-strength__label">Tema yoğunluğu</span>
+              <span className="pdf-appearance-strength__label">{t("Tema yoğunluğu")}</span>
               <div
                 className="pdf-appearance-strengths"
                 role="radiogroup"
-                aria-label="Tema yoğunluğu"
+                aria-label={t("Tema yoğunluğu")}
               >
                 {READER_APPEARANCE_STRENGTH_OPTIONS.map((option) => {
                   const active = Math.abs(option.value - activeStrength) < 0.01;
@@ -265,13 +267,13 @@ export function ReaderAppearanceMenu({
                       }`}
                       onClick={() => onChangeStrength(option.value)}
                     >
-                      {option.label}
+                      {t(option.label)}
                     </button>
                   );
                 })}
               </div>
               <p className="pdf-appearance-menu__hint">
-                Renkli görseller korunur; kâğıt ve yazı seçilen tona uyar.
+                {t("Renkli görseller korunur; kâğıt ve yazı seçilen tona uyar.")}
               </p>
             </div>
           )}
@@ -281,18 +283,17 @@ export function ReaderAppearanceMenu({
               <div className="reader-appearance-bionic">
                 <div className="reader-appearance-bionic__copy">
                   <span className="reader-appearance-section__label">
-                    Bionic okuma
+                    {t("Bionic okuma")}
                   </span>
                   <span className="reader-appearance-bionic__hint">
-                    Kelimelerin ilk harflerini kalınlaştırarak satırı takip
-                    etmeyi kolaylaştırır.
+                    {t("Kelimelerin ilk harflerini kalınlaştırarak satırı takip etmeyi kolaylaştırır.")}
                   </span>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={typography.bionicReading}
-                  aria-label="Bionic okumayı aç veya kapat"
+                  aria-label={t("Bionic okumayı aç veya kapat")}
                   className={`reader-appearance-switch ${
                     typography.bionicReading ? 'is-on' : ''
                   }`}
@@ -306,25 +307,25 @@ export function ReaderAppearanceMenu({
                 </button>
               </div>
               <ChoiceGroup<ReaderFontFamily>
-                label="Yazı tipi"
+                label={t("Yazı tipi")}
                 options={READER_FONT_FAMILY_OPTIONS}
                 value={typography.fontFamily}
                 onChange={(fontFamily) => updateTypography({ fontFamily })}
               />
               <ChoiceGroup<ReaderFontSize>
-                label="Yazı boyutu"
+                label={t("Yazı boyutu")}
                 options={READER_FONT_SIZE_OPTIONS}
                 value={typography.fontSize}
                 onChange={(fontSize) => updateTypography({ fontSize })}
               />
               <ChoiceGroup<ReaderLineHeight>
-                label="Satır aralığı"
+                label={t("Satır aralığı")}
                 options={READER_LINE_HEIGHT_OPTIONS}
                 value={typography.lineHeight}
                 onChange={(lineHeight) => updateTypography({ lineHeight })}
               />
               <ChoiceGroup<ReaderMeasure>
-                label="Sayfa genişliği"
+                label={t("Sayfa genişliği")}
                 options={READER_MEASURE_OPTIONS}
                 value={typography.measure}
                 onChange={(measure) => updateTypography({ measure })}
@@ -338,7 +339,7 @@ export function ReaderAppearanceMenu({
                 disabled={typographyIsDefault}
               >
                 <RotateCcw size={13} aria-hidden="true" />
-                Varsayılana dön
+                {t("Varsayılana dön")}
               </button>
             </div>
           )}

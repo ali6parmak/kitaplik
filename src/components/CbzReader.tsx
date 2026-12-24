@@ -20,6 +20,8 @@ import { snapshotImage } from '../lib/visualQuoteSnapshot';
 import type { PdfViewMode } from '../lib/readerPrefs';
 import { useToast } from '../hooks/useToast';
 import { VisualQuoteDialog } from './VisualQuoteDialog';
+import { t } from '../lib/i18n';
+
 
 interface CbzReaderProps {
   book: BookDetail;
@@ -75,7 +77,7 @@ function CbzPageView({
     >
       {failed ? (
         <div className="cbz-page__error" role="alert">
-          <span>Sayfa yüklenemedi.</span>
+          <span>{t("Sayfa yüklenemedi.")}</span>
           <button
             type="button"
             onClick={() => {
@@ -84,13 +86,13 @@ function CbzPageView({
               setAttempt((current) => current + 1);
             }}
           >
-            Tekrar dene
+            {t("Tekrar dene")}
           </button>
         </div>
       ) : (
         <img
           src={source}
-          alt={`${bookTitle} — Sayfa ${pageNumber}`}
+          alt={t("{0} — Sayfa {1}", [bookTitle, pageNumber])}
           width={width}
           loading={lazy ? 'lazy' : 'eager'}
           decoding="async"
@@ -220,12 +222,12 @@ export function CbzReader({
       `.cbz-page[data-page-number="${page}"] img`,
     );
     if (!image) {
-      notify('Bu sayfanın görüntüsü henüz hazır değil.', 'info');
+      notify(t("Bu sayfanın görüntüsü henüz hazır değil."), 'info');
       return;
     }
     const snapshot = snapshotImage(image);
     if (!snapshot) {
-      notify('Sayfa yüklenene kadar bekle.', 'info');
+      notify(t("Sayfa yüklenene kadar bekle."), 'info');
       return;
     }
     setVisualQuoteSource(snapshot);
@@ -503,7 +505,7 @@ export function CbzReader({
             className="pdf-side pdf-side--prev"
             onClick={goPrev}
             disabled={!canPrev}
-            aria-label="Önceki sayfa"
+            aria-label={t("Önceki sayfa")}
           >
             <ChevronLeft size={26} aria-hidden="true" />
           </button>
@@ -512,18 +514,18 @@ export function CbzReader({
             className="pdf-side pdf-side--next"
             onClick={goNext}
             disabled={!canNext}
-            aria-label="Sonraki sayfa"
+            aria-label={t("Sonraki sayfa")}
           >
             <ChevronRight size={26} aria-hidden="true" />
           </button>
 
-          <div className="pdf-controls" role="group" aria-label="Sayfa ve yakınlaştırma">
+          <div className="pdf-controls" role="group" aria-label={t("Sayfa ve yakınlaştırma")}>
             <button
               type="button"
               className="pdf-control"
               onClick={goPrev}
               disabled={!canPrev}
-              aria-label="Önceki sayfa"
+              aria-label={t("Önceki sayfa")}
             >
               <ChevronLeft size={20} aria-hidden="true" />
             </button>
@@ -531,9 +533,7 @@ export function CbzReader({
             {viewMode === 'spread' ? (
               <span
                 className="pdf-page-range"
-                aria-label={`Sayfalar ${spreadStart}${
-                  spreadEnd > spreadStart ? `–${spreadEnd}` : ''
-                }, toplam ${totalPages}`}
+                aria-label={t("Sayfalar {0}{1}, toplam {2}", [spreadStart, spreadEnd > spreadStart ? `–${spreadEnd}` : '', totalPages])}
               >
                 <strong>
                   {spreadStart}
@@ -543,7 +543,7 @@ export function CbzReader({
               </span>
             ) : (
               <label className="pdf-page-input">
-                <span className="sr-only">Sayfa numarası</span>
+                <span className="sr-only">{t("Sayfa numarası")}</span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -563,7 +563,7 @@ export function CbzReader({
                       event.currentTarget.blur();
                     }
                   }}
-                  aria-label={`Sayfa numarası, toplam ${totalPages}`}
+                  aria-label={t("Sayfa numarası, toplam {0}", [totalPages])}
                 />
                 <span>/ {totalPages}</span>
               </label>
@@ -574,7 +574,7 @@ export function CbzReader({
               className="pdf-control"
               onClick={goNext}
               disabled={!canNext}
-              aria-label="Sonraki sayfa"
+              aria-label={t("Sonraki sayfa")}
             >
               <ChevronRight size={20} aria-hidden="true" />
             </button>
@@ -586,8 +586,8 @@ export function CbzReader({
               className="pdf-control"
               onClick={() => setZoom((current) => clampZoom(current - ZOOM_STEP))}
               disabled={zoom <= MIN_ZOOM}
-              aria-label="Uzaklaştır"
-              title="Uzaklaştır (−)"
+              aria-label={t("Uzaklaştır")}
+              title={t("Uzaklaştır (−)")}
             >
               <ZoomOut size={19} aria-hidden="true" />
             </button>
@@ -595,8 +595,8 @@ export function CbzReader({
               type="button"
               className="pdf-control pdf-zoom"
               onClick={() => setZoom(1)}
-              aria-label="Genişliğe sığdır"
-              title="Genişliğe sığdır (0)"
+              aria-label={t("Genişliğe sığdır")}
+              title={t("Genişliğe sığdır (0)")}
             >
               %{Math.round(zoom * 100)}
             </button>
@@ -605,8 +605,8 @@ export function CbzReader({
               className="pdf-control"
               onClick={() => setZoom((current) => clampZoom(current + ZOOM_STEP))}
               disabled={zoom >= MAX_ZOOM}
-              aria-label="Yakınlaştır"
-              title="Yakınlaştır (+)"
+              aria-label={t("Yakınlaştır")}
+              title={t("Yakınlaştır (+)")}
             >
               <ZoomIn size={19} aria-hidden="true" />
             </button>
@@ -620,8 +620,8 @@ export function CbzReader({
               type="button"
               className="pdf-control pdf-fullscreen-control"
               onClick={() => void toggleFullscreen()}
-              aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
-              title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+              aria-label={isFullscreen ? t("Tam ekrandan çık") : t("Tam ekran")}
+              title={isFullscreen ? t("Tam ekrandan çık") : t("Tam ekran")}
             >
               {isFullscreen ? (
                 <Minimize2 size={18} aria-hidden="true" />

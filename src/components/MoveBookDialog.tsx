@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import type { Library } from '../../shared/types';
+import { t } from '../lib/i18n';
+import { displayLibraryName } from '../lib/libraryRoutes';
+
 
 interface MoveBookDialogProps {
   open: boolean;
@@ -61,9 +64,9 @@ export function MoveBookDialog({
           if (destination) onMove(destination);
         }}
       >
-        <h2 id="move-dialog-title">“{bookTitle}” nereye taşınsın?</h2>
+        <h2 id="move-dialog-title">“{bookTitle}{t("” nereye taşınsın?")}</h2>
 
-        <div className="move-options" role="radiogroup" aria-label="Hedef kütüphane">
+        <div className="move-options" role="radiogroup" aria-label={t("Hedef kütüphane")}>
           {destinations.map((library) => (
             <label
               key={library.id}
@@ -76,7 +79,7 @@ export function MoveBookDialog({
                 checked={destination === library.id}
                 onChange={() => setDestination(library.id)}
               />
-              <span>{library.name}</span>
+              <span>{displayLibraryName(library.name)}</span>
             </label>
           ))}
         </div>
@@ -89,11 +92,11 @@ export function MoveBookDialog({
 
         <div className="modal__actions">
           <button type="button" className="btn btn--soft" onClick={onCancel} disabled={busy}>
-            Vazgeç
+            {t("Vazgeç")}
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy || !destination}>
             {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            Taşı
+            {t("Taşı")}
           </button>
         </div>
       </form>

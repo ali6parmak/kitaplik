@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
+import { t } from '../lib/i18n';
+
 
 type ToastTone = 'success' | 'error' | 'info';
 
@@ -80,7 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 className="toast__close"
                 onClick={() => dismiss(toast.id)}
-                aria-label="Bildirimi kapat"
+                aria-label={t("Bildirimi kapat")}
               >
                 <X size={15} />
               </button>

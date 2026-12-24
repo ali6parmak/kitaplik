@@ -8,6 +8,8 @@ import {
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { t } from '../lib/i18n';
+
 
 /**
  * Minimal, print-only rendering of a written book. The server opens this route
@@ -18,12 +20,12 @@ export default function PrintPage() {
   const [book, setBook] = useState<BookDetail | null>(null);
   const [error, setError] = useState('');
 
-  useDocumentTitle(book?.title ?? 'Baskı');
+  useDocumentTitle(book?.title ?? t("Baskı"));
 
   useEffect(() => {
     let active = true;
     if (!id) {
-      setError('Kitap bulunamadı.');
+      setError(t("Kitap bulunamadı."));
       return;
     }
 
@@ -32,7 +34,7 @@ export default function PrintPage() {
       .then((data) => {
         if (!active) return;
         if (data.format !== 'written') {
-          setError('Yalnızca yazılmış kitaplar dışa aktarılabilir.');
+          setError(t("Yalnızca yazılmış kitaplar dışa aktarılabilir."));
           return;
         }
         setBook(data);
@@ -53,7 +55,7 @@ export default function PrintPage() {
   }
 
   if (!book) {
-    return <div className="print-document print-document--message">Hazırlanıyor…</div>;
+    return <div className="print-document print-document--message">{t("Hazırlanıyor…")}</div>;
   }
 
   return (

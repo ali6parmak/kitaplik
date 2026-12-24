@@ -8,6 +8,8 @@ import {
   X,
 } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { t } from '../lib/i18n';
+
 
 interface PdfStudyPanelProps {
   pdfDocument: PDFDocumentProxy | null;
@@ -79,7 +81,7 @@ async function buildOutline(
         ? await buildOutline(pdfDocument, item.items, depth + 1)
         : [];
     nodes.push({
-      title: (item.title ?? '').replace(/\s+/g, ' ').trim() || 'Başlıksız bölüm',
+      title: (item.title ?? '').replace(/\s+/g, ' ').trim() || t("Başlıksız bölüm"),
       page,
       children,
     });
@@ -105,7 +107,7 @@ function OutlineList({
               type="button"
               className="outline-link"
               onClick={() => onJump(node.page!)}
-              title={`Sayfa ${node.page}'e git`}
+              title={t("Sayfa {0}'e git", [node.page])}
             >
               <ChevronRight size={13} aria-hidden="true" />
               <span>{node.title}</span>
@@ -190,34 +192,34 @@ export function PdfStudyPanel({
     <aside
       id="reader-study-panel"
       className="notes-panel study-panel"
-      aria-label="İçindekiler ve yer imleri"
+      aria-label={t("İçindekiler ve yer imleri")}
     >
       <header className="notes-panel__header">
         <div>
           <span className="notes-panel__eyebrow">PDF</span>
-          <h2>Çalışma araçları</h2>
+          <h2>{t("Çalışma araçları")}</h2>
           <p className="notes-panel__summary">
             {pdfDocument
-              ? `Sayfa ${currentPage} / ${pdfDocument.numPages}`
-              : 'Belge hazırlanıyor…'}
+              ? t("Sayfa {0} / {1}", [currentPage, pdfDocument.numPages])
+              : t("Belge hazırlanıyor…")}
           </p>
         </div>
         <button
           type="button"
           className="notes-panel__close"
           onClick={onClose}
-          aria-label="Çalışma araçlarını kapat"
-          title="Kapat"
+          aria-label={t("Çalışma araçlarını kapat")}
+          title={t("Kapat")}
         >
           <X size={19} aria-hidden="true" />
         </button>
       </header>
 
-      <div className="study-tabs" role="tablist" aria-label="Çalışma araçları">
+      <div className="study-tabs" role="tablist" aria-label={t("Çalışma araçları")}>
         {(
           [
-            ['outline', 'İçindekiler', List],
-            ['bookmarks', 'Yer imleri', Bookmark],
+            ['outline', t("İçindekiler"), List],
+            ['bookmarks', t("Yer imleri"), Bookmark],
           ] as const
         ).map(([value, label, Icon]) => (
           <button
@@ -245,16 +247,16 @@ export function PdfStudyPanel({
             {outline === null ? (
               <p className="study-panel__status" role="status">
                 <LoaderCircle size={16} className="spin" aria-hidden="true" />
-                İçindekiler okunuyor…
+                {t("İçindekiler okunuyor…")}
               </p>
             ) : outline.length === 0 ? (
               <div className="study-panel__empty">
                 <List size={28} aria-hidden="true" />
-                <h3>Bu PDF’te içindekiler yok</h3>
+                <h3>{t("Bu PDF’te içindekiler yok")}</h3>
                 <p>
                   {outlineError
-                    ? 'İçindekiler okunamadı.'
-                    : 'Belge içinde bir içindekiler ağacı bulunamadı. PDF içinde aramak için üstteki arama düğmesini kullan.'}
+                    ? t("İçindekiler okunamadı.")
+                    : t("Belge içinde bir içindekiler ağacı bulunamadı. PDF içinde aramak için üstteki arama düğmesini kullan.")}
                 </p>
               </div>
             ) : (
@@ -276,15 +278,15 @@ export function PdfStudyPanel({
                 <BookmarkPlus size={16} aria-hidden="true" />
               )}
               {currentBookmarked
-                ? `Sayfa ${currentPage} yer imini kaldır`
-                : `Sayfa ${currentPage} için yer imi ekle`}
+                ? t("Sayfa {0} yer imini kaldır", [currentPage])
+                : t("Sayfa {0} için yer imi ekle", [currentPage])}
             </button>
 
             {sortedBookmarks.length === 0 ? (
               <div className="study-panel__empty study-panel__empty--compact">
                 <Bookmark size={26} aria-hidden="true" />
-                <h3>Henüz yer imi yok</h3>
-                <p>Önemli sayfalara hızlı dönmek için buradan yer imi ekle.</p>
+                <h3>{t("Henüz yer imi yok")}</h3>
+                <p>{t("Önemli sayfalara hızlı dönmek için buradan yer imi ekle.")}</p>
               </div>
             ) : (
               <ul className="bookmark-list">
@@ -294,20 +296,20 @@ export function PdfStudyPanel({
                       type="button"
                       className="bookmark-item__jump"
                       onClick={() => jump(page)}
-                      title={`Sayfa ${page}'e git`}
+                      title={t("Sayfa {0}'e git", [page])}
                     >
                       <Bookmark size={14} fill="currentColor" aria-hidden="true" />
                       <span>
-                        <strong>Sayfa {page}</strong>
-                        {pageLabels[page - 1] && <small>Etiket: {pageLabel(page)}</small>}
+                        <strong>{t("Sayfa")} {page}</strong>
+                        {pageLabels[page - 1] && <small>{t("Etiket:")} {pageLabel(page)}</small>}
                       </span>
                     </button>
                     <button
                       type="button"
                       className="bookmark-item__remove"
                       onClick={() => onToggleBookmark(page)}
-                      aria-label={`Sayfa ${page} yer imini kaldır`}
-                      title="Yer imini kaldır"
+                      aria-label={t("Sayfa {0} yer imini kaldır", [page])}
+                      title={t("Yer imini kaldır")}
                     >
                       <X size={15} aria-hidden="true" />
                     </button>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Search, X } from 'lucide-react';
 import { useDismiss } from '../hooks/useDismiss';
+import { t } from '../lib/i18n';
+
 
 export interface ReaderSearchHit {
   id: string;
@@ -29,7 +31,7 @@ interface ReaderSearchBoxProps<T extends ReaderSearchHit> {
 export function ReaderSearchBox<T extends ReaderSearchHit>({
   disabled,
   placeholder,
-  openLabel = 'İçerikte ara',
+  openLabel = t("İçerikte ara"),
   progressLabel,
   onOpen,
   run,
@@ -119,7 +121,7 @@ export function ReaderSearchBox<T extends ReaderSearchHit>({
       if (runRef.current === runId) {
         setSearching(false);
         setSearchDone(true);
-        setSearchError('Arama yapılamadı.');
+        setSearchError(t("Arama yapılamadı."));
       }
     }
   };
@@ -161,7 +163,7 @@ export function ReaderSearchBox<T extends ReaderSearchHit>({
             className="pdf-search__input"
             value={query}
             onChange={(event) => handleQueryChange(event.target.value)}
-            placeholder={disabled ? 'İçerik hazırlanıyor…' : placeholder}
+            placeholder={disabled ? t("İçerik hazırlanıyor…") : placeholder}
             aria-label={openLabel}
             autoComplete="off"
             spellCheck={false}
@@ -175,8 +177,8 @@ export function ReaderSearchBox<T extends ReaderSearchHit>({
             type="button"
             className="pdf-search__close"
             onClick={closeSearch}
-            aria-label="Aramayı kapat"
-            title="Kapat"
+            aria-label={t("Aramayı kapat")}
+            title={t("Kapat")}
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -184,7 +186,7 @@ export function ReaderSearchBox<T extends ReaderSearchHit>({
       )}
 
       {showPanel && (
-        <div className="pdf-search__panel" role="region" aria-label="Arama sonuçları">
+        <div className="pdf-search__panel" role="region" aria-label={t("Arama sonuçları")}>
           {searchError && (
             <p className="field-error" role="alert">
               {searchError}
@@ -196,15 +198,15 @@ export function ReaderSearchBox<T extends ReaderSearchHit>({
               <LoaderCircle size={14} className="spin" aria-hidden="true" />
               {progressLabel
                 ? progressLabel(progress.scanned, progress.total)
-                : `${progress.scanned} / ${progress.total} taranıyor…`}
+                : t("{0} / {1} taranıyor…", [progress.scanned, progress.total])}
             </p>
           )}
 
           {!searching && searchDone && results.length === 0 && !searchError && (
             <div className="pdf-search__empty">
               <Search size={24} aria-hidden="true" />
-              <h3>Sonuç bulunamadı</h3>
-              <p>“{query.trim()}” için eşleşen bir metin yok.</p>
+              <h3>{t("Sonuç bulunamadı")}</h3>
+              <p>“{query.trim()}{t("” için eşleşen bir metin yok.")}</p>
             </div>
           )}
 
@@ -212,10 +214,10 @@ export function ReaderSearchBox<T extends ReaderSearchHit>({
             <>
               <p className="study-results__meta" aria-live="polite">
                 {searching
-                  ? `${results.length} sonuç bulundu, taranıyor…`
+                  ? t("{0} sonuç bulundu, taranıyor…", [results.length])
                   : results.length >= 80
-                    ? 'İlk 80 sonuç gösteriliyor'
-                    : `${results.length} sonuç`}
+                    ? t("İlk 80 sonuç gösteriliyor")
+                    : t("{0} sonuç", [results.length])}
               </p>
               <ul className="study-results">
                 {results.map((result) => (
@@ -224,7 +226,7 @@ export function ReaderSearchBox<T extends ReaderSearchHit>({
                       type="button"
                       className="study-result"
                       onClick={() => jump(result)}
-                      title={`${result.locationLabel} konumuna git`}
+                      title={t("{0} konumuna git", [result.locationLabel])}
                     >
                       <span className="study-result__page">{result.locationLabel}</span>
                       <span className="study-result__snippet">

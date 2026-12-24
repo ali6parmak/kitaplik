@@ -1,4 +1,6 @@
 import { Bookmark, BookmarkPlus, X } from 'lucide-react';
+import { t } from '../lib/i18n';
+
 
 interface PageBookmarksPanelProps {
   bookmarks: number[];
@@ -24,22 +26,22 @@ export function PageBookmarksPanel({
     <aside
       id="reader-study-panel"
       className="notes-panel study-panel"
-      aria-label="Yer imleri"
+      aria-label={t("Yer imleri")}
     >
       <header className="notes-panel__header">
         <div>
           <span className="notes-panel__eyebrow">CBZ</span>
-          <h2>Yer imleri</h2>
+          <h2>{t("Yer imleri")}</h2>
           <p className="notes-panel__summary">
-            Sayfa {currentPage} / {totalPages}
+            {t("Sayfa")} {currentPage} / {totalPages}
           </p>
         </div>
         <button
           type="button"
           className="notes-panel__close"
           onClick={onClose}
-          aria-label="Yer imlerini kapat"
-          title="Kapat"
+          aria-label={t("Yer imlerini kapat")}
+          title={t("Kapat")}
         >
           <X size={19} aria-hidden="true" />
         </button>
@@ -57,15 +59,15 @@ export function PageBookmarksPanel({
             <BookmarkPlus size={16} aria-hidden="true" />
           )}
           {currentBookmarked
-            ? `Sayfa ${currentPage} yer imini kaldır`
-            : `Sayfa ${currentPage} için yer imi ekle`}
+            ? t("Sayfa {0} yer imini kaldır", [currentPage])
+            : t("Sayfa {0} için yer imi ekle", [currentPage])}
         </button>
 
         {sorted.length === 0 ? (
           <div className="study-panel__empty study-panel__empty--compact">
             <Bookmark size={26} aria-hidden="true" />
-            <h3>Henüz yer imi yok</h3>
-            <p>Önemli sayfalara hızlı dönmek için buradan yer imi ekle.</p>
+            <h3>{t("Henüz yer imi yok")}</h3>
+            <p>{t("Önemli sayfalara hızlı dönmek için buradan yer imi ekle.")}</p>
           </div>
         ) : (
           <ul className="bookmark-list">
@@ -75,19 +77,19 @@ export function PageBookmarksPanel({
                   type="button"
                   className="bookmark-item__jump"
                   onClick={() => onJump(page)}
-                  title={`Sayfa ${page}'e git`}
+                  title={t("Sayfa {0}'e git", [page])}
                 >
                   <Bookmark size={14} fill="currentColor" aria-hidden="true" />
                   <span>
-                    <strong>Sayfa {page}</strong>
+                    <strong>{t("Sayfa")} {page}</strong>
                   </span>
                 </button>
                 <button
                   type="button"
                   className="bookmark-item__remove"
                   onClick={() => onToggleBookmark(page)}
-                  aria-label={`Sayfa ${page} yer imini kaldır`}
-                  title="Yer imini kaldır"
+                  aria-label={t("Sayfa {0} yer imini kaldır", [page])}
+                  title={t("Yer imini kaldır")}
                 >
                   <X size={15} aria-hidden="true" />
                 </button>

@@ -69,6 +69,8 @@ import type {
   ReaderTypographySettings,
 } from '../../shared/readerAppearance';
 import { useToast } from '../hooks/useToast';
+import { t } from '../lib/i18n';
+
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -129,11 +131,11 @@ export default function ReaderPage() {
   const docProgressTimerRef = useRef<number | null>(null);
   const deepLinkHandledRef = useRef<string | null>(null);
 
-  useDocumentTitle(book ? `${book.title} — Kitaplık` : 'Kitap — Kitaplık');
+  useDocumentTitle(book ? `${book.title} — Kitaplık` : t("Kitap — Kitaplık"));
 
   const loadBook = useCallback(async () => {
     if (!id) {
-      setError('Kitap bulunamadı.');
+      setError(t("Kitap bulunamadı."));
       setStatus('error');
       return;
     }
@@ -156,7 +158,7 @@ export default function ReaderPage() {
           loadedDocument = await api.getDocument(id);
         } catch (documentError) {
           throw new Error(
-            `Belge içeriği yüklenemedi: ${errorMessage(documentError)}`,
+            t("Belge içeriği yüklenemedi: {0}", [errorMessage(documentError)]),
           );
         }
       }
@@ -234,7 +236,7 @@ export default function ReaderPage() {
   const handleOpenVisualQuote = useCallback(() => {
     closePanels();
     if (!visualQuoteRef.current) {
-      notify('Sayfa hazır olduğunda tekrar dene.', 'info');
+      notify(t("Sayfa hazır olduğunda tekrar dene."), 'info');
       return;
     }
     visualQuoteRef.current();
@@ -260,7 +262,7 @@ export default function ReaderPage() {
 
   const createAnnotation = useCallback(
     async (input: AnnotationInput | DocumentAnnotationInput): Promise<BookAnnotation> => {
-      if (!id) throw new Error('Kitap bulunamadı.');
+      if (!id) throw new Error(t("Kitap bulunamadı."));
       const created = await api.createAnnotation(id, input);
       setAnnotations((current) => [...current, created]);
       return created;
@@ -272,7 +274,7 @@ export default function ReaderPage() {
     async (input: AnnotationInput): Promise<PdfAnnotation> => {
       const created = await createAnnotation(input);
       if (!isPdfAnnotation(created)) {
-        throw new Error('Beklenmeyen PDF kaydı.');
+        throw new Error(t("Beklenmeyen PDF kaydı."));
       }
       return created;
     },
@@ -281,7 +283,7 @@ export default function ReaderPage() {
 
   const updateAnnotation = useCallback(
     async (annotationId: string, patch: AnnotationPatch): Promise<BookAnnotation> => {
-      if (!id) throw new Error('Kitap bulunamadı.');
+      if (!id) throw new Error(t("Kitap bulunamadı."));
       const updated = await api.updateAnnotation(id, annotationId, patch);
       setAnnotations((current) =>
         current.map((annotation) => (annotation.id === updated.id ? updated : annotation)),
@@ -293,7 +295,7 @@ export default function ReaderPage() {
 
   const deleteAnnotation = useCallback(
     async (annotationId: string): Promise<void> => {
-      if (!id) throw new Error('Kitap bulunamadı.');
+      if (!id) throw new Error(t("Kitap bulunamadı."));
       await api.deleteAnnotation(id, annotationId);
       setAnnotations((current) =>
         current.filter((annotation) => annotation.id !== annotationId),
@@ -459,7 +461,7 @@ export default function ReaderPage() {
       try {
         await api.updateBook(id, { bookmarks: next });
         notify(
-          exists ? 'Yer imi kaldırıldı.' : `Sayfa ${page} yer imlerine eklendi.`,
+          exists ? t("Yer imi kaldırıldı.") : t("Sayfa {0} yer imlerine eklendi.", [page]),
           exists ? 'info' : 'success',
         );
       } catch (bookmarkError) {
@@ -497,7 +499,7 @@ export default function ReaderPage() {
       id: crypto.randomUUID(),
       chapter: docLocation.chapter,
       offset: docLocation.offset,
-      label: docLocation.label || `Bölüm ${docLocation.chapter + 1}`,
+      label: docLocation.label || t("Bölüm {0}", [docLocation.chapter + 1]),
       createdAt: new Date().toISOString(),
     };
     const next = [...previous, bookmark].sort(
@@ -506,7 +508,7 @@ export default function ReaderPage() {
     setDocumentBookmarks(next);
     try {
       await api.updateBook(id, { documentBookmarks: next });
-      notify('Yer imi eklendi.', 'success');
+      notify(t("Yer imi eklendi."), 'success');
     } catch (bookmarkError) {
       setDocumentBookmarks(previous);
       notify(errorMessage(bookmarkError), 'error');
@@ -522,7 +524,7 @@ export default function ReaderPage() {
       setDocumentBookmarks(next);
       try {
         await api.updateBook(id, { documentBookmarks: next });
-        notify('Yer imi kaldırıldı.', 'info');
+        notify(t("Yer imi kaldırıldı."), 'info');
       } catch (bookmarkError) {
         setDocumentBookmarks(previous);
         notify(errorMessage(bookmarkError), 'error');
@@ -536,8 +538,8 @@ export default function ReaderPage() {
       <div className="reader reader--message">
         <div className="reader-message" role="status" aria-live="polite">
           <LoaderCircle size={30} className="spin" aria-hidden="true" />
-          <h1>Kitap açılıyor…</h1>
-          <p>İçerik senin için hazırlanıyor.</p>
+          <h1>{t("Kitap açılıyor…")}</h1>
+          <p>{t("İçerik senin için hazırlanıyor.")}</p>
         </div>
       </div>
     );
@@ -550,11 +552,11 @@ export default function ReaderPage() {
           <span className="reader-message__icon">
             <CircleAlert size={28} aria-hidden="true" />
           </span>
-          <h1>Bu kitap açılamadı</h1>
-          <p>{error || 'Kitap bulunamadı.'}</p>
+          <h1>{t("Bu kitap açılamadı")}</h1>
+          <p>{error || t("Kitap bulunamadı.")}</p>
           <Link to="/" className="reader-btn">
             <ArrowLeft size={16} aria-hidden="true" />
-            Kitaplığa dön
+            {t("Kitaplığa dön")}
           </Link>
         </div>
       </div>
@@ -602,11 +604,11 @@ export default function ReaderPage() {
               type="button"
               className="reader-notes-btn reader-visual-quote-btn"
               onClick={handleOpenVisualQuote}
-              aria-label="Görsel alıntı için bölge seç"
-              title="Görsel alıntı"
+              aria-label={t("Görsel alıntı için bölge seç")}
+              title={t("Görsel alıntı")}
             >
               <Crop size={15} aria-hidden="true" />
-              <span className="reader-notes-btn__label">Görsel alıntı</span>
+              <span className="reader-notes-btn__label">{t("Görsel alıntı")}</span>
             </button>
           )}
           <ThemePicker variant="reader" />
@@ -626,11 +628,11 @@ export default function ReaderPage() {
             <Link
               to={`/edit/${book.id}`}
               className="reader-notes-btn reader-edit-btn"
-              aria-label="Belgeyi düzenle"
-              title="Belgeyi düzenle"
+              aria-label={t("Belgeyi düzenle")}
+              title={t("Belgeyi düzenle")}
             >
               <Pencil size={15} aria-hidden="true" />
-              <span className="reader-notes-btn__label">Düzenle</span>
+              <span className="reader-notes-btn__label">{t("Düzenle")}</span>
             </Link>
           )}
 
@@ -648,15 +650,15 @@ export default function ReaderPage() {
                   })
                 }
                 aria-pressed={typographySettings.bionicReading}
-                aria-label="Bionic okumayı aç veya kapat"
-                title="Bionic okuma"
+                aria-label={t("Bionic okumayı aç veya kapat")}
+                title={t("Bionic okuma")}
               >
                 <Bold size={15} aria-hidden="true" />
                 <span className="reader-notes-btn__label">Bionic</span>
               </button>
               <Link to={`/write/${book.id}`} className="reader-btn reader-btn--accent">
                 <Pencil size={15} aria-hidden="true" />
-                Düzenle
+                {t("Düzenle")}
               </Link>
             </>
           )}
@@ -679,13 +681,13 @@ export default function ReaderPage() {
                 aria-controls="reader-study-panel"
                 aria-label={
                   studyOpen
-                    ? 'İçindekiler ve yer imlerini kapat'
-                    : 'İçindekiler ve yer imlerini aç'
+                    ? t("İçindekiler ve yer imlerini kapat")
+                    : t("İçindekiler ve yer imlerini aç")
                 }
-                title="İçindekiler ve yer imleri"
+                title={t("İçindekiler ve yer imleri")}
               >
                 <List size={15} aria-hidden="true" />
-                <span className="reader-notes-btn__label">Araçlar</span>
+                <span className="reader-notes-btn__label">{t("Araçlar")}</span>
               </button>
               <button
                 type="button"
@@ -698,12 +700,12 @@ export default function ReaderPage() {
                 aria-expanded={notesOpen}
                 aria-controls="reader-notes-panel"
                 aria-label={`${
-                  notesOpen ? 'Notlar panelini kapat' : 'Notlar ve vurguları aç'
-                }${annotations.length > 0 ? `, ${annotations.length} kayıt` : ''}`}
-                title="Notlar ve vurgular"
+                  notesOpen ? t("Notlar panelini kapat") : t("Notlar ve vurguları aç")
+                }${annotations.length > 0 ? t(", {0} kayıt", [annotations.length]) : ''}`}
+                title={t("Notlar ve vurgular")}
               >
                 <StickyNote size={15} aria-hidden="true" />
-                <span className="reader-notes-btn__label">Notlar</span>
+                <span className="reader-notes-btn__label">{t("Notlar")}</span>
                 {annotations.length > 0 && (
                   <span className="reader-notes-btn__count">{annotations.length}</span>
                 )}
@@ -722,12 +724,12 @@ export default function ReaderPage() {
               aria-expanded={studyOpen}
               aria-controls="reader-study-panel"
               aria-label={
-                studyOpen ? 'Yer imlerini kapat' : 'Yer imlerini aç'
+                studyOpen ? t("Yer imlerini kapat") : t("Yer imlerini aç")
               }
-              title="Yer imleri"
+              title={t("Yer imleri")}
             >
               <Bookmark size={15} aria-hidden="true" />
-              <span className="reader-notes-btn__label">Yer imleri</span>
+              <span className="reader-notes-btn__label">{t("Yer imleri")}</span>
               {bookmarks.length > 0 && (
                 <span className="reader-notes-btn__count">{bookmarks.length}</span>
               )}
@@ -786,7 +788,7 @@ export default function ReaderPage() {
             fallback={
               <div className="reflow-reader reflow-reader--loading" role="status">
                 <LoaderCircle size={26} className="spin" aria-hidden="true" />
-                <span>Belge hazırlanıyor…</span>
+                <span>{t("Belge hazırlanıyor…")}</span>
               </div>
             }
           >
@@ -840,7 +842,7 @@ export default function ReaderPage() {
             fallback={
               <div className="cbz-reader cbz-reader--loading" role="status">
                 <LoaderCircle size={26} className="spin" aria-hidden="true" />
-                <span>Sayfalar hazırlanıyor…</span>
+                <span>{t("Sayfalar hazırlanıyor…")}</span>
               </div>
             }
           >
@@ -874,7 +876,7 @@ export default function ReaderPage() {
               aria-live="polite"
             >
               <LoaderCircle size={28} className="spin" aria-hidden="true" />
-              <span>Sayfalar hazırlanıyor…</span>
+              <span>{t("Sayfalar hazırlanıyor…")}</span>
             </div>
           }
         >

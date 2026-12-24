@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import type { DocumentBookmark, DocumentTocItem } from '../../shared/types';
 import type { DocLocation } from './ReflowableReader';
+import { t } from '../lib/i18n';
+
 
 interface DocumentStudyPanelProps {
   formatLabel: string;
@@ -81,14 +83,14 @@ export function DocumentStudyPanel({
     <aside
       id="reader-study-panel"
       className="notes-panel study-panel"
-      aria-label="İçindekiler ve yer imleri"
+      aria-label={t("İçindekiler ve yer imleri")}
     >
       <header className="notes-panel__header">
         <div>
           <span className="notes-panel__eyebrow">{formatLabel}</span>
-          <h2>Çalışma araçları</h2>
+          <h2>{t("Çalışma araçları")}</h2>
           <p className="notes-panel__summary">
-            {chapterCount} bölüm
+            {chapterCount} {t("bölüm")}
             {currentLocation ? ` · ${currentLocation.label}` : ''}
           </p>
         </div>
@@ -96,14 +98,14 @@ export function DocumentStudyPanel({
           type="button"
           className="notes-panel__close"
           onClick={onClose}
-          aria-label="Çalışma araçlarını kapat"
-          title="Kapat"
+          aria-label={t("Çalışma araçlarını kapat")}
+          title={t("Kapat")}
         >
           <X size={19} aria-hidden="true" />
         </button>
       </header>
 
-      <div className="study-tabs" role="tablist" aria-label="Çalışma araçları">
+      <div className="study-tabs" role="tablist" aria-label={t("Çalışma araçları")}>
         <button
           type="button"
           role="tab"
@@ -114,7 +116,7 @@ export function DocumentStudyPanel({
           onClick={() => setTab('outline')}
         >
           <List size={14} aria-hidden="true" />
-          İçindekiler
+          {t("İçindekiler")}
         </button>
         <button
           type="button"
@@ -126,7 +128,7 @@ export function DocumentStudyPanel({
           onClick={() => setTab('bookmarks')}
         >
           <Bookmark size={14} aria-hidden="true" />
-          Yer imleri
+          {t("Yer imleri")}
           {sortedBookmarks.length > 0 && (
             <span className="study-tab__count">{sortedBookmarks.length}</span>
           )}
@@ -143,8 +145,8 @@ export function DocumentStudyPanel({
             {toc.length === 0 ? (
               <div className="study-panel__empty">
                 <List size={28} aria-hidden="true" />
-                <h3>İçindekiler yok</h3>
-                <p>Bu belgede bölüm başlıklarından oluşan bir içindekiler bulunamadı.</p>
+                <h3>{t("İçindekiler yok")}</h3>
+                <p>{t("Bu belgede bölüm başlıklarından oluşan bir içindekiler bulunamadı.")}</p>
               </div>
             ) : (
               <TocList nodes={toc} onJump={onJumpToc} />
@@ -173,15 +175,15 @@ export function DocumentStudyPanel({
                 <BookmarkPlus size={16} aria-hidden="true" />
               )}
               {activeBookmark
-                ? 'Bu konumdaki yer imini kaldır'
-                : 'Bu konuma yer imi ekle'}
+                ? t("Bu konumdaki yer imini kaldır")
+                : t("Bu konuma yer imi ekle")}
             </button>
 
             {sortedBookmarks.length === 0 ? (
               <div className="study-panel__empty study-panel__empty--compact">
                 <Bookmark size={26} aria-hidden="true" />
-                <h3>Henüz yer imi yok</h3>
-                <p>Okumaya kaldığın önemli yerleri buradan işaretleyebilirsin.</p>
+                <h3>{t("Henüz yer imi yok")}</h3>
+                <p>{t("Okumaya kaldığın önemli yerleri buradan işaretleyebilirsin.")}</p>
               </div>
             ) : (
               <ul className="bookmark-list">
@@ -191,20 +193,20 @@ export function DocumentStudyPanel({
                       type="button"
                       className="bookmark-item__jump"
                       onClick={() => onJumpBookmark(bookmark)}
-                      title="Bu konuma git"
+                      title={t("Bu konuma git")}
                     >
                       <Bookmark size={14} fill="currentColor" aria-hidden="true" />
                       <span>
                         <strong>{bookmark.label}</strong>
-                        <small>Bölüm {bookmark.chapter + 1}</small>
+                        <small>{t("Bölüm")} {bookmark.chapter + 1}</small>
                       </span>
                     </button>
                     <button
                       type="button"
                       className="bookmark-item__remove"
                       onClick={() => onRemoveBookmark(bookmark.id)}
-                      aria-label={`${bookmark.label} yer imini kaldır`}
-                      title="Yer imini kaldır"
+                      aria-label={t("{0} yer imini kaldır", [bookmark.label])}
+                      title={t("Yer imini kaldır")}
                     >
                       <X size={15} aria-hidden="true" />
                     </button>

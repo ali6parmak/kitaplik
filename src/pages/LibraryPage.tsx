@@ -35,6 +35,7 @@ import { api, errorMessage, uploadFiles } from '../lib/api';
 import { foldForSearch, formatNumber } from '../lib/format';
 import { generatePdfCover } from '../lib/pdf';
 import {
+  displayLibraryName,
   libraryHref,
   loadRememberedActiveLibrary,
   rememberActiveLibrary,
@@ -56,6 +57,8 @@ import {
   GlobalSearchDialog,
   type GlobalSearchTarget,
 } from '../components/GlobalSearchDialog';
+import { t, translateRuntimeMessage } from '../lib/i18n';
+
 
 type Filter = 'all' | 'books' | 'documents' | 'written' | 'favorites';
 type SortKey = 'recent' | 'title' | 'author' | 'progress';
@@ -193,11 +196,13 @@ export default function LibraryPage() {
   }, [libraries, requestedLibraryId]);
 
   const activeLibraryId = activeLibrary?.id ?? null;
-  const activeLibraryName = activeLibrary?.name ?? '';
+  const activeLibraryName = activeLibrary ? displayLibraryName(activeLibrary.name) : '';
   const writeLink = writeHref(activeLibraryId);
 
   useDocumentTitle(
-    activeLibrary ? `${activeLibrary.name} — Kitaplık` : 'Kitaplık — Kişisel kütüphanen',
+    activeLibrary
+      ? `${displayLibraryName(activeLibrary.name)} — Kitaplık`
+      : t("Kitaplık — Kişisel kütüphanen"),
   );
 
   // Keep the URL canonical (?library=<id>) and remember the last used library.
@@ -252,11 +257,11 @@ export default function LibraryPage() {
   const handleFiles = useCallback(
     async (incoming: File[] | FileList) => {
       if (uploading) {
-        notify('Önce devam eden yüklemenin bitmesini bekle.', 'info');
+        notify(t("Önce devam eden yüklemenin bitmesini bekle."), 'info');
         return;
       }
       if (!activeLibraryId) {
-        notify('Önce bir kütüphane seç.', 'info');
+        notify(t("Önce bir kütüphane seç."), 'info');
         return;
       }
 
@@ -267,10 +272,10 @@ export default function LibraryPage() {
       const skipped = allFiles.length - accepted.length;
 
       if (skipped > 0) {
-        notify(`${skipped} dosya desteklenen bir biçimde olmadığı için atlandı.`, 'error');
+        notify(t("{0} dosya desteklenen bir biçimde olmadığı için atlandı.", [skipped]), 'error');
       }
       if (accepted.length === 0) {
-        if (skipped === 0) notify('Yüklenecek bir dosya seç.', 'info');
+        if (skipped === 0) notify(t("Yüklenecek bir dosya seç."), 'info');
         return;
       }
 
@@ -284,14 +289,17 @@ export default function LibraryPage() {
         });
 
         for (const uploadError of result.errors) {
-          notify(`${uploadError.filename}: ${uploadError.message}`, 'error');
+          notify(
+            `${uploadError.filename}: ${translateRuntimeMessage(uploadError.message)}`,
+            'error',
+          );
         }
 
         if (result.books.length > 0) {
           notify(
             result.books.length === 1
-              ? `“${result.books[0].title}” “${targetLibraryName}” kütüphanesine eklendi.`
-              : `${result.books.length} kitap “${targetLibraryName}” kütüphanesine eklendi.`,
+              ? t("“{0}” “{1}” kütüphanesine eklendi.", [result.books[0].title, targetLibraryName])
+              : t("{0} kitap “{1}” kütüphanesine eklendi.", [result.books.length, targetLibraryName]),
             'success',
           );
         }
@@ -385,7 +393,7 @@ export default function LibraryPage() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      notify('Kitaplık yedeği indirildi.', 'success');
+      notify(t("Kitaplık yedeği indirildi."), 'success');
     } catch (error) {
       notify(errorMessage(error), 'error');
     } finally {
@@ -403,7 +411,7 @@ export default function LibraryPage() {
     input.value = '';
     if (!file) return;
     if (!/\.zip$/i.test(file.name) && file.type !== 'application/zip') {
-      notify('Geri yüklenecek dosya bir .zip yedeği olmalı.', 'error');
+      notify(t("Geri yüklenecek dosya bir .zip yedeği olmalı."), 'error');
       return;
     }
     setPendingBackupFile(file);
@@ -423,9 +431,9 @@ export default function LibraryPage() {
       setSelectedIds(new Set());
       await loadData();
       notify(
-        `Yedek geri yüklendi: ${formatNumber(result.books)} kitap, ${formatNumber(
+        t("Yedek geri yüklendi: {0} kitap, {1} kütüphane.", [formatNumber(result.books), formatNumber(
           result.libraries,
-        )} kütüphane.`,
+        )]),
         'success',
       );
     } catch (error) {
@@ -537,7 +545,9 @@ export default function LibraryPage() {
   }, [filteredBooks, sortKey]);
 
   const libraryNames = useMemo(
-    () => Object.fromEntries(libraries.map((library) => [library.id, library.name])),
+    () => Object.fromEntries(
+        libraries.map((library) => [library.id, displayLibraryName(library.name)]),
+      ),
     [libraries],
   );
 
@@ -577,7 +587,7 @@ export default function LibraryPage() {
       await api.deleteBook(target.id);
       setBooks((current) => current.filter((book) => book.id !== target.id));
       setPendingDelete(null);
-      notify(`“${target.title}” rafından kaldırıldı.`, 'info');
+      notify(t("“{0}” rafından kaldırıldı.", [target.title]), 'info');
     } catch (error) {
       notify(errorMessage(error), 'error');
     } finally {
@@ -593,7 +603,7 @@ export default function LibraryPage() {
     try {
       await api.updateBook(book.id, { favorite: next });
       notify(
-        next ? `“${book.title}” favorilere eklendi.` : `“${book.title}” favorilerden çıkarıldı.`,
+        next ? t("“{0}” favorilere eklendi.", [book.title]) : t("“{0}” favorilerden çıkarıldı.", [book.title]),
         next ? 'success' : 'info',
       );
     } catch (error) {
@@ -624,8 +634,8 @@ export default function LibraryPage() {
       setTaggingBook(null);
       notify(
         tags.length > 0
-          ? `“${target.title}” etiketleri güncellendi.`
-          : `“${target.title}” etiketleri temizlendi.`,
+          ? t("“{0}” etiketleri güncellendi.", [target.title])
+          : t("“{0}” etiketleri temizlendi.", [target.title]),
         'success',
       );
     } catch (error) {
@@ -699,12 +709,8 @@ export default function LibraryPage() {
       exitSelection();
       notify(
         movedIds.length === 1
-          ? `“${selectedBooks[0].title}” ${
-              destination ? `“${destination.name}” kütüphanesine` : 'başka bir kütüphaneye'
-            } taşındı.`
-          : `${movedIds.length} kitap ${
-              destination ? `“${destination.name}” kütüphanesine` : 'başka bir kütüphaneye'
-            } taşındı.`,
+          ? t("“{0}” {1} taşındı.", [selectedBooks[0].title, destination ? `“${displayLibraryName(destination.name)}” kütüphanesine` : 'başka bir kütüphaneye'])
+          : t("{0} kitap {1} taşındı.", [movedIds.length, destination ? `“${displayLibraryName(destination.name)}” kütüphanesine` : 'başka bir kütüphaneye']),
         'success',
       );
     } catch (error) {
@@ -730,8 +736,8 @@ export default function LibraryPage() {
       exitSelection();
       notify(
         deletedIds.length === 1
-          ? `“${targets[0].title}” rafından kaldırıldı.`
-          : `${deletedIds.length} kitap raftan kaldırıldı.`,
+          ? t("“{0}” rafından kaldırıldı.", [targets[0].title])
+          : t("{0} kitap raftan kaldırıldı.", [deletedIds.length]),
         'info',
       );
     } catch (error) {
@@ -773,7 +779,7 @@ export default function LibraryPage() {
         setLibraries((current) => [...current, created]);
         setLibraryDialog(null);
         setSearchParams({ library: created.id }, { replace: true });
-        notify(`“${created.name}” kütüphanesi oluşturuldu.`, 'success');
+        notify(t("“{0}” kütüphanesi oluşturuldu.", [created.name]), 'success');
       } else {
         const target = libraryDialog.library;
         if (!target) {
@@ -785,7 +791,7 @@ export default function LibraryPage() {
           current.map((library) => (library.id === updated.id ? updated : library)),
         );
         setLibraryDialog(null);
-        notify(`Kütüphanenin adı “${updated.name}” olarak güncellendi.`, 'success');
+        notify(t("Kütüphanenin adı “{0}” olarak güncellendi.", [updated.name]), 'success');
       }
     } catch (error) {
       setLibraryError(errorMessage(error));
@@ -811,7 +817,7 @@ export default function LibraryPage() {
         if (fallback) setSearchParams({ library: fallback.id }, { replace: true });
       }
 
-      notify(`“${target.name}” kütüphanesi silindi.`, 'info');
+      notify(t("“{0}” kütüphanesi silindi.", [displayLibraryName(target.name)]), 'info');
     } catch (error) {
       notify(errorMessage(error), 'error');
     } finally {
@@ -849,7 +855,7 @@ export default function LibraryPage() {
         );
       }
       setEditingInfo(null);
-      notify(`“${saved.title}” bilgileri güncellendi.`, 'success');
+      notify(t("“{0}” bilgileri güncellendi.", [saved.title]), 'success');
     } catch (error) {
       setInfoError(errorMessage(error));
     } finally {
@@ -875,9 +881,7 @@ export default function LibraryPage() {
       const destination = libraries.find((library) => library.id === destinationId);
       setMovingBook(null);
       notify(
-        `“${source.title}” ${
-          destination ? `“${destination.name}” kütüphanesine` : 'başka bir kütüphaneye'
-        } taşındı.`,
+        t("“{0}” {1} taşındı.", [source.title, destination ? `“${displayLibraryName(destination.name)}” kütüphanesine` : 'başka bir kütüphaneye']),
         'success',
       );
     } catch (error) {
@@ -908,13 +912,13 @@ export default function LibraryPage() {
               type="button"
               className="btn btn--soft site-header__search"
               onClick={() => setGlobalSearchOpen(true)}
-              aria-label="Tüm içerikte ara"
+              aria-label={t("Tüm içerikte ara")}
               aria-keyshortcuts="Control+K Meta+K"
-              title="Tüm içerikte ara (Ctrl+K)"
+              title={t("Tüm içerikte ara (Ctrl+K)")}
             >
               <Search size={17} aria-hidden="true" />
-              <span className="btn-label btn-label--long">Ara</span>
-              <span className="btn-label btn-label--short">Ara</span>
+              <span className="btn-label btn-label--long">{t("Ara")}</span>
+              <span className="btn-label btn-label--short">{t("Ara")}</span>
             </button>
             <ThemePicker variant="library" />
             <button
@@ -922,13 +926,13 @@ export default function LibraryPage() {
               className="btn btn--soft site-header__upload"
               onClick={openPicker}
               disabled={Boolean(uploading)}
-              aria-label={uploading ? 'Dosyalar yükleniyor' : 'Kitap veya belge yükle'}
+              aria-label={uploading ? t("Dosyalar yükleniyor") : t("Kitap veya belge yükle")}
               title={
                 uploading
                   ? undefined
                   : activeLibrary
-                    ? `“${activeLibrary.name}” kütüphanesine PDF, EPUB, CBZ, Markdown veya TXT yükle`
-                    : 'Kitap veya belge yükle'
+                    ? t("“{0}” kütüphanesine PDF, EPUB, CBZ, Markdown veya TXT yükle", [displayLibraryName(activeLibrary.name)])
+                    : t("Kitap veya belge yükle")
               }
             >
               {uploading ? (
@@ -937,21 +941,21 @@ export default function LibraryPage() {
                 <Upload size={17} aria-hidden="true" />
               )}
               <span className="btn-label btn-label--long">
-                {uploading ? 'Yükleniyor…' : 'Kitap Yükle'}
+                {uploading ? t("Yükleniyor…") : t("Kitap Yükle")}
               </span>
               <span className="btn-label btn-label--short">
-                {uploading ? '…' : 'Yükle'}
+                {uploading ? '…' : t("Yükle")}
               </span>
             </button>
             <Link
               to={writeLink}
               className="btn btn--primary site-header__write"
-              aria-label="Yeni kitap yaz"
-              title="Yeni kitap yaz"
+              aria-label={t("Yeni kitap yaz")}
+              title={t("Yeni kitap yaz")}
             >
               <Feather size={16} aria-hidden="true" />
-              <span className="btn-label btn-label--long">Yeni Kitap Yaz</span>
-              <span className="btn-label btn-label--short">Yaz</span>
+              <span className="btn-label btn-label--long">{t("Yeni Kitap Yaz")}</span>
+              <span className="btn-label btn-label--short">{t("Yaz")}</span>
             </Link>
           </div>
         </div>
@@ -975,7 +979,7 @@ export default function LibraryPage() {
 
       <main>
         <h1 className="sr-only">
-          {activeLibrary ? `${activeLibrary.name} kütüphanesi` : 'Kitaplık'}
+          {activeLibrary ? t("{0} kütüphanesi", [displayLibraryName(activeLibrary.name)]) : 'Kitaplık'}
         </h1>
 
         <div className="container library-nav-container">
@@ -996,17 +1000,17 @@ export default function LibraryPage() {
           )}
         </div>
 
-        <section className="library-main container" aria-label="Kitaplarım">
+        <section className="library-main container" aria-label={t("Kitaplarım")}>
           {showToolbar && (
             <div className="library-toolbar">
-              <div className="filter-tabs" role="group" aria-label="Kitapları süz">
+              <div className="filter-tabs" role="group" aria-label={t("Kitapları süz")}>
                 {(
                   [
-                    ['all', 'Tümü', counts.all],
-                    ['books', 'Kitaplar', counts.books],
-                    ['documents', 'Belgeler', counts.documents],
-                    ['written', 'Yazdıklarım', counts.written],
-                    ['favorites', 'Favoriler', counts.favorites],
+                    ['all', t("Tümü"), counts.all],
+                    ['books', t("Kitaplar"), counts.books],
+                    ['documents', t("Belgeler"), counts.documents],
+                    ['written', t("Yazdıklarım"), counts.written],
+                    ['favorites', t("Favoriler"), counts.favorites],
                   ] as const
                 ).map(([value, label, count]) => (
                   <button
@@ -1027,12 +1031,12 @@ export default function LibraryPage() {
               <div className="library-toolbar__tools">
                 <label className="search-field">
                   <Search size={17} aria-hidden="true" />
-                  <span className="sr-only">Kitaplarda ara</span>
+                  <span className="sr-only">{t("Kitaplarda ara")}</span>
                   <input
                     type="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Kitap, yazar veya etiket ara"
+                    placeholder={t("Kitap, yazar veya etiket ara")}
                     autoComplete="off"
                     spellCheck={false}
                   />
@@ -1041,7 +1045,7 @@ export default function LibraryPage() {
                       type="button"
                       className="search-field__clear"
                       onClick={() => setQuery('')}
-                      aria-label="Aramayı temizle"
+                      aria-label={t("Aramayı temizle")}
                     >
                       <X size={15} />
                     </button>
@@ -1050,16 +1054,16 @@ export default function LibraryPage() {
 
                 <label className="sort-field">
                   <ArrowUpDown size={15} aria-hidden="true" />
-                  <span className="sr-only">Kitapları sırala</span>
+                  <span className="sr-only">{t("Kitapları sırala")}</span>
                   <select
                     value={sortKey}
                     onChange={(event) => setSortKey(event.target.value as SortKey)}
-                    aria-label="Kitapları sırala"
+                    aria-label={t("Kitapları sırala")}
                   >
-                    <option value="recent">Yeni eklenen</option>
-                    <option value="title">Başlık A–Z</option>
-                    <option value="author">Yazar A–Z</option>
-                    <option value="progress">Okuma ilerlemesi</option>
+                    <option value="recent">{t("Yeni eklenen")}</option>
+                    <option value="title">{t("Başlık A–Z")}</option>
+                    <option value="author">{t("Yazar A–Z")}</option>
+                    <option value="progress">{t("Okuma ilerlemesi")}</option>
                   </select>
                 </label>
 
@@ -1068,10 +1072,10 @@ export default function LibraryPage() {
                   className={`select-toggle ${selectionMode ? 'is-active' : ''}`}
                   onClick={toggleSelectionMode}
                   aria-pressed={selectionMode}
-                  title={selectionMode ? 'Toplu seçimi kapat' : 'Toplu seçim yap'}
+                  title={selectionMode ? t("Toplu seçimi kapat") : t("Toplu seçim yap")}
                 >
                   <Check size={15} aria-hidden="true" />
-                  {selectionMode ? 'Seçimi bitir' : 'Seç'}
+                  {selectionMode ? t("Seçimi bitir") : t("Seç")}
                 </button>
               </div>
             </div>
@@ -1079,15 +1083,15 @@ export default function LibraryPage() {
 
           {showToolbar && hasQuery && (
             <div className="search-scope-row">
-              <span className="search-scope-row__label">Şurada ara:</span>
-              <div className="search-scope" role="group" aria-label="Arama kapsamı">
+              <span className="search-scope-row__label">{t("Şurada ara:")}</span>
+              <div className="search-scope" role="group" aria-label={t("Arama kapsamı")}>
                 <button
                   type="button"
                   className={!searchAllLibraries ? 'is-active' : ''}
                   aria-pressed={!searchAllLibraries}
                   onClick={() => setSearchAllLibraries(false)}
                 >
-                  Bu kütüphane
+                  {t("Bu kütüphane")}
                 </button>
                 <button
                   type="button"
@@ -1095,12 +1099,12 @@ export default function LibraryPage() {
                   aria-pressed={searchAllLibraries}
                   onClick={() => setSearchAllLibraries(true)}
                 >
-                  Tüm kütüphaneler
+                  {t("Tüm kütüphaneler")}
                 </button>
               </div>
               {globalSearch && (
                 <span className="search-scope-row__hint">
-                  Tüm kütüphanelerde aranıyor
+                  {t("Tüm kütüphanelerde aranıyor")}
                 </span>
               )}
             </div>
@@ -1113,11 +1117,11 @@ export default function LibraryPage() {
               <span className="state-panel__icon">
                 <CircleAlert size={26} aria-hidden="true" />
               </span>
-              <h2>Kütüphanen açılamadı</h2>
+              <h2>{t("Kütüphanen açılamadı")}</h2>
               <p>{loadError}</p>
               <button type="button" className="btn btn--primary" onClick={() => void loadData()}>
                 <RefreshCw size={16} aria-hidden="true" />
-                Tekrar dene
+                {t("Tekrar dene")}
               </button>
             </div>
           )}
@@ -1164,15 +1168,15 @@ export default function LibraryPage() {
           {showCount && (
             <p className="library-count" aria-live="polite">
               {hasQuery || filter !== 'all'
-                ? `${formatNumber(sortedBooks.length)} kitap gösteriliyor`
-                : `${formatNumber(visibleBooks.length)} kitap`}
+                ? t("{0} kitap gösteriliyor", [formatNumber(sortedBooks.length)])
+                : t("{0} kitap", [formatNumber(visibleBooks.length)])}
             </p>
           )}
         </section>
       </main>
 
       <footer className="site-footer container">
-        <span>Kitapların ve yazdıkların yalnızca bu bilgisayarda saklanır.</span>
+        <span>{t("Kitapların ve yazdıkların yalnızca bu bilgisayarda saklanır.")}</span>
         <span className="site-footer__mark" aria-hidden="true">
           ✦
         </span>
@@ -1183,11 +1187,11 @@ export default function LibraryPage() {
         <div className="drop-overlay" aria-hidden="true">
           <div className="drop-overlay__panel">
             <UploadCloud size={54} strokeWidth={1.4} />
-            <strong>Kitaplarını ve belgelerini rafa bırak</strong>
+            <strong>{t("Kitaplarını ve belgelerini rafa bırak")}</strong>
             <span>
               {activeLibrary
-                ? `“${activeLibrary.name}” kütüphanesine eklenecek`
-                : 'PDF, EPUB, CBZ, Markdown veya TXT'}
+                ? t("“{0}” kütüphanesine eklenecek", [displayLibraryName(activeLibrary.name)])
+                : t("PDF, EPUB, CBZ, Markdown veya TXT")}
             </span>
           </div>
         </div>
@@ -1199,8 +1203,8 @@ export default function LibraryPage() {
           <div className="upload-banner__body">
             <span>
               {uploading.percent >= 0.999
-                ? 'Kitaplar rafa yerleştiriliyor…'
-                : `${uploading.count > 1 ? `${uploading.count} dosya` : 'Dosya'} yükleniyor…`}
+                ? t("Kitaplar rafa yerleştiriliyor…")
+                : t("{0} yükleniyor…", [uploading.count > 1 ? `${uploading.count} dosya` : 'Dosya'])}
             </span>
             <span className="upload-banner__bar" aria-hidden="true">
               <span style={{ width: `${Math.round(uploading.percent * 100)}%` }} />
@@ -1214,11 +1218,11 @@ export default function LibraryPage() {
         <div
           className={`bulk-bar ${selectedIds.size > 0 ? 'is-active' : ''}`}
           role="region"
-          aria-label="Toplu seçim işlemleri"
+          aria-label={t("Toplu seçim işlemleri")}
         >
           <div className="bulk-bar__inner">
             <span className="bulk-bar__count">
-              <strong>{formatNumber(selectedIds.size)}</strong> kitap seçildi
+              <strong>{formatNumber(selectedIds.size)}</strong> {t("kitap seçildi")}
             </span>
             <button
               type="button"
@@ -1226,7 +1230,7 @@ export default function LibraryPage() {
               onClick={toggleSelectAllVisible}
               disabled={sortedBooks.length === 0}
             >
-              {allVisibleSelected ? 'Seçimi temizle' : 'Görünenleri seç'}
+              {allVisibleSelected ? t("Seçimi temizle") : t("Görünenleri seç")}
             </button>
             <span className="bulk-bar__spacer" />
             <button
@@ -1236,12 +1240,12 @@ export default function LibraryPage() {
               disabled={selectedIds.size === 0 || bulkDestinations.length === 0}
               title={
                 bulkDestinations.length === 0
-                  ? 'Başka bir kütüphane yok.'
+                  ? t("Başka bir kütüphane yok.")
                   : undefined
               }
             >
               <FolderInput size={15} aria-hidden="true" />
-              Taşı
+              {t("Taşı")}
             </button>
             <button
               type="button"
@@ -1250,14 +1254,14 @@ export default function LibraryPage() {
               disabled={selectedIds.size === 0}
             >
               <Trash2 size={15} aria-hidden="true" />
-              Sil
+              {t("Sil")}
             </button>
             <button
               type="button"
               className="btn btn--soft bulk-bar__btn"
               onClick={exitSelection}
             >
-              Vazgeç
+              {t("Vazgeç")}
             </button>
           </div>
         </div>
@@ -1265,14 +1269,14 @@ export default function LibraryPage() {
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}
-        title={pendingDelete ? `“${pendingDelete.title}” silinsin mi?` : ''}
+        title={pendingDelete ? t("“{0}” silinsin mi?", [pendingDelete.title]) : ''}
         description={
           pendingDelete?.format === 'written'
-            ? 'Kitabın ve içindeki tüm yazılar bu bilgisayardan silinecek. Bu işlem geri alınamaz.'
-            : 'Dosyası, kapağı, okuma ilerlemen ve notların bu bilgisayardan silinecek. Bu işlem geri alınamaz.'
+            ? t("Kitabın ve içindeki tüm yazılar bu bilgisayardan silinecek. Bu işlem geri alınamaz.")
+            : t("Dosyası, kapağı, okuma ilerlemen ve notların bu bilgisayardan silinecek. Bu işlem geri alınamaz.")
         }
-        confirmLabel="Sil"
-        cancelLabel="Vazgeç"
+        confirmLabel={t("Sil")}
+        cancelLabel={t("Vazgeç")}
         tone="danger"
         busy={deleting}
         onCancel={() => {
@@ -1285,12 +1289,12 @@ export default function LibraryPage() {
         open={Boolean(pendingLibraryDelete)}
         title={
           pendingLibraryDelete
-            ? `“${pendingLibraryDelete.name}” kütüphanesi silinsin mi?`
+            ? t("“{0}” kütüphanesi silinsin mi?", [displayLibraryName(pendingLibraryDelete.name)])
             : ''
         }
-        description="Bu boş kütüphane kalıcı olarak silinecek. Bu işlem geri alınamaz."
-        confirmLabel="Kütüphaneyi sil"
-        cancelLabel="Vazgeç"
+        description={t("Bu boş kütüphane kalıcı olarak silinecek. Bu işlem geri alınamaz.")}
+        confirmLabel={t("Kütüphaneyi sil")}
+        cancelLabel={t("Vazgeç")}
         tone="danger"
         busy={libraryDeleting}
         onCancel={() => {
@@ -1388,12 +1392,12 @@ export default function LibraryPage() {
         open={bulkDeleteOpen}
         title={
           selectedIds.size === 1
-            ? `“${selectedBooks[0]?.title ?? ''}” silinsin mi?`
-            : `${formatNumber(selectedIds.size)} kitap silinsin mi?`
+            ? t("“{0}” silinsin mi?", [selectedBooks[0]?.title ?? ''])
+            : t("{0} kitap silinsin mi?", [formatNumber(selectedIds.size)])
         }
-        description="Seçili kitapların dosyaları, kapakları, yazıları ve okuma ilerlemeleri bu bilgisayardan silinecek. Bu işlem geri alınamaz."
-        confirmLabel="Kitapları sil"
-        cancelLabel="Vazgeç"
+        description={t("Seçili kitapların dosyaları, kapakları, yazıları ve okuma ilerlemeleri bu bilgisayardan silinecek. Bu işlem geri alınamaz.")}
+        confirmLabel={t("Kitapları sil")}
+        cancelLabel={t("Vazgeç")}
         tone="danger"
         busy={bulkDeleteBusy}
         onCancel={() => {
@@ -1404,14 +1408,14 @@ export default function LibraryPage() {
 
       <ConfirmDialog
         open={Boolean(pendingBackupFile)}
-        title="Kitaplık yedekten geri yüklensin mi?"
+        title={t("Kitaplık yedekten geri yüklensin mi?")}
         description={
           pendingBackupFile
-            ? `“${pendingBackupFile.name}” içindeki kütüphaneler, kitaplar, belgeler, dosyalar, yazılar, notlar ve kapaklar mevcut kitaplığın yerine geçecek. Önce mevcut kitaplığın güvenlik yedeği otomatik olarak alınır.`
+            ? t("“{0}” içindeki kütüphaneler, kitaplar, belgeler, dosyalar, yazılar, notlar ve kapaklar mevcut kitaplığın yerine geçecek. Önce mevcut kitaplığın güvenlik yedeği otomatik olarak alınır.", [pendingBackupFile.name])
             : ''
         }
-        confirmLabel={backupBusy ? 'Geri yükleniyor…' : 'Yedekten geri yükle'}
-        cancelLabel="Vazgeç"
+        confirmLabel={backupBusy ? t("Geri yükleniyor…") : t("Yedekten geri yükle")}
+        cancelLabel={t("Vazgeç")}
         tone="danger"
         busy={backupBusy}
         onCancel={() => {
@@ -1433,7 +1437,7 @@ function LibraryNavSkeleton() {
   return (
     <section className="library-nav library-nav--skeleton" aria-hidden="true">
       <div className="library-nav__head">
-        <span className="library-nav__label">Kütüphaneler</span>
+        <span className="library-nav__label">{t("Kütüphaneler")}</span>
       </div>
       <div className="library-tabs">
         {[0, 1].map((item) => (
@@ -1447,7 +1451,7 @@ function LibraryNavSkeleton() {
 function ShelfSkeleton() {
   return (
     <div className="shelves-skeleton" role="status" aria-live="polite">
-      <span className="sr-only">Kitaplık yükleniyor…</span>
+      <span className="sr-only">{t("Kitaplık yükleniyor…")}</span>
       {[0, 1].map((row) => (
         <div className="shelf" key={row} aria-hidden="true">
           <div className="shelves-skeleton__books">
@@ -1485,10 +1489,9 @@ function EmptyLibrary({
         </span>
         <span className="empty-library__plank" />
       </div>
-      <h2>Rafın henüz boş</h2>
+      <h2>{t("Rafın henüz boş")}</h2>
       <p>
-        İlk kitabını ya da belgeni ekle — PDF, EPUB, CBZ, Markdown veya TXT — ya da
-        kendi kitabını yazmaya başla.
+        {t("İlk kitabını ya da belgeni ekle — PDF, EPUB, CBZ, Markdown veya TXT — ya da kendi kitabını yazmaya başla.")}
       </p>
       <div className="empty-library__actions">
         <button type="button" className="btn btn--primary" onClick={onUpload} disabled={uploading}>
@@ -1497,11 +1500,11 @@ function EmptyLibrary({
           ) : (
             <Upload size={16} aria-hidden="true" />
           )}
-          Kitap Yükle
+          {t("Kitap Yükle")}
         </button>
         <Link to={writeLink} className="btn btn--soft">
           <Feather size={16} aria-hidden="true" />
-          Yeni Kitap Yaz
+          {t("Yeni Kitap Yaz")}
         </Link>
       </div>
     </div>
@@ -1527,10 +1530,10 @@ function FilterEmpty({
         <span className="state-panel__icon">
           <SearchX size={26} aria-hidden="true" />
         </span>
-        <h2>Bu aramaya uyan bir kitap yok</h2>
-        <p>Farklı bir kelime dene ya da aramayı temizle.</p>
+        <h2>{t("Bu aramaya uyan bir kitap yok")}</h2>
+        <p>{t("Farklı bir kelime dene ya da aramayı temizle.")}</p>
         <button type="button" className="btn btn--soft" onClick={onClear}>
-          Süzgeçleri temizle
+          {t("Süzgeçleri temizle")}
         </button>
       </div>
     );
@@ -1542,11 +1545,11 @@ function FilterEmpty({
         <span className="state-panel__icon">
           <Feather size={26} aria-hidden="true" />
         </span>
-        <h2>Henüz kendi kitabını yazmadın</h2>
-        <p>Bir günlük, bir öykü, bir deneme… İlk cümleyi yazmakla başlar.</p>
+        <h2>{t("Henüz kendi kitabını yazmadın")}</h2>
+        <p>{t("Bir günlük, bir öykü, bir deneme… İlk cümleyi yazmakla başlar.")}</p>
         <Link to={writeLink} className="btn btn--primary">
           <Feather size={16} aria-hidden="true" />
-          Yeni Kitap Yaz
+          {t("Yeni Kitap Yaz")}
         </Link>
       </div>
     );
@@ -1558,11 +1561,11 @@ function FilterEmpty({
         <span className="state-panel__icon">
           <Upload size={26} aria-hidden="true" />
         </span>
-        <h2>Henüz kitabın yok</h2>
-        <p>Elindeki bir PDF, EPUB veya CBZ dosyasını ekle, rafına yerleşsin.</p>
+        <h2>{t("Henüz kitabın yok")}</h2>
+        <p>{t("Elindeki bir PDF, EPUB veya CBZ dosyasını ekle, rafına yerleşsin.")}</p>
         <button type="button" className="btn btn--primary" onClick={onUpload}>
           <Upload size={16} aria-hidden="true" />
-          Kitap Yükle
+          {t("Kitap Yükle")}
         </button>
       </div>
     );
@@ -1574,11 +1577,11 @@ function FilterEmpty({
         <span className="state-panel__icon">
           <Upload size={26} aria-hidden="true" />
         </span>
-        <h2>Henüz belgen yok</h2>
-        <p>Bir Markdown veya TXT dosyası ekle, rafına yerleşsin.</p>
+        <h2>{t("Henüz belgen yok")}</h2>
+        <p>{t("Bir Markdown veya TXT dosyası ekle, rafına yerleşsin.")}</p>
         <button type="button" className="btn btn--primary" onClick={onUpload}>
           <Upload size={16} aria-hidden="true" />
-          Dosya Yükle
+          {t("Dosya Yükle")}
         </button>
       </div>
     );
@@ -1590,10 +1593,10 @@ function FilterEmpty({
         <span className="state-panel__icon">
           <Star size={26} aria-hidden="true" />
         </span>
-        <h2>Henüz favori kitabın yok</h2>
-        <p>Bir kitabın ⋯ menüsünden favorilere ekleyerek burada topla.</p>
+        <h2>{t("Henüz favori kitabın yok")}</h2>
+        <p>{t("Bir kitabın ⋯ menüsünden favorilere ekleyerek burada topla.")}</p>
         <button type="button" className="btn btn--soft" onClick={onClear}>
-          Tüm kitapları göster
+          {t("Tüm kitapları göster")}
         </button>
       </div>
     );
@@ -1604,10 +1607,10 @@ function FilterEmpty({
       <span className="state-panel__icon">
         <SearchX size={26} aria-hidden="true" />
       </span>
-      <h2>Burada bir şey yok</h2>
-      <p>Süzgeçleri temizleyip tüm kitaplarına dön.</p>
+      <h2>{t("Burada bir şey yok")}</h2>
+      <p>{t("Süzgeçleri temizleyip tüm kitaplarına dön.")}</p>
       <button type="button" className="btn btn--soft" onClick={onClear}>
-        Süzgeçleri temizle
+        {t("Süzgeçleri temizle")}
       </button>
     </div>
   );

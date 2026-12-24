@@ -53,6 +53,8 @@ import { QuoteCardDialog } from './QuoteCardDialog';
 import { VisualQuoteDialog } from './VisualQuoteDialog';
 import type { VisualQuoteTrigger } from '../lib/visualQuote';
 import { snapshotCanvas } from '../lib/visualQuoteSnapshot';
+import { t } from '../lib/i18n';
+
 
 export interface AnnotationJumpTarget {
   annotationId?: string;
@@ -360,7 +362,7 @@ const PdfPageView = memo(function PdfPageView({
         console.error('[kitaplik] Sayfa çizilemedi:', pageNumber, error);
         textLayer?.cancel();
         textLayerDiv?.replaceChildren();
-        setErrorText('Bu sayfa görüntülenemedi.');
+        setErrorText(t("Bu sayfa görüntülenemedi."));
         setStatus('error');
       }
     })();
@@ -405,7 +407,7 @@ const PdfPageView = memo(function PdfPageView({
         ref={canvasRef}
         className="pdf-page__canvas"
         role="img"
-        aria-label={`Sayfa ${pageNumber}`}
+        aria-label={t("Sayfa {0}", [pageNumber])}
         style={{ display: status === 'ready' ? 'block' : 'none' }}
       />
       <div ref={textLayerRef} className="textLayer" />
@@ -460,8 +462,8 @@ const PdfPageView = memo(function PdfPageView({
                   event.stopPropagation();
                   onOpenAnnotation(annotation.id);
                 }}
-                aria-label={`Notu aç: ${annotation.text.slice(0, 80)}`}
-                title="Notu aç"
+                aria-label={t("Notu aç: {0}", [annotation.text.slice(0, 80)])}
+                title={t("Notu aç")}
               >
                 <StickyNote size={11} aria-hidden="true" />
               </button>
@@ -472,7 +474,7 @@ const PdfPageView = memo(function PdfPageView({
         (status === 'error' ? (
           <div className="pdf-page__error" role="alert">
             <CircleAlert size={22} aria-hidden="true" />
-            <span>{errorText ?? 'Bu sayfa görüntülenemedi.'}</span>
+            <span>{errorText ?? t("Bu sayfa görüntülenemedi.")}</span>
             <button
               type="button"
               onClick={(event) => {
@@ -481,7 +483,7 @@ const PdfPageView = memo(function PdfPageView({
               }}
             >
               <RefreshCw size={13} aria-hidden="true" />
-              Tekrar dene
+              {t("Tekrar dene")}
             </button>
           </div>
         ) : (
@@ -602,7 +604,7 @@ export function PdfReader({
       try {
         const pdfjs = await loadPdfJs();
         if (cancelled) return;
-        if (!book.fileUrl) throw new Error('PDF adresi bulunamadı.');
+        if (!book.fileUrl) throw new Error(t("PDF adresi bulunamadı."));
 
         loadingTask = pdfjs.getDocument({ url: book.fileUrl });
         loadingTask.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
@@ -1015,7 +1017,7 @@ export function PdfReader({
 
   const openVisualQuote = useCallback(() => {
     if (status !== 'ready') {
-      notify('PDF sayfası hazır olduğunda tekrar dene.', 'info');
+      notify(t("PDF sayfası hazır olduğunda tekrar dene."), 'info');
       return;
     }
     const pageElement = readerRef.current?.querySelector<HTMLElement>(
@@ -1025,7 +1027,7 @@ export function PdfReader({
       'canvas.pdf-page__canvas',
     );
     if (!canvas || canvas.width === 0 || canvas.height === 0) {
-      notify('Bu sayfanın görüntüsü henüz hazır değil.', 'info');
+      notify(t("Bu sayfanın görüntüsü henüz hazır değil."), 'info');
       return;
     }
     setVisualQuoteSource(snapshotCanvas(canvas));
@@ -1056,7 +1058,7 @@ export function PdfReader({
       });
       window.getSelection()?.removeAllRanges();
       setNoteTarget(null);
-      notify('Not eklendi.', 'success');
+      notify(t("Not eklendi."), 'success');
     } catch (error) {
       setNoteError(errorMessage(error));
     } finally {
@@ -1463,11 +1465,11 @@ export function PdfReader({
         <div
           className="pdf-selection-toolbar"
           role="toolbar"
-          aria-label="Seçili metin işlemleri"
+          aria-label={t("Seçili metin işlemleri")}
           aria-busy={annotationBusy}
           style={{ left: selectionTarget.toolbar.left, top: selectionTarget.toolbar.top }}
         >
-          <div className="pdf-selection-toolbar__colors" role="group" aria-label="Vurgu rengi">
+          <div className="pdf-selection-toolbar__colors" role="group" aria-label={t("Vurgu rengi")}>
             {ANNOTATION_COLORS.map((color) => (
               <button
                 key={color.id}
@@ -1477,8 +1479,8 @@ export function PdfReader({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => void createHighlight(color.id)}
                 disabled={annotationBusy}
-                aria-label={`${color.label} ile vurgula`}
-                title={`${color.label} ile vurgula`}
+                aria-label={t("{0} ile vurgula", [t(color.label)])}
+                title={t("{0} ile vurgula", [t(color.label)])}
               >
                 <span aria-hidden="true" />
               </button>
@@ -1491,11 +1493,11 @@ export function PdfReader({
             onMouseDown={(event) => event.preventDefault()}
             onClick={openQuoteCard}
             disabled={annotationBusy}
-            aria-label="Seçili metinden alıntı kartı oluştur"
-            title="Alıntı kartı oluştur"
+            aria-label={t("Seçili metinden alıntı kartı oluştur")}
+            title={t("Alıntı kartı oluştur")}
           >
             <Quote size={15} aria-hidden="true" />
-            <span className="pdf-selection-action__label">Alıntı</span>
+            <span className="pdf-selection-action__label">{t("Alıntı")}</span>
           </button>
           <button
             type="button"
@@ -1503,11 +1505,11 @@ export function PdfReader({
             onMouseDown={(event) => event.preventDefault()}
             onClick={openNoteComposer}
             disabled={annotationBusy}
-            aria-label="Not ekle"
-            title="Not ekle"
+            aria-label={t("Not ekle")}
+            title={t("Not ekle")}
           >
             <StickyNote size={15} aria-hidden="true" />
-            <span className="pdf-selection-action__label">Not ekle</span>
+            <span className="pdf-selection-action__label">{t("Not ekle")}</span>
           </button>
         </div>
       )}
@@ -1548,7 +1550,7 @@ export function PdfReader({
             className="pdf-side pdf-side--prev"
             onClick={goPrev}
             disabled={!canPrev}
-            aria-label="Önceki sayfa"
+            aria-label={t("Önceki sayfa")}
           >
             <ChevronLeft size={26} />
           </button>
@@ -1557,18 +1559,18 @@ export function PdfReader({
             className="pdf-side pdf-side--next"
             onClick={goNext}
             disabled={!canNext}
-            aria-label="Sonraki sayfa"
+            aria-label={t("Sonraki sayfa")}
           >
             <ChevronRight size={26} />
           </button>
 
-          <div className="pdf-controls" role="group" aria-label="Sayfa ve yakınlaştırma">
+          <div className="pdf-controls" role="group" aria-label={t("Sayfa ve yakınlaştırma")}>
             <button
               type="button"
               className="pdf-control"
               onClick={goPrev}
               disabled={!canPrev}
-              aria-label="Önceki sayfa"
+              aria-label={t("Önceki sayfa")}
             >
               <ChevronLeft size={20} />
             </button>
@@ -1576,7 +1578,7 @@ export function PdfReader({
             {viewMode === 'spread' ? (
               <span
                 className="pdf-page-range"
-                aria-label={`Sayfalar ${spreadStart}${spreadEnd > spreadStart ? `–${spreadEnd}` : ''}, toplam ${totalPages}`}
+                aria-label={t("Sayfalar {0}{1}, toplam {2}", [spreadStart, spreadEnd > spreadStart ? `–${spreadEnd}` : '', totalPages])}
               >
                 <strong>
                   {spreadStart}
@@ -1586,7 +1588,7 @@ export function PdfReader({
               </span>
             ) : (
               <label className="pdf-page-input">
-                <span className="sr-only">Sayfa numarası</span>
+                <span className="sr-only">{t("Sayfa numarası")}</span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -1604,7 +1606,7 @@ export function PdfReader({
                       event.currentTarget.blur();
                     }
                   }}
-                  aria-label={`Sayfa numarası, toplam ${totalPages}`}
+                  aria-label={t("Sayfa numarası, toplam {0}", [totalPages])}
                 />
                 <span>/ {totalPages}</span>
               </label>
@@ -1615,7 +1617,7 @@ export function PdfReader({
               className="pdf-control"
               onClick={goNext}
               disabled={!canNext}
-              aria-label="Sonraki sayfa"
+              aria-label={t("Sonraki sayfa")}
             >
               <ChevronRight size={20} />
             </button>
@@ -1627,8 +1629,8 @@ export function PdfReader({
               className="pdf-control"
               onClick={() => setZoom((current) => clampZoom(current - ZOOM_STEP))}
               disabled={zoom <= MIN_ZOOM}
-              aria-label="Uzaklaştır"
-              title="Uzaklaştır (−)"
+              aria-label={t("Uzaklaştır")}
+              title={t("Uzaklaştır (−)")}
             >
               <ZoomOut size={19} />
             </button>
@@ -1636,8 +1638,8 @@ export function PdfReader({
               type="button"
               className="pdf-control pdf-zoom"
               onClick={() => setZoom(1)}
-              aria-label="Genişliğe sığdır"
-              title="Genişliğe sığdır (0)"
+              aria-label={t("Genişliğe sığdır")}
+              title={t("Genişliğe sığdır (0)")}
             >
               %{Math.round(zoom * 100)}
             </button>
@@ -1646,8 +1648,8 @@ export function PdfReader({
               className="pdf-control"
               onClick={() => setZoom((current) => clampZoom(current + ZOOM_STEP))}
               disabled={zoom >= MAX_ZOOM}
-              aria-label="Yakınlaştır"
-              title="Yakınlaştır (+)"
+              aria-label={t("Yakınlaştır")}
+              title={t("Yakınlaştır (+)")}
             >
               <ZoomIn size={19} />
             </button>
@@ -1661,8 +1663,8 @@ export function PdfReader({
               type="button"
               className="pdf-control pdf-fullscreen-control"
               onClick={() => void toggleFullscreen()}
-              aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
-              title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+              aria-label={isFullscreen ? t("Tam ekrandan çık") : t("Tam ekran")}
+              title={isFullscreen ? t("Tam ekrandan çık") : t("Tam ekran")}
             >
               {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
             </button>
@@ -1674,11 +1676,11 @@ export function PdfReader({
         <div className="pdf-overlay" role="status" aria-live="polite">
           <div className="pdf-overlay__card">
             <LoaderCircle size={30} className="spin" aria-hidden="true" />
-            <strong>Kitap açılıyor…</strong>
+            <strong>{t("Kitap açılıyor…")}</strong>
             <span className="pdf-overlay__bar" aria-hidden="true">
               <span style={{ width: `${progressBarWidth}%` }} />
             </span>
-            <span className="pdf-overlay__hint">Sayfalar hazırlanıyor</span>
+            <span className="pdf-overlay__hint">{t("Sayfalar hazırlanıyor")}</span>
           </div>
         </div>
       )}
@@ -1687,16 +1689,16 @@ export function PdfReader({
         <div className="pdf-overlay" role="alert">
           <div className="pdf-overlay__card pdf-overlay__card--error">
             <CircleAlert size={32} aria-hidden="true" />
-            <strong>PDF açılamadı</strong>
+            <strong>{t("PDF açılamadı")}</strong>
             <p>{errorText}</p>
             <div className="pdf-overlay__actions">
               <button type="button" className="reader-btn" onClick={retry}>
                 <RefreshCw size={16} aria-hidden="true" />
-                Tekrar dene
+                {t("Tekrar dene")}
               </button>
               <Link to={backHref} className="reader-btn reader-btn--ghost">
                 <ArrowLeft size={16} aria-hidden="true" />
-                Kitaplığa dön
+                {t("Kitaplığa dön")}
               </Link>
             </div>
           </div>

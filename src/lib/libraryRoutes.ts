@@ -1,3 +1,6 @@
+import { DEFAULT_LIBRARY_NAME } from '../../shared/types';
+import { t } from './i18n';
+
 const ACTIVE_LIBRARY_KEY = 'kitaplik.activeLibrary';
 
 export function libraryHref(libraryId: string | null | undefined): string {
@@ -24,4 +27,9 @@ export function loadRememberedActiveLibrary(): string | null {
   } catch {
     return null;
   }
+}
+
+/** Localise the automatically created default library name, leave user names alone. */
+export function displayLibraryName(name: string): string {
+  return name === DEFAULT_LIBRARY_NAME ? t(name) : name;
 }

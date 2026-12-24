@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
 import { ChevronDown, Highlighter, RotateCcw } from 'lucide-react';
 import { useDismiss } from '../hooks/useDismiss';
+import { t } from '../lib/i18n';
+
 
 const TEXT_COLORS = [
   '#2b2118',
@@ -70,7 +72,7 @@ export function ColorControl({ kind, value, onSelect, onReset }: ColorControlPro
   const fallback = DEFAULTS[kind];
   const activeColor = value || fallback;
   const activeHex = toHexColor(value);
-  const label = kind === 'text' ? 'Yazı rengi' : 'Vurgu rengi';
+  const label = kind === 'text' ? t("Yazı rengi") : t("Vurgu rengi");
 
   return (
     <div className={`color-control color-control--${kind}`} ref={rootRef}>
@@ -101,7 +103,7 @@ export function ColorControl({ kind, value, onSelect, onReset }: ColorControlPro
       </button>
 
       {open && (
-        <div className="color-popover" role="dialog" aria-label={`${label} seç`}>
+        <div className="color-popover" role="dialog" aria-label={t("{0} seç", [label])}>
           <div className="color-swatches">
             {palette.map((color) => (
               <button
@@ -116,7 +118,7 @@ export function ColorControl({ kind, value, onSelect, onReset }: ColorControlPro
                   onSelect(color);
                   close();
                 }}
-                aria-label={`Renk ${color}`}
+                aria-label={t("Renk {0}", [color])}
                 title={color}
               >
                 <span style={{ background: color }} />
@@ -125,12 +127,12 @@ export function ColorControl({ kind, value, onSelect, onReset }: ColorControlPro
           </div>
 
           <label className="color-popover__custom">
-            <span>Özel renk</span>
+            <span>{t("Özel renk")}</span>
             <input
               type="color"
               value={activeHex ?? fallback}
               onChange={(event) => onSelect(event.target.value)}
-              aria-label="Özel renk seç"
+              aria-label={t("Özel renk seç")}
             />
           </label>
 
@@ -144,7 +146,7 @@ export function ColorControl({ kind, value, onSelect, onReset }: ColorControlPro
             }}
           >
             <RotateCcw size={14} aria-hidden="true" />
-            {kind === 'text' ? 'Varsayılan renge dön' : 'Vurguyu kaldır'}
+            {kind === 'text' ? t("Varsayılan renge dön") : t("Vurguyu kaldır")}
           </button>
         </div>
       )}

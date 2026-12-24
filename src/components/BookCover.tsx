@@ -5,6 +5,8 @@ import {
   type BookFormat,
   type CoverColor,
 } from '../../shared/types';
+import { t } from '../lib/i18n';
+
 
 export interface CoverBook {
   format: BookFormat;
@@ -36,10 +38,10 @@ export function BookCover({ book, className = '', eager = false }: BookCoverProp
 
   const theme = getCoverTheme(book.coverColor);
   const showImage = book.format !== 'written' && Boolean(book.coverUrl) && !imageFailed;
-  const displayTitle = book.title.trim() || 'İsimsiz kitap';
+  const displayTitle = book.title.trim() || t("İsimsiz kitap");
   const displayAuthor =
     book.author.trim() ||
-    (book.format === 'written' ? 'İsimsiz yazar' : 'Kitaplık arşivi');
+    (book.format === 'written' ? t("İsimsiz yazar") : t("Kitaplık arşivi"));
 
   const style = {
     '--cover-theme': theme.background,

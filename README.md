@@ -16,6 +16,8 @@ The screenshots use temporary demo data.
 | The shelf | The writer |
 | --- | --- |
 | ![The library shelf](docs/screenshots/library.png) | ![Writing a book on A4 pages](docs/screenshots/writer.png) |
+| **English interface** | **Language selector** |
+| ![The library in English](docs/screenshots/library-en.png) | ![Theme dialog with the language selector](docs/screenshots/theme-en.png) |
 | **Sakura theme** | **Rain theme** |
 | ![Sakura theme with one large sakura tree on a grassy hill](docs/screenshots/theme-sakura.png) | ![Rain theme](docs/screenshots/theme-rain.png) |
 | **Catppuccin Mocha theme** | **Kış theme** |
@@ -169,6 +171,23 @@ The screenshots use temporary demo data.
   `src/lib/themes.ts`. A new theme is one object in `APP_THEMES`; the picker,
   persistence and background layer pick it up automatically. See **How it
   works** below for the extension points.
+
+### Interface language
+
+- The interface is available in **Türkçe** (the default) and **English**. The
+  language selector lives at the bottom of the theme/settings dialog, which is
+  reachable from the library, reader, writer and document editor headers.
+- The choice is stored in this browser under `kitaplik.language`, updates
+  `<html lang>` and reloads the page so dates, numbers, dialogs, toolbars,
+  notifications and generated labels switch together.
+- Book titles, authors, notes, tags and document content are user data and are
+  never translated. Theme colours, reader typography, annotations and PDF/CBZ
+  rendering behave identically in both languages.
+- All client UI strings are keyed by their Turkish source text in
+  `src/lib/i18n-en.ts`. Server responses are translated when displayed through
+  `errorMessage`/`translateRuntimeMessage`, including the common dynamic error
+  templates. Developers can add a new UI string in Turkish and its English
+  counterpart without creating separate message identifiers.
 
 ### Importing books and documents
 
@@ -647,7 +666,8 @@ Appearance preferences are browser-local and stored in `localStorage` under
 and PDF theme strength are stored under `kitaplik.readerAppearance` and
 `kitaplik.readerAppearanceStrength` (older `kitaplik.pdfAppearance*` values are
 read once as a fallback). Reflowable typography is stored under
-`kitaplik.readerTypography`. They are not part of `library.json`, which keeps
+`kitaplik.readerTypography`, and the interface language is stored under
+`kitaplik.language`. They are not part of `library.json`, which keeps
 documents and their metadata on disk. An unsaved new-book draft is kept under
 `kitaplik.newBookDraft.v1` and removed after saving or discarding.
 
@@ -722,6 +742,13 @@ private.
   content, so search, highlights, selection and copy are unaffected. The
   preference shares the `kitaplik.readerTypography` localStorage entry with
   typography settings.
+- Interface localisation uses Turkish source strings as keys in
+  `src/lib/i18n.ts` and an English dictionary in `src/lib/i18n-en.ts`.
+  `t(key, values)` interpolates positional placeholders in the active
+  language, while `translateRuntimeMessage` also matches dynamic server
+  messages against translated templates. Changing language stores
+  `kitaplik.language` and reloads once so module-level labels, dates and
+  numbers are all re-evaluated consistently.
 - CBZ import scans the archive twice with `yauzl`: the first pass collects
   metadata for supported image entries and sorts them; the second pass streams
   page bytes to `data/cbz/<book-id>/page-0001.<ext>` and copies the first page
@@ -885,10 +912,10 @@ server/
 src/
   pages/           LibraryPage, ReaderPage, DocumentEditorPage, WriterPage, PrintPage, NotFoundPage
   components/      LibraryNav, GlobalSearchDialog, PdfReader, ReaderAppearanceMenu, ReflowableReader, CbzReader, ReaderSearchBox, PdfSearchBox, DocumentSearchBox, PdfStudyPanel, DocumentStudyPanel, PageBookmarksPanel, NotesPanel, NoteEditorDialog, QuoteCardDialog, VisualQuoteDialog, ReaderModeMenu, ExportDialog, BookInfoDialog, TagsDialog, BulkMoveDialog, UnsavedChangesDialog, WrittenBookReader, PageZoomControls, AppErrorBoundary, ThemePicker, ThemeAtmosphere, Shelf, BookItem, EditorToolbar, dialogs, ...
-  lib/             API client, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, bionic text/DOM helpers, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
+  lib/             API client, i18n message dictionary/runtime helpers, PDF.js helpers, reader appearance preferences/canvas pass, text search/folding, bionic text/DOM helpers, quote card layout, visual quote crop helpers, CSS Custom Highlight helpers, themes, reader prefs, writer draft/layout/extensions, route helpers, formatting
   hooks/           Toast provider, theme provider, document title, popover dismissal, writer pagination
   styles.css       All application styles and responsive rules
-tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout, visual-quote cropping and bionic word splitting
+tests/             Unit tests for the store, migrations, format importers, backups, sanitizer, appearance mapping, document-edit remapping, global search, quote-card layout, visual-quote cropping, bionic word splitting and i18n interpolation/runtime messages
   e2e/             Browser end-to-end suite (Playwright against a production build)
 .github/workflows/ CI workflow: unit tests, build, browser E2E
 ```

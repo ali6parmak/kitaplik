@@ -16,6 +16,8 @@ import {
   type CropRect,
 } from '../lib/visualQuote';
 import { fitWrappedText, type QuoteCardMeasure } from '../lib/quoteCard';
+import { t } from '../lib/i18n';
+
 
 interface VisualQuoteDialogProps {
   open: boolean;
@@ -88,7 +90,7 @@ function drawCaption(
     return ctx.measureText(text).width;
   };
   const titleLines = fitWrappedText(
-    bookTitle.trim() || 'İsimsiz kitap',
+    bookTitle.trim() || t("İsimsiz kitap"),
     maxTextWidth,
     1,
     titleMeasure,
@@ -132,7 +134,7 @@ function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
-      else reject(new Error('Görsel alıntı oluşturulamadı.'));
+      else reject(new Error(t("Görsel alıntı oluşturulamadı.")));
     }, 'image/png');
   });
 }
@@ -189,7 +191,7 @@ export function VisualQuoteDialog({
       preview.width = source.width;
       preview.height = source.height;
       const context = preview.getContext('2d');
-      if (!context) throw new Error('Görüntü hazırlanamadı.');
+      if (!context) throw new Error(t("Görüntü hazırlanamadı."));
       context.clearRect(0, 0, preview.width, preview.height);
       context.drawImage(source, 0, 0);
       setReady(true);
@@ -297,7 +299,7 @@ export function VisualQuoteDialog({
   };
 
   const buildOutputCanvas = async (): Promise<HTMLCanvasElement> => {
-    if (!source || !ready) throw new Error('Görsel hazır değil.');
+    if (!source || !ready) throw new Error(t("Görsel hazır değil."));
     if (includeCaption) await ensureCaptionFonts();
     const crop = cropPixelRect(selection, source.width, source.height);
     const captionHeight = includeCaption
@@ -307,7 +309,7 @@ export function VisualQuoteDialog({
     output.width = crop.width;
     output.height = crop.height + captionHeight;
     const context = output.getContext('2d');
-    if (!context) throw new Error('Görsel alıntı oluşturulamadı.');
+    if (!context) throw new Error(t("Görsel alıntı oluşturulamadı."));
     context.drawImage(
       source,
       crop.x,
@@ -347,7 +349,7 @@ export function VisualQuoteDialog({
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      notify('Görsel alıntı PNG olarak indirildi.', 'success');
+      notify(t("Görsel alıntı PNG olarak indirildi."), 'success');
     } catch (downloadError) {
       setError(errorMessage(downloadError));
       notify(errorMessage(downloadError), 'error');
@@ -362,7 +364,7 @@ export function VisualQuoteDialog({
       typeof ClipboardItem === 'undefined' ||
       typeof navigator.clipboard?.write !== 'function'
     ) {
-      notify('Bu tarayıcı panoya görsel kopyalamayı desteklemiyor.', 'error');
+      notify(t("Bu tarayıcı panoya görsel kopyalamayı desteklemiyor."), 'error');
       return;
     }
     setBusy('copy');
@@ -371,9 +373,9 @@ export function VisualQuoteDialog({
       const output = await buildOutputCanvas();
       const blob = await canvasToPngBlob(output);
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      notify('Görsel alıntı panoya kopyalandı.', 'success');
+      notify(t("Görsel alıntı panoya kopyalandı."), 'success');
     } catch {
-      notify('Panoya kopyalanamadı; görseli PNG olarak indirebilirsin.', 'error');
+      notify(t("Panoya kopyalanamadı; görseli PNG olarak indirebilirsin."), 'error');
     } finally {
       setBusy(null);
     }
@@ -388,7 +390,7 @@ export function VisualQuoteDialog({
     width: `${selection.width * 100}%`,
     height: `${selection.height * 100}%`,
   };
-  const statusText = error ?? (ready ? 'Bölge hazır' : 'Görüntü hazırlanıyor…');
+  const statusText = error ?? (ready ? t("Bölge hazır") : t("Görüntü hazırlanıyor…"));
 
   return (
     <dialog
@@ -412,15 +414,15 @@ export function VisualQuoteDialog({
       <div className="modal__card visual-quote-dialog">
         <header className="visual-quote__head">
           <div>
-            <span className="visual-quote__eyebrow">Seçili bölgeden görüntü</span>
-            <h2 id={titleId}>Görsel alıntı</h2>
+            <span className="visual-quote__eyebrow">{t("Seçili bölgeden görüntü")}</span>
+            <h2 id={titleId}>{t("Görsel alıntı")}</h2>
           </div>
           <button
             type="button"
             className="visual-quote__close"
             onClick={onClose}
-            aria-label="Görsel alıntıyı kapat"
-            title="Kapat"
+            aria-label={t("Görsel alıntıyı kapat")}
+            title={t("Kapat")}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -440,7 +442,7 @@ export function VisualQuoteDialog({
                 ref={previewRef}
                 className="visual-quote__preview"
                 role="img"
-                aria-label={`${bookTitle} sayfa görüntüsü`}
+                aria-label={t("{0} sayfa görüntüsü", [bookTitle])}
               />
               {showSelection && (
                 <div className="visual-quote__selection" style={selectionStyle}>
@@ -472,7 +474,7 @@ export function VisualQuoteDialog({
           <div className="visual-quote__controls">
             <div className="visual-quote__bar">
               <span className="visual-quote__hint">
-                Bölgeyi sürükleyerek seç; köşelerden yeniden boyutlandırabilirsin.
+                {t("Bölgeyi sürükleyerek seç; köşelerden yeniden boyutlandırabilirsin.")}
               </span>
               <button
                 type="button"
@@ -480,7 +482,7 @@ export function VisualQuoteDialog({
                 onClick={() => setSelection(FULL_CROP_RECT)}
                 disabled={!ready || busy !== null}
               >
-                Tüm sayfayı seç
+                {t("Tüm sayfayı seç")}
               </button>
             </div>
             <div className="visual-quote__bar visual-quote__bar--actions">
@@ -491,7 +493,7 @@ export function VisualQuoteDialog({
                   onChange={(event) => setIncludeCaption(event.target.checked)}
                   disabled={!ready || busy !== null}
                 />
-                <span>Kitap adı ve yazarı ekle</span>
+                <span>{t("Kitap adı ve yazarı ekle")}</span>
               </label>
               <span
                 className={`visual-quote__status ${
@@ -514,7 +516,7 @@ export function VisualQuoteDialog({
                   ) : (
                     <Copy size={16} aria-hidden="true" />
                   )}
-                  Kopyala
+                  {t("Kopyala")}
                 </button>
                 <button
                   type="button"
@@ -527,7 +529,7 @@ export function VisualQuoteDialog({
                   ) : (
                     <Download size={16} aria-hidden="true" />
                   )}
-                  PNG indir
+                  {t("PNG indir")}
                 </button>
               </div>
             </div>

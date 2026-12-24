@@ -63,6 +63,8 @@ import { SpacingControl } from '../components/SpacingControl';
 import { ExportDialog } from '../components/ExportDialog';
 import { ThemePicker } from '../components/ThemePicker';
 import { PageZoomControls } from '../components/PageZoomControls';
+import { t } from '../lib/i18n';
+
 
 export default function WriterPage() {
   const { id } = useParams<{ id: string }>();
@@ -91,7 +93,7 @@ export default function WriterPage() {
       .then((book) => {
         if (!active) return;
         if (book.format !== 'written') {
-          setLoadError('Bu bir PDF kitap. Burada yalnızca kendi yazdıklarını düzenleyebilirsin.');
+          setLoadError(t("Bu bir PDF kitap. Burada yalnızca kendi yazdıklarını düzenleyebilirsin."));
           setInitialBook(null);
           return;
         }
@@ -109,7 +111,7 @@ export default function WriterPage() {
   }, [id]);
 
   useDocumentTitle(
-    initialBook?.title ? `${initialBook.title} — Kitaplık` : 'Yeni kitap — Kitaplık',
+    initialBook?.title ? `${initialBook.title} — Kitaplık` : t("Yeni kitap — Kitaplık"),
   );
 
   if (initialBook === undefined) {
@@ -117,8 +119,8 @@ export default function WriterPage() {
       <div className="writer-gate">
         <div className="writer-gate__card" role="status" aria-live="polite">
           <LoaderCircle size={30} className="spin" aria-hidden="true" />
-          <h1>Kitabın hazırlanıyor…</h1>
-          <p>Sayfalar senin için hazırlanıyor.</p>
+          <h1>{t("Kitabın hazırlanıyor…")}</h1>
+          <p>{t("Sayfalar senin için hazırlanıyor.")}</p>
         </div>
       </div>
     );
@@ -131,16 +133,16 @@ export default function WriterPage() {
           <span className="writer-gate__icon">
             <CircleAlert size={28} aria-hidden="true" />
           </span>
-          <h1>Bu kitap düzenlenemedi</h1>
+          <h1>{t("Bu kitap düzenlenemedi")}</h1>
           <p>{loadError}</p>
           <div className="writer-gate__actions">
             <Link to={gateLibraryHref} className="btn btn--primary">
               <ArrowLeft size={16} aria-hidden="true" />
-              Kitaplığa dön
+              {t("Kitaplığa dön")}
             </Link>
             <Link to="/write" className="btn btn--soft">
               <PenLine size={16} aria-hidden="true" />
-              Yeni kitap yaz
+              {t("Yeni kitap yaz")}
             </Link>
           </div>
         </div>
@@ -230,7 +232,7 @@ function WriterWorkspace({
   const editor = useEditor({
     extensions: [
       ...createBookTextExtensions(),
-      Placeholder.configure({ placeholder: 'İlk cümleni buraya yaz…' }),
+      Placeholder.configure({ placeholder: t("İlk cümleni buraya yaz…") }),
       PaginationPlus.configure({
         ...BOOK_PAGE_SIZES[pageSize],
         pageGap: WRITER_PAGE_LAYOUT.pageGap,
@@ -238,7 +240,7 @@ function WriterWorkspace({
         contentMarginBottom: WRITER_PAGE_LAYOUT.contentMarginBottom,
         pageBreakBackground: 'var(--page-gap-background)',
         pageGapBorderColor: 'var(--line)',
-        footerRight: 'Sayfa {page}',
+        footerRight: t("Sayfa {page}"),
       }),
     ],
     content: initialDraft?.content ?? initialBook?.content ?? '',
@@ -246,7 +248,7 @@ function WriterWorkspace({
       attributes: {
         class: 'prose writer-editor',
         spellcheck: 'true',
-        'aria-label': 'Kitap metni',
+        'aria-label': t("Kitap metni"),
       },
     },
     onUpdate: () => touch(),
@@ -302,7 +304,7 @@ function WriterWorkspace({
   useEffect(() => {
     if (!initialDraft || draftNotifiedRef.current) return;
     draftNotifiedRef.current = true;
-    notify('Kaydedilmemiş taslağın geri yüklendi.', 'info');
+    notify(t("Kaydedilmemiş taslağın geri yüklendi."), 'info');
   }, [initialDraft, notify]);
 
   useEffect(() => {
@@ -439,7 +441,7 @@ function WriterWorkspace({
         setTitleError(true);
         titleRef.current?.focus();
         if (!options?.silent) {
-          notify('Kitabına bir isim vermeden rafa koyamayız.', 'error');
+          notify(t("Kitabına bir isim vermeden rafa koyamayız."), 'error');
         }
         return null;
       }
@@ -468,7 +470,7 @@ function WriterWorkspace({
           setSavedAt(new Date(updated.updatedAt));
           if (revisionRef.current === savedRevision && !options?.keepDirty) setDirty(false);
           savedBook = updated;
-          if (!options?.silent) notify('Kitabın kaydedildi.', 'success');
+          if (!options?.silent) notify(t("Kitabın kaydedildi."), 'success');
         } else {
           const created = await api.createBook({
             title: nextTitle,
@@ -486,7 +488,7 @@ function WriterWorkspace({
           if (revisionRef.current === savedRevision && !options?.keepDirty) setDirty(false);
           savedBook = created;
           window.history.replaceState(window.history.state, '', `/write/${created.id}`);
-          if (!options?.silent) notify('Kitabın rafa eklendi.', 'success');
+          if (!options?.silent) notify(t("Kitabın rafa eklendi."), 'success');
         }
 
         clearNewBookDraft();
@@ -607,8 +609,8 @@ function WriterWorkspace({
 
   const previewBook: CoverBook = {
     format: 'written',
-    title: title.trim() || 'Kitabının adı',
-    author: author.trim() || 'Yazar adı',
+    title: title.trim() || t("Kitabının adı"),
+    author: author.trim() || t("Yazar adı"),
     coverColor,
     coverUrl: null,
   };
@@ -631,14 +633,14 @@ function WriterWorkspace({
             <Link
               to={backHref}
               className="writer-back"
-              aria-label="Kitaplığa dön"
+              aria-label={t("Kitaplığa dön")}
             >
               <ArrowLeft size={18} aria-hidden="true" />
               <span>Kitaplık</span>
             </Link>
             <span className="writer-top__divider" aria-hidden="true" />
             <span className="writer-top__label">
-              {bookId ? 'Kitabını düzenle' : 'Yeni kitap'}
+              {bookId ? t("Kitabını düzenle") : t("Yeni kitap")}
             </span>
           </div>
 
@@ -652,31 +654,31 @@ function WriterWorkspace({
               {savingState === 'saving' && (
                 <>
                   <LoaderCircle size={14} className="spin" aria-hidden="true" />
-                  Kaydediliyor…
+                  {t("Kaydediliyor…")}
                 </>
               )}
               {savingState === 'dirty' && (
                 <>
                   <CircleDot size={13} aria-hidden="true" />
-                  Kaydedilmedi
+                  {t("Kaydedilmedi")}
                 </>
               )}
               {savingState === 'error' && (
                 <>
                   <CircleAlert size={13} aria-hidden="true" />
-                  Kaydedilemedi
+                  {t("Kaydedilemedi")}
                 </>
               )}
               {savingState === 'saved' && (
                 <>
                   <CircleCheck size={14} aria-hidden="true" />
-                  Kaydedildi
+                  {t("Kaydedildi")}
                 </>
               )}
               {savingState === 'draft' && (
                 <>
                   <CircleDot size={13} aria-hidden="true" />
-                  Taslak
+                  {t("Taslak")}
                 </>
               )}
             </span>
@@ -686,7 +688,7 @@ function WriterWorkspace({
               className="btn btn--soft writer-export"
               onClick={() => void openExport()}
               disabled={saving || !editor}
-              title="PDF olarak dışa aktar"
+              title={t("PDF olarak dışa aktar")}
             >
               <FileDown size={15} aria-hidden="true" />
               <span>PDF</span>
@@ -703,7 +705,7 @@ function WriterWorkspace({
               ) : (
                 <Save size={16} aria-hidden="true" />
               )}
-              <span>{saving ? 'Kaydediliyor…' : bookId ? 'Kaydet' : 'Rafa Koy'}</span>
+              <span>{saving ? t("Kaydediliyor…") : bookId ? t("Kaydet") : t("Rafa Koy")}</span>
             </button>
           </div>
         </div>
@@ -733,15 +735,15 @@ function WriterWorkspace({
                   editor?.commands.focus('start');
                 }
               }}
-              placeholder="Kitabına bir ad ver…"
-              aria-label="Kitap adı"
+              placeholder={t("Kitabına bir ad ver…")}
+              aria-label={t("Kitap adı")}
               aria-invalid={titleError}
               maxLength={180}
               autoComplete="off"
             />
             {titleError && (
               <p className="writer-title-error" role="alert">
-                Kitabına bir isim vermeden rafa koyamayız.
+                {t("Kitabına bir isim vermeden rafa koyamayız.")}
               </p>
             )}
 
@@ -758,8 +760,8 @@ function WriterWorkspace({
                   editor?.commands.focus('start');
                 }
               }}
-              placeholder="Yazar adı (isteğe bağlı)"
-              aria-label="Yazar adı"
+              placeholder={t("Yazar adı (isteğe bağlı)")}
+              aria-label={t("Yazar adı")}
               maxLength={120}
               autoComplete="off"
             />
@@ -810,19 +812,19 @@ function WriterWorkspace({
           </div>
 
           {editor && (pageCount > 1 || pageFitted || zoom !== 1) && (
-            <div className="writer-page-nav" role="group" aria-label="Sayfa gezgini">
+            <div className="writer-page-nav" role="group" aria-label={t("Sayfa gezgini")}>
               <button
                 type="button"
                 className="writer-page-nav__btn"
                 onClick={() => jumpToPage(currentPage - 1)}
                 disabled={currentPage <= 1}
-                aria-label="Önceki sayfa"
-                title="Önceki sayfa"
+                aria-label={t("Önceki sayfa")}
+                title={t("Önceki sayfa")}
               >
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
               <label className="writer-page-nav__field">
-                <span className="sr-only">Sayfa numarası</span>
+                <span className="sr-only">{t("Sayfa numarası")}</span>
                 <input
                   ref={pageInputRef}
                   type="text"
@@ -843,7 +845,7 @@ function WriterWorkspace({
                       event.currentTarget.blur();
                     }
                   }}
-                  aria-label={`Sayfa numarası, toplam ${pageCount}`}
+                  aria-label={t("Sayfa numarası, toplam {0}", [pageCount])}
                 />
               </label>
               <span className="writer-page-nav__total">/ {pageCount}</span>
@@ -852,8 +854,8 @@ function WriterWorkspace({
                 className="writer-page-nav__btn"
                 onClick={() => jumpToPage(currentPage + 1)}
                 disabled={currentPage >= pageCount}
-                aria-label="Sonraki sayfa"
-                title="Sonraki sayfa"
+                aria-label={t("Sonraki sayfa")}
+                title={t("Sonraki sayfa")}
               >
                 <ChevronRight size={18} aria-hidden="true" />
               </button>
@@ -868,17 +870,17 @@ function WriterWorkspace({
           {editor && <EditorFooter editor={editor} />}
         </main>
 
-        <aside className="writer-aside" aria-label="Kitap ayarları">
+        <aside className="writer-aside" aria-label={t("Kitap ayarları")}>
           <div className="cover-preview">
-            <p className="aside-label">Kapak</p>
+            <p className="aside-label">{t("Kapak")}</p>
             <div className="cover-preview__book">
               <BookCover book={previewBook} />
             </div>
-            <p className="aside-hint">Rafındaki görünüm</p>
+            <p className="aside-hint">{t("Rafındaki görünüm")}</p>
           </div>
 
           <div className="cover-themes">
-            <h2>Kapak rengi</h2>
+            <h2>{t("Kapak rengi")}</h2>
             <div className="cover-theme-grid">
               {COVER_THEMES.map((theme) => {
                 const active = coverColor === theme.id;
@@ -893,7 +895,7 @@ function WriterWorkspace({
                       touch();
                     }}
                     aria-pressed={active}
-                    title={theme.label}
+                    title={t(theme.label)}
                   >
                     <span
                       className="cover-theme__swatch"
@@ -907,7 +909,7 @@ function WriterWorkspace({
                     >
                       Aa
                     </span>
-                    <span className="cover-theme__name">{theme.label}</span>
+                    <span className="cover-theme__name">{t(theme.label)}</span>
                     {active && <Check size={15} aria-hidden="true" />}
                   </button>
                 );
@@ -917,10 +919,10 @@ function WriterWorkspace({
 
           <div className="page-size-settings">
             <div className="page-size-settings__head">
-              <h2>Sayfa boyutu</h2>
-              <span className="page-size-settings__count">{pageCount} sayfa</span>
+              <h2>{t("Sayfa boyutu")}</h2>
+              <span className="page-size-settings__count">{t("{0} sayfa", [pageCount])}</span>
             </div>
-            <div className="page-size-options" role="group" aria-label="Sayfa boyutu">
+            <div className="page-size-options" role="group" aria-label={t("Sayfa boyutu")}>
               {(Object.keys(BOOK_PAGE_SIZES) as BookPageSize[]).map((size) => {
                 const option = BOOK_PAGE_SIZES[size];
                 const active = pageSize === size;
@@ -956,16 +958,14 @@ function WriterWorkspace({
             </div>
             {pageFitted && zoom === 1 && (
               <p className="page-size-settings__note">
-                Sayfalar görüntülenirken küçültüldü; sayfa düzeni ve sayfa sayısı
-                değişmez. PDF gerçek {BOOK_PAGE_SIZES[pageSize].label} boyutunda dışa
-                aktarılır.
+                {t("Sayfalar görüntülenirken küçültüldü; sayfa düzeni ve sayfa sayısı değişmez. PDF gerçek")} {BOOK_PAGE_SIZES[pageSize].label} {t("boyutunda dışa aktarılır.")}
               </p>
             )}
           </div>
 
           <div className="spacing-settings">
             <SpacingControl
-              label="Satır aralığı"
+              label={t("Satır aralığı")}
               value={lineHeight}
               min={MIN_LINE_HEIGHT}
               max={MAX_LINE_HEIGHT}
@@ -978,7 +978,7 @@ function WriterWorkspace({
               }}
             />
             <SpacingControl
-              label="Paragraf aralığı"
+              label={t("Paragraf aralığı")}
               value={paragraphSpacing}
               min={MIN_PARAGRAPH_SPACING}
               max={MAX_PARAGRAPH_SPACING}
@@ -1032,14 +1032,14 @@ function EditorFooter({ editor }: { editor: Editor }) {
     <div className="writer-underbar">
       <span>
         {stats.words === 0
-          ? 'Henüz kelime yok'
-          : `${formatNumber(stats.words)} kelime · ${stats.minutes} dk okuma`}
+          ? t("Henüz kelime yok")
+          : t("{0} kelime · {1} dk okuma", [formatNumber(stats.words), stats.minutes])}
       </span>
       <span className="writer-underbar__hint">
         <kbd>Ctrl</kbd>
         <span>+</span>
         <kbd>S</kbd>
-        <span>ile kaydet</span>
+        <span>{t("ile kaydet")}</span>
       </span>
     </div>
   );

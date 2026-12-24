@@ -16,6 +16,8 @@ import type {
   UploadResult,
 } from '../../shared/types';
 import type { GlobalSearchResponse } from '../../shared/search';
+import { t, translateRuntimeMessage } from './i18n';
+
 
 export class ApiError extends Error {
   constructor(
@@ -84,7 +86,7 @@ async function readError(response: Response): Promise<string> {
   } catch {
     // The response was not JSON; use the generic fallback below.
   }
-  return 'Bir şeyler ters gitti. Lütfen tekrar dene.';
+  return t("Bir şeyler ters gitti. Lütfen tekrar dene.");
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -94,7 +96,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     response = await fetch(url, init);
   } catch {
     throw new ApiError(
-      'Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol.',
+      t("Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol."),
     );
   }
 
@@ -140,15 +142,15 @@ export function uploadFiles(
         resolve(data);
         return;
       }
-      reject(new ApiError(data?.error ?? 'Dosya yüklenemedi.', xhr.status));
+      reject(new ApiError(data?.error ?? t("Dosya yüklenemedi."), xhr.status));
     });
 
     xhr.addEventListener('error', () => {
-      reject(new ApiError('Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol.'));
+      reject(new ApiError(t("Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol.")));
     });
 
     xhr.addEventListener('abort', () => {
-      reject(new ApiError('Yükleme iptal edildi.'));
+      reject(new ApiError(t("Yükleme iptal edildi.")));
     });
 
     xhr.send(formData);
@@ -307,7 +309,7 @@ export const api = {
       response = await fetch('/api/backup/export');
     } catch {
       throw new ApiError(
-        'Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol.',
+        t("Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol."),
       );
     }
     if (!response.ok) {
@@ -327,20 +329,22 @@ export const api = {
       });
     } catch {
       throw new ApiError(
-        'Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol.',
+        t("Sunucuya ulaşılamadı. Uygulamanın arka planının çalıştığından emin ol."),
       );
     }
     const data = (await response.json().catch(() => null)) as
       | (BackupImportResult & { error?: string })
       | null;
     if (!response.ok || !data?.ok) {
-      throw new ApiError(data?.error ?? 'Yedek geri yüklenemedi.', response.status);
+      throw new ApiError(data?.error ?? t("Yedek geri yüklenemedi."), response.status);
     }
     return data;
   },
 };
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  return 'Bir şeyler ters gitti. Lütfen tekrar dene.';
+  if (error instanceof Error && error.message) {
+    return translateRuntimeMessage(error.message);
+  }
+  return t("Bir şeyler ters gitti. Lütfen tekrar dene.");
 }

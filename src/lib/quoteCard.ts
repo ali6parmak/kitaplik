@@ -1,3 +1,5 @@
+
+import { t } from './i18n';
 export type QuoteCardStyleId = 'cream' | 'night' | 'sakura' | 'forest';
 
 export interface QuoteCardStyle {
@@ -24,7 +26,7 @@ export const QUOTE_CARD_MIN_SHORT_FONT_SIZE = 36;
 export const QUOTE_CARD_STYLES: readonly QuoteCardStyle[] = [
   {
     id: 'cream',
-    label: 'Krem',
+    label: t("Krem"),
     backgroundStart: '#fbf4e8',
     backgroundEnd: '#eddfca',
     ink: '#2c2218',
@@ -35,7 +37,7 @@ export const QUOTE_CARD_STYLES: readonly QuoteCardStyle[] = [
   },
   {
     id: 'night',
-    label: 'Gece',
+    label: t("Gece"),
     backgroundStart: '#18222e',
     backgroundEnd: '#0a1018',
     ink: '#f4ead7',
@@ -57,7 +59,7 @@ export const QUOTE_CARD_STYLES: readonly QuoteCardStyle[] = [
   },
   {
     id: 'forest',
-    label: 'Orman',
+    label: t("Orman"),
     backgroundStart: '#223e33',
     backgroundEnd: '#11271f',
     ink: '#f4ead4',

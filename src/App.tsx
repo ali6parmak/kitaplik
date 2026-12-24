@@ -12,6 +12,8 @@ import { BrandMark } from './components/Brand';
 import { ThemeAtmosphere } from './components/ThemeAtmosphere';
 import { ThemeProvider } from './hooks/useTheme';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { t } from './lib/i18n';
+
 
 // The editor and the PDF reader are only loaded when they are needed, so the
 // library opens quickly.
@@ -51,7 +53,7 @@ function RouteFallback() {
   return (
     <div className="route-fallback" role="status" aria-live="polite">
       <BrandMark size={42} />
-      <span>Kitaplık hazırlanıyor…</span>
+      <span>{t("Kitaplık hazırlanıyor…")}</span>
     </div>
   );
 }

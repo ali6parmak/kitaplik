@@ -12,6 +12,8 @@ import {
 } from '../lib/quoteCard';
 import { errorMessage } from '../lib/api';
 import { useToast } from '../hooks/useToast';
+import { t } from '../lib/i18n';
+
 
 interface QuoteCardDialogProps {
   open: boolean;
@@ -142,7 +144,7 @@ function drawQuoteCard(
     return ctx.measureText(text).width;
   };
   const titleLines = fitWrappedText(
-    input.bookTitle.trim() || 'İsimsiz kitap',
+    input.bookTitle.trim() || t("İsimsiz kitap"),
     contentWidth,
     2,
     titleMeasure,
@@ -245,11 +247,11 @@ export function QuoteCardDialog({
 
   const canvasBlob = async (): Promise<Blob> => {
     const canvas = canvasRef.current;
-    if (!canvas) throw new Error('Kart görseli hazır değil.');
+    if (!canvas) throw new Error(t("Kart görseli hazır değil."));
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/png'),
     );
-    if (!blob) throw new Error('Kart görseli oluşturulamadı.');
+    if (!blob) throw new Error(t("Kart görseli oluşturulamadı."));
     return blob;
   };
 
@@ -266,7 +268,7 @@ export function QuoteCardDialog({
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      notify('Alıntı kartı PNG olarak indirildi.', 'success');
+      notify(t("Alıntı kartı PNG olarak indirildi."), 'success');
     } catch (error) {
       notify(errorMessage(error), 'error');
     } finally {
@@ -280,22 +282,22 @@ export function QuoteCardDialog({
       typeof ClipboardItem === 'undefined' ||
       typeof navigator.clipboard?.write !== 'function'
     ) {
-      notify('Bu tarayıcı panoya görsel kopyalamayı desteklemiyor.', 'error');
+      notify(t("Bu tarayıcı panoya görsel kopyalamayı desteklemiyor."), 'error');
       return;
     }
     setBusyAction('copy');
     try {
       const blob = await canvasBlob();
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      notify('Alıntı kartı panoya kopyalandı.', 'success');
+      notify(t("Alıntı kartı panoya kopyalandı."), 'success');
     } catch {
-      notify('Panoya kopyalanamadı; kartı PNG olarak indirebilirsin.', 'error');
+      notify(t("Panoya kopyalanamadı; kartı PNG olarak indirebilirsin."), 'error');
     } finally {
       setBusyAction(null);
     }
   };
 
-  const state = !ready ? 'Kart hazırlanıyor…' : 'Kart hazır';
+  const state = !ready ? t("Kart hazırlanıyor…") : t("Kart hazır");
 
   if (!open) return null;
 
@@ -321,15 +323,15 @@ export function QuoteCardDialog({
       <div className="modal__card quote-card-dialog">
         <header className="quote-card-dialog__head">
           <div>
-            <span className="quote-card-dialog__eyebrow">Paylaşılabilir alıntı</span>
-            <h2 id={titleId}>Alıntı kartı</h2>
+            <span className="quote-card-dialog__eyebrow">{t("Paylaşılabilir alıntı")}</span>
+            <h2 id={titleId}>{t("Alıntı kartı")}</h2>
           </div>
           <button
             type="button"
             className="quote-card-dialog__close"
             onClick={onClose}
-            aria-label="Alıntı kartını kapat"
-            title="Kapat"
+            aria-label={t("Alıntı kartını kapat")}
+            title={t("Kapat")}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -341,12 +343,12 @@ export function QuoteCardDialog({
               ref={canvasRef}
               className="quote-card-dialog__canvas"
               role="img"
-              aria-label={`${bookTitle || 'Kitap'} alıntı kartı önizlemesi`}
+              aria-label={t("{0} alıntı kartı önizlemesi", [bookTitle || 'Kitap'])}
             />
           </div>
 
           <div className="quote-card-dialog__controls">
-            <div className="quote-card-styles" role="radiogroup" aria-label="Kart stili">
+            <div className="quote-card-styles" role="radiogroup" aria-label={t("Kart stili")}>
               {QUOTE_CARD_STYLES.map((style) => {
                 const active = style.id === styleId;
                 return (
@@ -395,7 +397,7 @@ export function QuoteCardDialog({
                 ) : (
                   <Copy size={16} aria-hidden="true" />
                 )}
-                Kopyala
+                {t("Kopyala")}
               </button>
               <button
                 type="button"
@@ -408,13 +410,13 @@ export function QuoteCardDialog({
                 ) : (
                   <Download size={16} aria-hidden="true" />
                 )}
-                PNG indir
+                {t("PNG indir")}
               </button>
             </div>
 
             <span className="quote-card-dialog__note">
-              Kart, seçili alıntıyı kitap adı ve yazarıyla birlikte{' '}
-              {QUOTE_CARD_WIDTH} × {cardHeight} piksel PNG olarak dışa aktarır.
+              {t("Kart, seçili alıntıyı kitap adı ve yazarıyla birlikte")}{' '}
+              {QUOTE_CARD_WIDTH} × {cardHeight} {t("piksel PNG olarak dışa aktarır.")}
             </span>
           </div>
         </div>

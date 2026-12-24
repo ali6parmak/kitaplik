@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { t } from '../lib/i18n';
+
 
 interface SpacingControlProps {
   label: string;
@@ -66,7 +68,7 @@ export function SpacingControl({
         <h2>{label}</h2>
         <div className="spacing-control__tools">
           <label className="spacing-control__field">
-            <span className="sr-only">{label} değeri</span>
+            <span className="sr-only">{label} {t("değeri")}</span>
             <input
               className="spacing-control__input"
               type="text"
@@ -103,7 +105,7 @@ export function SpacingControl({
                   event.currentTarget.blur();
                 }
               }}
-              aria-label={`${label} değeri`}
+              aria-label={t("{0} değeri", [label])}
               autoComplete="off"
               spellCheck={false}
             />
@@ -118,8 +120,8 @@ export function SpacingControl({
             className="spacing-control__reset"
             onClick={() => applyValue(defaultValue)}
             disabled={value === defaultValue}
-            aria-label={`${label} için varsayılan değere dön`}
-            title={`Varsayılan: ${formatValue(defaultValue)}${unit ? ` ${unit}` : ''}`}
+            aria-label={t("{0} için varsayılan değere dön", [label])}
+            title={t("Varsayılan: {0}{1}", [formatValue(defaultValue), unit ? ` ${unit}` : ''])}
           >
             <RotateCcw size={13} aria-hidden="true" />
           </button>
@@ -137,7 +139,7 @@ export function SpacingControl({
           const next = clamp(Number(event.target.value), min, max);
           applyValue(next);
         }}
-        aria-label={`${label} kaydırıcısı`}
+        aria-label={t("{0} kaydırıcısı", [label])}
         aria-valuetext={formatValue(value)}
         style={{ '--fill': `${Math.min(100, Math.max(0, fill))}%` } as CSSProperties}
       />

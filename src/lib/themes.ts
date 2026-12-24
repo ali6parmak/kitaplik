@@ -1,3 +1,5 @@
+
+import { getLanguage, t } from './i18n';
 /**
  * Application themes.
  *
@@ -115,8 +117,8 @@ export interface AppTheme {
 export const APP_THEMES: AppTheme[] = [
   {
     id: 'default',
-    name: 'Klasik',
-    tagline: 'Sıcak kâğıt, orman yeşili',
+    name: t("Klasik"),
+    tagline: t("Sıcak kâğıt, orman yeşili"),
     colorScheme: 'light',
     tokens: DEFAULT_TOKENS,
     effect: null,
@@ -124,7 +126,7 @@ export const APP_THEMES: AppTheme[] = [
   {
     id: 'sakura',
     name: 'Sakura',
-    tagline: 'Saniyede beş santimetre',
+    tagline: t("Saniyede beş santimetre"),
     colorScheme: 'light',
     tokens: {
       '--bg': '#f8ebef',
@@ -181,8 +183,8 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'sakura',
     effect: {
       type: 'petals',
-      label: 'Sakura yaprakları',
-      description: 'Pembe taç yaprakları büyük ağaçtan usulca süzülsün.',
+      label: t("Sakura yaprakları"),
+      description: t("Pembe taç yaprakları büyük ağaçtan usulca süzülsün."),
       density: 26,
       speed: 0.8,
       opacity: 0.85,
@@ -191,8 +193,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'rain',
-    name: 'Yağmur',
-    tagline: 'Camda ince yağmur',
+    name: t("Yağmur"),
+    tagline: t("Camda ince yağmur"),
     colorScheme: 'dark',
     tokens: {
       '--bg': '#0d1a22',
@@ -248,8 +250,8 @@ export const APP_THEMES: AppTheme[] = [
     },
     effect: {
       type: 'rain',
-      label: 'Yağmur damlaları',
-      description: 'Camda ince yağmur çizgileri.',
+      label: t("Yağmur damlaları"),
+      description: t("Camda ince yağmur çizgileri."),
       density: 44,
       speed: 1,
       opacity: 0.55,
@@ -259,7 +261,7 @@ export const APP_THEMES: AppTheme[] = [
   {
     id: 'catppuccin-mocha',
     name: 'Catppuccin Mocha',
-    tagline: 'Pastel mocha tonları',
+    tagline: t("Pastel mocha tonları"),
     colorScheme: 'dark',
     tokens: {
       '--bg': '#1e1e2e',
@@ -317,8 +319,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'winter',
-    name: 'Kış',
-    tagline: 'Sessiz bir kar sabahı',
+    name: t("Kış"),
+    tagline: t("Sessiz bir kar sabahı"),
     colorScheme: 'light',
     tokens: {
       '--bg': '#d8e9f5',
@@ -375,8 +377,8 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'winter',
     effect: {
       type: 'snow',
-      label: 'Kar taneleri',
-      description: 'Kar taneleri usulca süzülsün; karla kaplı ağaçlar ufukta beklesin.',
+      label: t("Kar taneleri"),
+      description: t("Kar taneleri usulca süzülsün; karla kaplı ağaçlar ufukta beklesin."),
       density: 60,
       speed: 0.78,
       opacity: 1,
@@ -385,8 +387,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'starry-night',
-    name: 'Yıldızlı Gece',
-    tagline: 'Kayan yıldızlı bir gece',
+    name: t("Yıldızlı Gece"),
+    tagline: t("Kayan yıldızlı bir gece"),
     colorScheme: 'dark',
     tokens: {
       '--bg': '#0b1026',
@@ -442,8 +444,8 @@ export const APP_THEMES: AppTheme[] = [
     },
     effect: {
       type: 'shooting-stars',
-      label: 'Kayan yıldızlar',
-      description: 'Yıldızlar parlasın, kayan yıldızlar geçsin.',
+      label: t("Kayan yıldızlar"),
+      description: t("Yıldızlar parlasın, kayan yıldızlar geçsin."),
       density: 46,
       speed: 1,
       opacity: 0.9,
@@ -453,8 +455,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'autumn',
-    name: 'Sonbahar',
-    tagline: 'Rüzgârlı bir sonbahar',
+    name: t("Sonbahar"),
+    tagline: t("Rüzgârlı bir sonbahar"),
     colorScheme: 'light',
     tokens: {
       '--bg': '#ecd8bc',
@@ -511,8 +513,8 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'autumn',
     effect: {
       type: 'leaves',
-      label: 'Sonbahar yaprakları',
-      description: 'Rüzgârla savrulan yapraklar patikaya düşsün.',
+      label: t("Sonbahar yaprakları"),
+      description: t("Rüzgârla savrulan yapraklar patikaya düşsün."),
       density: 30,
       speed: 0.85,
       opacity: 0.95,
@@ -521,8 +523,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'summer',
-    name: 'Yaz',
-    tagline: 'Karahindiba rüzgârı',
+    name: getLanguage() === 'en' ? 'Summer' : 'Yaz',
+    tagline: t("Karahindiba rüzgârı"),
     colorScheme: 'light',
     tokens: {
       '--bg': '#dce8d2',
@@ -579,9 +581,9 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'summer',
     effect: {
       type: 'dandelions',
-      label: 'Karahindiba tüyleri',
+      label: t("Karahindiba tüyleri"),
       description:
-        'Rüzgârda uçuşan karahindiba tüyleri; güneş ve tarla eşlik etsin.',
+        t("Rüzgârda uçuşan karahindiba tüyleri; güneş ve tarla eşlik etsin."),
       density: 32,
       speed: 0.9,
       opacity: 1,
@@ -590,8 +592,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'sunset',
-    name: 'Günbatımı',
-    tagline: 'Ufukta güneş, önde deniz',
+    name: t("Günbatımı"),
+    tagline: t("Ufukta güneş, önde deniz"),
     colorScheme: 'dark',
     tokens: {
       '--bg': '#251a33',
@@ -648,8 +650,8 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'sunset',
     effect: {
       type: 'sunset-glints',
-      label: 'Deniz ve güneş ışığı',
-      description: 'Dalgalar kıyıya vursun, güneş ışığı suda titresin.',
+      label: t("Deniz ve güneş ışığı"),
+      description: t("Dalgalar kıyıya vursun, güneş ışığı suda titresin."),
       density: 20,
       speed: 1,
       opacity: 0.65,
@@ -658,8 +660,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'spring',
-    name: 'Bahar',
-    tagline: 'Yeşilin ve çiçeklerin mevsimi',
+    name: t("Bahar"),
+    tagline: t("Yeşilin ve çiçeklerin mevsimi"),
     colorScheme: 'light',
     tokens: {
       '--bg': '#dcebd3',
@@ -716,8 +718,8 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'spring',
     effect: {
       type: 'petals',
-      label: 'Bahar çiçekleri',
-      description: 'Beyaz ve pembe çiçek yaprakları usulca süzülsün.',
+      label: t("Bahar çiçekleri"),
+      description: t("Beyaz ve pembe çiçek yaprakları usulca süzülsün."),
       density: 16,
       speed: 0.7,
       opacity: 0.8,
@@ -726,8 +728,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'other-sky',
-    name: 'Başka Bir Gökyüzünün Altında',
-    tagline: 'Karlı tepede ay ışığı ve sakura',
+    name: t("Başka Bir Gökyüzünün Altında"),
+    tagline: t("Karlı tepede ay ışığı ve sakura"),
     colorScheme: 'dark',
     tokens: {
       '--bg': '#0b1226',
@@ -784,8 +786,8 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'under-sky',
     effect: {
       type: 'petals',
-      label: 'Yıldızlar ve sakura yaprakları',
-      description: 'Yıldızlar usulca parlasın, sakura yaprakları ara sıra uçuşsun.',
+      label: t("Yıldızlar ve sakura yaprakları"),
+      description: t("Yıldızlar usulca parlasın, sakura yaprakları ara sıra uçuşsun."),
       density: 9,
       speed: 0.5,
       opacity: 0.85,
@@ -794,8 +796,8 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'other-sky-2',
-    name: 'Başka Bir Gökyüzünün Altında 2',
-    tagline: 'Yıldızların altında iki kişi ve mavi bir kuş',
+    name: t("Başka Bir Gökyüzünün Altında 2"),
+    tagline: t("Yıldızların altında iki kişi ve mavi bir kuş"),
     colorScheme: 'dark',
     tokens: {
       '--bg': '#08141c',
@@ -852,8 +854,8 @@ export const APP_THEMES: AppTheme[] = [
     scenery: 'under-sky-two',
     effect: {
       type: 'petals',
-      label: 'Yıldızlar ve sakura yaprakları',
-      description: 'Yıldızlar parlasın, sakura yaprakları iki arkadaşa eşlik etsin.',
+      label: t("Yıldızlar ve sakura yaprakları"),
+      description: t("Yıldızlar parlasın, sakura yaprakları iki arkadaşa eşlik etsin."),
       density: 9,
       speed: 0.5,
       opacity: 0.85,

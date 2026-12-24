@@ -7,6 +7,8 @@ import {
   getAnnotationColor,
   type AnnotationColor,
 } from '../../shared/types';
+import { t } from '../lib/i18n';
+
 
 interface NoteEditorDialogProps {
   open: boolean;
@@ -86,7 +88,7 @@ export function NoteEditorDialog({
           if (busy) return;
           const trimmed = note.trim();
           if (!trimmed && !allowEmptyNote) {
-            setLocalError('Notuna bir şeyler yaz.');
+            setLocalError(t("Notuna bir şeyler yaz."));
             textareaRef.current?.focus();
             return;
           }
@@ -95,7 +97,7 @@ export function NoteEditorDialog({
         }}
       >
         <h2 id={titleId}>
-          {mode === 'create' ? 'Not ekle' : (title ?? 'Notu düzenle')}
+          {mode === 'create' ? t("Not ekle") : (title ?? t("Notu düzenle"))}
         </h2>
 
         <blockquote
@@ -106,7 +108,7 @@ export function NoteEditorDialog({
         </blockquote>
 
         <label className="field note-editor__field" htmlFor={noteId}>
-          <span className="field__label">Notun</span>
+          <span className="field__label">{t("Notun")}</span>
           <textarea
             id={noteId}
             ref={textareaRef}
@@ -124,7 +126,7 @@ export function NoteEditorDialog({
             }}
             rows={4}
             maxLength={MAX_ANNOTATION_NOTE_LENGTH}
-            placeholder="Bu bölümle ilgili notunu yaz…"
+            placeholder={t("Bu bölümle ilgili notunu yaz…")}
             aria-invalid={Boolean(shownError)}
             aria-describedby={shownError ? errorId : undefined}
           />
@@ -132,20 +134,17 @@ export function NoteEditorDialog({
 
         {mode === 'edit' && allowEmptyNote && (
           <p className="note-editor__hint">
-            Not alanını boş bırakırsan bu kayıt yalnızca renkli bir vurgu olarak
-            kalır.
+            {t("Not alanını boş bırakırsan bu kayıt yalnızca renkli bir vurgu olarak kalır.")}
           </p>
         )}
         {mode === 'create' && allowEmptyNote && (
           <p className="note-editor__hint">
-            Not alanını boş bırakırsan seçim, not metni olmayan boş bir not
-            işareti olarak kaydedilir. Yalnızca renkli vurgu için araç
-            çubuğundaki renklerden birini seçebilirsin.
+            {t("Not alanını boş bırakırsan seçim, not metni olmayan boş bir not işareti olarak kaydedilir. Yalnızca renkli vurgu için araç çubuğundaki renklerden birini seçebilirsin.")}
           </p>
         )}
 
         <fieldset className="note-editor__colors">
-          <legend>Vurgu rengi</legend>
+          <legend>{t("Vurgu rengi")}</legend>
           <div className="note-color-picker">
             {ANNOTATION_COLORS.map((option) => {
               const active = color === option.id;
@@ -156,8 +155,8 @@ export function NoteEditorDialog({
                   className={`note-color ${active ? 'is-active' : ''}`}
                   onClick={() => setColor(option.id)}
                   aria-pressed={active}
-                  aria-label={option.label}
-                  title={option.label}
+                  aria-label={t(option.label)}
+                  title={t(option.label)}
                 >
                   <span style={{ background: option.value }} aria-hidden="true" />
                 </button>
@@ -174,11 +173,11 @@ export function NoteEditorDialog({
 
         <div className="modal__actions">
           <button type="button" className="btn btn--soft" onClick={onCancel} disabled={busy}>
-            Vazgeç
+            {t("Vazgeç")}
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            {mode === 'create' ? 'Notu kaydet' : (submitLabel ?? 'Notu güncelle')}
+            {mode === 'create' ? t("Notu kaydet") : (submitLabel ?? t("Notu güncelle"))}
           </button>
         </div>
       </form>

@@ -6,6 +6,8 @@ import {
   type ReaderSearchHit,
   type ReaderSearchSink,
 } from './ReaderSearchBox';
+import { t } from '../lib/i18n';
+
 
 interface PdfSearchHit extends ReaderSearchHit {
   page: number;
@@ -42,7 +44,7 @@ export function PdfSearchBox({ pdfDocument, onJumpToPage, onOpen }: PdfSearchBox
           matches.forEach((match, index) => {
             found.push({
               id: `pdf-${pageNumber}-${index}-${match.start}`,
-              locationLabel: `Sayfa ${pageNumber}`,
+              locationLabel: t("Sayfa {0}", [pageNumber]),
               page: pageNumber,
               before: match.before,
               match: match.match,
@@ -67,9 +69,9 @@ export function PdfSearchBox({ pdfDocument, onJumpToPage, onOpen }: PdfSearchBox
   return (
     <ReaderSearchBox<PdfSearchHit>
       disabled={!pdfDocument}
-      placeholder="PDF içinde ara…"
-      openLabel="PDF içinde ara"
-      progressLabel={(scanned, total) => `${scanned} / ${total} sayfa tarandı…`}
+      placeholder={t("PDF içinde ara…")}
+      openLabel={t("PDF içinde ara")}
+      progressLabel={(scanned, total) => t("{0} / {1} sayfa tarandı…", [scanned, total])}
       onOpen={onOpen}
       run={run}
       onSelect={(hit) => onJumpToPage(hit.page)}

@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import type { Library } from '../../shared/types';
+import { t } from '../lib/i18n';
+import { displayLibraryName } from '../lib/libraryRoutes';
+
 
 interface BulkMoveDialogProps {
   open: boolean;
@@ -58,12 +61,12 @@ export function BulkMoveDialog({
           if (destination) onMove(destination);
         }}
       >
-        <h2 id={titleId}>{count} kitap nereye taşınsın?</h2>
+        <h2 id={titleId}>{count} {t("kitap nereye taşınsın?")}</h2>
 
         {destinations.length === 0 ? (
-          <p>Bu kitapları taşıyabileceğin başka bir kütüphane yok.</p>
+          <p>{t("Bu kitapları taşıyabileceğin başka bir kütüphane yok.")}</p>
         ) : (
-          <div className="move-options" role="radiogroup" aria-label="Hedef kütüphane">
+          <div className="move-options" role="radiogroup" aria-label={t("Hedef kütüphane")}>
             {destinations.map((library) => (
               <label
                 key={library.id}
@@ -76,7 +79,7 @@ export function BulkMoveDialog({
                   checked={destination === library.id}
                   onChange={() => setDestination(library.id)}
                 />
-                <span>{library.name}</span>
+                <span>{displayLibraryName(library.name)}</span>
               </label>
             ))}
           </div>
@@ -90,7 +93,7 @@ export function BulkMoveDialog({
 
         <div className="modal__actions">
           <button type="button" className="btn btn--soft" onClick={onCancel} disabled={busy}>
-            Vazgeç
+            {t("Vazgeç")}
           </button>
           <button
             type="submit"
@@ -98,7 +101,7 @@ export function BulkMoveDialog({
             disabled={busy || !destination}
           >
             {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            Taşı
+            {t("Taşı")}
           </button>
         </div>
       </form>

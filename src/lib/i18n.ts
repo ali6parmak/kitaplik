@@ -28,7 +28,8 @@ interface LocaleHost {
 }
 
 function localeHost(): LocaleHost {
-  return globalThis as unknown as LocaleHost;
+  const host = globalThis as unknown as LocaleHost & { window?: unknown };
+  return host.window === undefined ? {} : host;
 }
 
 function readStoredLanguage(): Language {
@@ -83,6 +84,37 @@ function interpolate(template: string, values?: TranslationValues): string {
   });
 }
 
+const ENGLISH_PLURALS: Record<string, string> = {
+  books: 'book',
+  chapters: 'chapter',
+  characters: 'character',
+  entries: 'entry',
+  files: 'file',
+  highlights: 'highlight',
+  items: 'item',
+  libraries: 'library',
+  lines: 'line',
+  notes: 'note',
+  pages: 'page',
+  records: 'record',
+  results: 'result',
+  rows: 'row',
+  tags: 'tag',
+  words: 'word',
+};
+
+function normalizeEnglishPlurals(text: string): string {
+  return text.replace(/\b1 ([A-Za-z]+)\b/g, (match, word: string) => {
+    const singular = ENGLISH_PLURALS[word.toLowerCase()];
+    if (!singular) return match;
+    const cased =
+      word[0] === word[0].toUpperCase()
+        ? `${singular[0].toUpperCase()}${singular.slice(1)}`
+        : singular;
+    return `1 ${cased}`;
+  });
+}
+
 export function translate(
   language: Language,
   message: string,
@@ -90,7 +122,8 @@ export function translate(
 ): string {
   const template =
     language === 'en' ? (EN_MESSAGES[message] ?? message) : message;
-  return interpolate(template, values);
+  const result = interpolate(template, values);
+  return language === 'en' ? normalizeEnglishPlurals(result) : result;
 }
 
 /** Translate a Turkish source string into the active interface language. */
@@ -130,14 +163,15 @@ let runtimeTemplates: RuntimeTemplate[] | null = null;
 export function translateRuntimeMessage(message: string): string {
   if (currentLanguage === 'tr') return message;
   const direct = EN_MESSAGES[message];
-  if (direct) return direct;
+  if (direct) return normalizeEnglishPlurals(direct);
   if (!runtimeTemplates) runtimeTemplates = compileRuntimeTemplates();
   for (const template of runtimeTemplates) {
     const match = template.pattern.exec(message);
     if (!match) continue;
-    return template.translation.replace(/\{(\d+)\}/g, (token, index: string) => {
+    const result = template.translation.replace(/\{(\d+)\}/g, (token, index: string) => {
       return match[Number(index) + 1] ?? token;
     });
+    return normalizeEnglishPlurals(result);
   }
   return message;
 }

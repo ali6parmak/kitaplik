@@ -24,6 +24,8 @@ import { useToast } from '../hooks/useToast';
 import { ConfirmDialog } from './ConfirmDialog';
 import { NoteEditorDialog } from './NoteEditorDialog';
 import { QuoteCardDialog } from './QuoteCardDialog';
+import { t } from '../lib/i18n';
+
 
 interface NotesPanelProps {
   bookTitle: string;
@@ -100,9 +102,9 @@ export function NotesPanel({
 
   const locationLabel = (annotation: BookAnnotation) =>
     isPdfAnnotation(annotation)
-      ? `Sayfa ${annotation.page}`
+      ? t("Sayfa {0}", [annotation.page])
       : chapterTitles?.[annotation.chapter]?.trim() ||
-        `Bölüm ${annotation.chapter + 1}`;
+        t("Bölüm {0}", [annotation.chapter + 1]);
 
   const sorted = useMemo(
     () =>
@@ -168,7 +170,7 @@ export function NotesPanel({
     try {
       await onUpdateAnnotation(editing.id, { note, color });
       setEditing(null);
-      notify('Not güncellendi.', 'success');
+      notify(t("Not güncellendi."), 'success');
     } catch (error) {
       setEditError(errorMessage(error));
     } finally {
@@ -183,7 +185,7 @@ export function NotesPanel({
     try {
       await onDeleteAnnotation(target.id);
       setPendingDelete(null);
-      notify(target.kind === 'note' ? 'Not silindi.' : 'Vurgu kaldırıldı.', 'info');
+      notify(target.kind === 'note' ? t("Not silindi.") : t("Vurgu kaldırıldı."), 'info');
     } catch (error) {
       notify(errorMessage(error), 'error');
     } finally {
@@ -193,9 +195,9 @@ export function NotesPanel({
 
   const exportMarkdown = () => {
     const lines: string[] = [
-      `# ${bookTitle} — Notlar ve vurgular`,
+      t("# {0} — Notlar ve vurgular", [bookTitle]),
       '',
-      `${noteCount} not · ${highlightCount} vurgu`,
+      t("{0} not · {1} vurgu", [noteCount, highlightCount]),
     ];
     let currentKey: number | null = null;
 
@@ -210,7 +212,7 @@ export function NotesPanel({
       if (annotation.kind === 'note' && annotation.note) {
         lines.push('', annotation.note);
       }
-      lines.push('', `_Renk: ${getAnnotationColor(annotation.color).label}_`, '');
+      lines.push('', t("_Renk: {0}_", [t(getAnnotationColor(annotation.color).label)]), '');
     }
 
     const safeTitle =
@@ -231,7 +233,7 @@ export function NotesPanel({
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    notify('Notlar Markdown olarak indirildi.', 'success');
+    notify(t("Notlar Markdown olarak indirildi."), 'success');
   };
 
   return (
@@ -239,16 +241,16 @@ export function NotesPanel({
       id="reader-notes-panel"
       ref={panelRef}
       className="notes-panel"
-      aria-label="Notlar ve vurgular"
+      aria-label={t("Notlar ve vurgular")}
     >
       <header className="notes-panel__header">
         <div>
           <span className="notes-panel__eyebrow">{formatLabel}</span>
-          <h2>Notlar ve vurgular</h2>
+          <h2>{t("Notlar ve vurgular")}</h2>
           <p className="notes-panel__summary">
             {annotations.length === 0
-              ? 'Henüz kayıt yok'
-              : `${noteCount} not · ${highlightCount} vurgu`}
+              ? t("Henüz kayıt yok")
+              : t("{0} not · {1} vurgu", [noteCount, highlightCount])}
           </p>
         </div>
         <div className="notes-panel__header-actions">
@@ -257,8 +259,8 @@ export function NotesPanel({
               type="button"
               className="notes-panel__close"
               onClick={exportMarkdown}
-              aria-label="Notları Markdown olarak indir"
-              title="Markdown olarak indir"
+              aria-label={t("Notları Markdown olarak indir")}
+              title={t("Markdown olarak indir")}
             >
               <Download size={17} aria-hidden="true" />
             </button>
@@ -267,8 +269,8 @@ export function NotesPanel({
             type="button"
             className="notes-panel__close"
             onClick={onClose}
-            aria-label="Notlar panelini kapat"
-            title="Kapat"
+            aria-label={t("Notlar panelini kapat")}
+            title={t("Kapat")}
           >
             <X size={19} aria-hidden="true" />
           </button>
@@ -281,12 +283,10 @@ export function NotesPanel({
             <span className="notes-panel__empty-icon">
               <StickyNote size={24} aria-hidden="true" />
             </span>
-            <h3>Henüz not ya da vurgu yok</h3>
+            <h3>{t("Henüz not ya da vurgu yok")}</h3>
             <p>
-              Bir metin seç. Açılan araç çubuğundan bir renge tıklayarak notsuz
-              işaretle, <strong>Alıntı</strong> ile kart oluştur ya da{' '}
-              <strong>Not ekle</strong> ile notunu yaz; boş bırakırsan boş bir
-              not işareti kaydedilir.
+              {t("Bir metin seç. Açılan araç çubuğundan bir renge tıklayarak notsuz işaretle,")} <strong>{t("Alıntı")}</strong> {t("ile kart oluştur ya da")}{' '}
+              <strong>{t("Not ekle")}</strong> {t("ile notunu yaz; boş bırakırsan boş bir not işareti kaydedilir.")}
             </p>
           </div>
         ) : (
@@ -294,12 +294,12 @@ export function NotesPanel({
             <div className="notes-filters">
               <label className="notes-filter-search">
                 <Search size={14} aria-hidden="true" />
-                <span className="sr-only">Notlarda ara</span>
+                <span className="sr-only">{t("Notlarda ara")}</span>
                 <input
                   type="search"
                   value={filterQuery}
                   onChange={(event) => setFilterQuery(event.target.value)}
-                  placeholder="Notlarda ve vurgularda ara"
+                  placeholder={t("Notlarda ve vurgularda ara")}
                   autoComplete="off"
                   spellCheck={false}
                 />
@@ -308,7 +308,7 @@ export function NotesPanel({
                     type="button"
                     className="notes-filter-search__clear"
                     onClick={() => setFilterQuery('')}
-                    aria-label="Not aramasını temizle"
+                    aria-label={t("Not aramasını temizle")}
                   >
                     <X size={12} aria-hidden="true" />
                   </button>
@@ -318,13 +318,13 @@ export function NotesPanel({
                 <div
                   className="notes-filter-group"
                   role="group"
-                  aria-label="Kayıt türü"
+                  aria-label={t("Kayıt türü")}
                 >
                   {(
                     [
-                      ['all', 'Tümü'],
-                      ['note', 'Notlar'],
-                      ['highlight', 'Vurgular'],
+                      ['all', t("Tümü")],
+                      ['note', t("Notlar")],
+                      ['highlight', t("Vurgular")],
                     ] as const
                   ).map(([value, label]) => (
                     <button
@@ -343,16 +343,16 @@ export function NotesPanel({
                 <div
                   className="notes-filter-colors"
                   role="group"
-                  aria-label="Renk filtresi"
+                  aria-label={t("Renk filtresi")}
                 >
                   <button
                     type="button"
                     className={`notes-filter-color notes-filter-color--all ${
                       colorFilter === 'all' ? 'is-active' : ''
                     }`}
-                    aria-label="Tüm renkler"
+                    aria-label={t("Tüm renkler")}
                     aria-pressed={colorFilter === 'all'}
-                    title="Tüm renkler"
+                    title={t("Tüm renkler")}
                     onClick={() => setColorFilter('all')}
                   >
                     <span aria-hidden="true" />
@@ -365,9 +365,9 @@ export function NotesPanel({
                         colorFilter === color.id ? 'is-active' : ''
                       }`}
                       style={{ '--swatch': color.value } as CSSProperties}
-                      aria-label={`${color.label} rengi`}
+                      aria-label={t("{0} rengi", [t(color.label)])}
                       aria-pressed={colorFilter === color.id}
-                      title={color.label}
+                      title={t(color.label)}
                       onClick={() => setColorFilter(color.id)}
                     >
                       <span style={{ background: color.value }} aria-hidden="true" />
@@ -378,8 +378,8 @@ export function NotesPanel({
               <div className="notes-filter-meta" aria-live="polite">
                 <span>
                   {hasFilters
-                    ? `${filteredSorted.length} / ${annotations.length} kayıt gösteriliyor`
-                    : `${annotations.length} kayıt`}
+                    ? t("{0} / {1} kayıt gösteriliyor", [filteredSorted.length, annotations.length])
+                    : t("{0} kayıt", [annotations.length])}
                 </span>
                 {hasFilters && (
                   <button
@@ -387,7 +387,7 @@ export function NotesPanel({
                     className="notes-filter-clear"
                     onClick={clearFilters}
                   >
-                    Filtreleri temizle
+                    {t("Filtreleri temizle")}
                   </button>
                 )}
               </div>
@@ -398,8 +398,8 @@ export function NotesPanel({
                 <span className="notes-panel__empty-icon">
                   <Search size={20} aria-hidden="true" />
                 </span>
-                <h3>Eşleşen kayıt yok</h3>
-                <p>Filtreleri değiştirip yeniden dene.</p>
+                <h3>{t("Eşleşen kayıt yok")}</h3>
+                <p>{t("Filtreleri değiştirip yeniden dene.")}</p>
               </div>
             ) : (
               groups.map((group) => (
@@ -424,19 +424,19 @@ export function NotesPanel({
                           type="button"
                           className="note-card__main"
                           onClick={() => onJump(annotation)}
-                          title="Konuma git"
+                          title={t("Konuma git")}
                         >
                           <span className="note-card__meta">
                             <span className="note-card__kind">
                               {annotation.kind === 'note' ? (
                                 <>
                                   <StickyNote size={12} aria-hidden="true" />
-                                  Not
+                                  {t("Not")}
                                 </>
                               ) : (
                                 <>
                                   <Highlighter size={12} aria-hidden="true" />
-                                  Vurgu
+                                  {t("Vurgu")}
                                 </>
                               )}
                             </span>
@@ -456,11 +456,11 @@ export function NotesPanel({
                               setEditError(null);
                               setEditing(annotation);
                             }}
-                            aria-label={`${annotation.text.slice(0, 50)} kaydını düzenle`}
+                            aria-label={t("{0} kaydını düzenle", [annotation.text.slice(0, 50)])}
                             title={
                               annotation.kind === 'note'
-                                ? 'Notu düzenle'
-                                : 'Vurguyu düzenle'
+                                ? t("Notu düzenle")
+                                : t("Vurguyu düzenle")
                             }
                           >
                             <Pencil size={14} aria-hidden="true" />
@@ -469,8 +469,8 @@ export function NotesPanel({
                             type="button"
                             className="note-card__action"
                             onClick={() => setQuoteTarget(annotation)}
-                            aria-label={`${annotation.text.slice(0, 50)} için alıntı kartı oluştur`}
-                            title="Alıntı kartı oluştur"
+                            aria-label={t("{0} için alıntı kartı oluştur", [annotation.text.slice(0, 50)])}
+                            title={t("Alıntı kartı oluştur")}
                           >
                             <Quote size={14} aria-hidden="true" />
                           </button>
@@ -478,9 +478,9 @@ export function NotesPanel({
                             type="button"
                             className="note-card__action note-card__action--danger"
                             onClick={() => setPendingDelete(annotation)}
-                            aria-label={`${annotation.text.slice(0, 50)} kaydını sil`}
+                            aria-label={t("{0} kaydını sil", [annotation.text.slice(0, 50)])}
                             title={
-                              annotation.kind === 'note' ? 'Notu sil' : 'Vurguyu kaldır'
+                              annotation.kind === 'note' ? t("Notu sil") : t("Vurguyu kaldır")
                             }
                           >
                             <Trash2 size={14} aria-hidden="true" />
@@ -511,8 +511,8 @@ export function NotesPanel({
         excerpt={editing?.text ?? ''}
         initialNote={editing?.note ?? ''}
         initialColor={editing?.color ?? DEFAULT_ANNOTATION_COLOR}
-        title={editing?.kind === 'note' ? 'Notu düzenle' : 'Vurguyu düzenle'}
-        submitLabel={editing?.kind === 'note' ? 'Notu güncelle' : 'Kaydet'}
+        title={editing?.kind === 'note' ? t("Notu düzenle") : t("Vurguyu düzenle")}
+        submitLabel={editing?.kind === 'note' ? t("Notu güncelle") : t("Kaydet")}
         allowEmptyNote
         busy={editBusy}
         error={editError}
@@ -529,16 +529,16 @@ export function NotesPanel({
         open={Boolean(pendingDelete)}
         title={
           pendingDelete?.kind === 'note'
-            ? 'Bu not silinsin mi?'
-            : 'Bu vurgu kaldırılsın mı?'
+            ? t("Bu not silinsin mi?")
+            : t("Bu vurgu kaldırılsın mı?")
         }
         description={
           pendingDelete?.kind === 'note'
-            ? 'Seçili metindeki not ve vurgu kaldırılacak. Bu işlem geri alınamaz.'
-            : 'Seçili metindeki vurgu kaldırılacak. Bu işlem geri alınamaz.'
+            ? t("Seçili metindeki not ve vurgu kaldırılacak. Bu işlem geri alınamaz.")
+            : t("Seçili metindeki vurgu kaldırılacak. Bu işlem geri alınamaz.")
         }
-        confirmLabel={pendingDelete?.kind === 'note' ? 'Notu sil' : 'Vurguyu kaldır'}
-        cancelLabel="Vazgeç"
+        confirmLabel={pendingDelete?.kind === 'note' ? t("Notu sil") : t("Vurguyu kaldır")}
+        cancelLabel={t("Vazgeç")}
         tone="danger"
         busy={deleteBusy}
         onCancel={() => {

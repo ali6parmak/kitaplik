@@ -1,6 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { BrandMark } from './Brand';
+import { t } from '../lib/i18n';
+
 
 interface AppErrorBoundaryProps {
   children: ReactNode;
@@ -35,10 +37,9 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
           <span className="error-boundary__icon" aria-hidden="true">
             <CircleAlert size={24} />
           </span>
-          <h1>Bu sayfa açılamadı</h1>
+          <h1>{t("Bu sayfa açılamadı")}</h1>
           <p>
-            Beklenmeyen bir sorun oluştu. Kitapların ve yazdıkların güvende; sayfayı
-            yenileyerek tekrar deneyebilirsin.
+            {t("Beklenmeyen bir sorun oluştu. Kitapların ve yazdıkların güvende; sayfayı yenileyerek tekrar deneyebilirsin.")}
           </p>
           <div className="error-boundary__actions">
             <button
@@ -47,10 +48,10 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
               onClick={() => window.location.reload()}
             >
               <RefreshCw size={16} aria-hidden="true" />
-              Sayfayı yenile
+              {t("Sayfayı yenile")}
             </button>
             <a className="btn btn--soft" href="/">
-              Kitaplığa dön
+              {t("Kitaplığa dön")}
             </a>
           </div>
         </div>

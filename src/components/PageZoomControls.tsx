@@ -1,5 +1,7 @@
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import { clampWriterZoom, MAX_WRITER_ZOOM, MIN_WRITER_ZOOM } from '../lib/writerLayout';
+import { t } from '../lib/i18n';
+
 
 interface PageZoomControlsProps {
   zoom: number;
@@ -19,8 +21,8 @@ export function PageZoomControls({ zoom, scale, onZoomChange }: PageZoomControls
         className="writer-page-nav__btn"
         onClick={() => adjust(1 / 1.2)}
         disabled={zoom <= MIN_WRITER_ZOOM + 0.001}
-        aria-label="Uzaklaştır"
-        title="Uzaklaştır"
+        aria-label={t("Uzaklaştır")}
+        title={t("Uzaklaştır")}
       >
         <ZoomOut size={16} aria-hidden="true" />
       </button>
@@ -29,8 +31,8 @@ export function PageZoomControls({ zoom, scale, onZoomChange }: PageZoomControls
         className="writer-page-nav__zoom"
         onClick={() => onZoomChange(1)}
         disabled={Math.abs(zoom - 1) < 0.001}
-        aria-label={`Yakınlaştırma %${percent}. Ekrana sığdırmak için tıkla.`}
-        title="Sayfayı ekrana sığdır"
+        aria-label={t("Yakınlaştırma %{0}. Ekrana sığdırmak için tıkla.", [percent])}
+        title={t("Sayfayı ekrana sığdır")}
       >
         %{percent}
       </button>
@@ -39,8 +41,8 @@ export function PageZoomControls({ zoom, scale, onZoomChange }: PageZoomControls
         className="writer-page-nav__btn"
         onClick={() => adjust(1.2)}
         disabled={zoom >= MAX_WRITER_ZOOM - 0.001}
-        aria-label="Yakınlaştır"
-        title="Yakınlaştır"
+        aria-label={t("Yakınlaştır")}
+        title={t("Yakınlaştır")}
       >
         <ZoomIn size={16} aria-hidden="true" />
       </button>

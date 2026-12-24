@@ -2507,6 +2507,74 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       assert.equal(buffer.subarray(0, 5).toString('latin1'), '%PDF-');
     });
 
+    await t.test('dil: İngilizce arayüz ve Türkçeye dönüş', async () => {
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelf-book');
+      assert.equal(
+        await page.evaluate(() => document.documentElement.lang),
+        'tr',
+      );
+      await page.locator('.theme-trigger--library').click();
+      await page.waitForSelector('dialog[open] .theme-dialog');
+      await page.getByRole('radio', { name: 'English', exact: true }).click();
+      await waitForValue(
+        async () =>
+          await page.evaluate(
+            () =>
+              document.documentElement.lang === 'en' &&
+              window.localStorage.getItem('kitaplik.language') === 'en',
+          ),
+        'İngilizce dil tercihinin uygulanması',
+        15_000,
+      );
+      await page.waitForSelector('.shelf-book');
+      assert.match(await page.locator('.site-header').innerText(), /Search/);
+      assert.match(await page.locator('.library-nav').innerText(), /LIBRARIES/i);
+      assert.match(
+        await page.locator('.library-chip__name').first().innerText(),
+        /General/,
+      );
+
+      await page.goto(`${base}/read/${markdownBookId}`, {
+        waitUntil: 'networkidle',
+      });
+      await page.waitForSelector('.reflow-chapter__body p');
+      assert.match(
+        await page.locator('.reader-top__actions').innerText(),
+        /Appearance/,
+      );
+
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.shelf-book');
+      await page.locator('.theme-trigger--library').click();
+      await page.waitForSelector('dialog[open] .theme-dialog');
+      assert.equal(
+        await page.locator('dialog[open] .theme-dialog h2').innerText(),
+        'Theme',
+      );
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
+      await waitForValue(
+        async () => (await page.locator('dialog[open]').count()) === 0,
+        'İngilizce tema penceresinin kapanması',
+      );
+
+      await page.locator('.theme-trigger--library').click();
+      await page.waitForSelector('dialog[open] .theme-dialog');
+      await page.getByRole('radio', { name: 'Türkçe', exact: true }).click();
+      await waitForValue(
+        async () =>
+          await page.evaluate(
+            () =>
+              document.documentElement.lang === 'tr' &&
+              window.localStorage.getItem('kitaplik.language') === 'tr',
+          ),
+        'Türkçe dil tercihine dönüş',
+        15_000,
+      );
+      await page.waitForSelector('.shelf-book');
+      assert.match(await page.locator('.site-header').innerText(), /Ara/);
+    });
+
     assert.deepEqual(browserErrors, [], `Tarayıcı hataları:\n${browserErrors.join('\n')}`);
   } finally {
     await browser?.close().catch(() => undefined);

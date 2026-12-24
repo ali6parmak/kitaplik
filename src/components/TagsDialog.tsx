@@ -5,6 +5,8 @@ import {
   MAX_TAG_LENGTH,
   normalizeBookTags,
 } from '../../shared/types';
+import { t } from '../lib/i18n';
+
 
 interface TagsDialogProps {
   open: boolean;
@@ -103,16 +105,16 @@ export function TagsDialog({
           submit();
         }}
       >
-        <h2 id={titleId}>Etiketler</h2>
+        <h2 id={titleId}>{t("Etiketler")}</h2>
         <p className="tags-dialog__lead">
-          “{bookTitle}” için etiket ekle. Etiketler aramada da bulunur.
+          “{bookTitle}{t("” için etiket ekle. Etiketler aramada da bulunur.")}
         </p>
 
-        <div className="tags-dialog__list" aria-label="Kitabın etiketleri">
+        <div className="tags-dialog__list" aria-label={t("Kitabın etiketleri")}>
           {tags.length === 0 ? (
             <span className="tags-dialog__empty">
               <Tag size={15} aria-hidden="true" />
-              Henüz etiket yok
+              {t("Henüz etiket yok")}
             </span>
           ) : (
             tags.map((tag) => (
@@ -121,8 +123,8 @@ export function TagsDialog({
                 <button
                   type="button"
                   onClick={() => removeTag(tag)}
-                  aria-label={`${tag} etiketini kaldır`}
-                  title="Etiketi kaldır"
+                  aria-label={t("{0} etiketini kaldır", [tag])}
+                  title={t("Etiketi kaldır")}
                   disabled={busy}
                 >
                   <X size={13} aria-hidden="true" />
@@ -145,15 +147,15 @@ export function TagsDialog({
               if (event.key === 'Enter' || event.key === ',') {
                 event.preventDefault();
                 if (tags.length >= MAX_BOOK_TAGS) {
-                  setLocalError(`En fazla ${MAX_BOOK_TAGS} etiket ekleyebilirsin.`);
+                  setLocalError(t("En fazla {0} etiket ekleyebilirsin.", [MAX_BOOK_TAGS]));
                   return;
                 }
                 addTags(input);
               }
             }}
             maxLength={MAX_TAG_LENGTH * 2}
-            placeholder="Etiket yaz ve Enter’a bas…"
-            aria-label="Yeni etiket"
+            placeholder={t("Etiket yaz ve Enter’a bas…")}
+            aria-label={t("Yeni etiket")}
             autoComplete="off"
             disabled={busy}
           />
@@ -162,7 +164,7 @@ export function TagsDialog({
             className="btn btn--soft tags-dialog__add-btn"
             onClick={() => {
               if (tags.length >= MAX_BOOK_TAGS) {
-                setLocalError(`En fazla ${MAX_BOOK_TAGS} etiket ekleyebilirsin.`);
+                setLocalError(t("En fazla {0} etiket ekleyebilirsin.", [MAX_BOOK_TAGS]));
                 return;
               }
               addTags(input);
@@ -170,13 +172,13 @@ export function TagsDialog({
             disabled={busy || !input.trim()}
           >
             <Plus size={15} aria-hidden="true" />
-            Ekle
+            {t("Ekle")}
           </button>
         </div>
 
         {suggestionList.length > 0 && (
           <div className="tags-dialog__suggestions">
-            <span className="field__label">Kitaplığındaki etiketler</span>
+            <span className="field__label">{t("Kitaplığındaki etiketler")}</span>
             <div className="tags-dialog__suggestion-list">
               {suggestionList.map((tag) => (
                 <button
@@ -185,7 +187,7 @@ export function TagsDialog({
                   className="tag-chip tag-chip--button"
                   onClick={() => {
                     if (tags.length >= MAX_BOOK_TAGS) {
-                      setLocalError(`En fazla ${MAX_BOOK_TAGS} etiket ekleyebilirsin.`);
+                      setLocalError(t("En fazla {0} etiket ekleyebilirsin.", [MAX_BOOK_TAGS]));
                       return;
                     }
                     addTags(tag);
@@ -201,7 +203,7 @@ export function TagsDialog({
         )}
 
         <p className="tags-dialog__hint">
-          En fazla {MAX_BOOK_TAGS} etiket · her etiket en fazla {MAX_TAG_LENGTH} karakter.
+          {t("En fazla")} {MAX_BOOK_TAGS} {t("etiket · her etiket en fazla")} {MAX_TAG_LENGTH} {t("karakter.")}
         </p>
 
         {shownError && (
@@ -212,11 +214,11 @@ export function TagsDialog({
 
         <div className="modal__actions">
           <button type="button" className="btn btn--soft" onClick={onCancel} disabled={busy}>
-            Vazgeç
+            {t("Vazgeç")}
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            Kaydet
+            {t("Kaydet")}
           </button>
         </div>
       </form>

@@ -1,5 +1,7 @@
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { t } from '../lib/i18n';
+
 
 export function BrandMark({ size = 36 }: { size?: number }) {
   return (
@@ -26,7 +28,7 @@ interface BrandProps {
 
 export function Brand({ onClick, subtitle, to = '/' }: BrandProps) {
   return (
-    <Link to={to} className="brand" onClick={onClick} aria-label="Kitaplık ana sayfa">
+    <Link to={to} className="brand" onClick={onClick} aria-label={t("Kitaplık ana sayfa")}>
       <BrandMark />
       <span className="brand__text">
         <span className="brand__name">Kitaplık</span>

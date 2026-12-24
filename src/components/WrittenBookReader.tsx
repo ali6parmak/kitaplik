@@ -34,6 +34,8 @@ import {
 import { createBookTextExtensions } from '../lib/writerExtensions';
 import { applyBionicToHtml } from '../lib/bionicDom';
 import { PageZoomControls } from './PageZoomControls';
+import { t } from '../lib/i18n';
+
 
 interface WrittenBookReaderProps {
   book: BookDetail;
@@ -98,14 +100,14 @@ export default function WrittenBookReader({
         contentMarginBottom: WRITER_PAGE_LAYOUT.contentMarginBottom,
         pageBreakBackground: 'var(--reader-background)',
         pageGapBorderColor: 'transparent',
-        footerRight: 'Sayfa {page}',
+        footerRight: t("Sayfa {page}"),
       }),
     ],
     content: initialContent,
     editorProps: {
       attributes: {
         class: 'prose writer-editor written-page-editor',
-        'aria-label': 'Kitap sayfası',
+        'aria-label': t("Kitap sayfası"),
         spellcheck: 'false',
       },
     },
@@ -378,10 +380,10 @@ export default function WrittenBookReader({
             {book.author && <p className="reader-paper__author">{book.author}</p>}
           </header>
           <div className="reader-paper__empty">
-            <p>Bu kitabın sayfaları henüz boş. İlk cümleyi sen yaz.</p>
+            <p>{t("Bu kitabın sayfaları henüz boş. İlk cümleyi sen yaz.")}</p>
             <Link to={editHref} className="btn btn--primary">
               <Pencil size={16} aria-hidden="true" />
-              Yazmaya başla
+              {t("Yazmaya başla")}
             </Link>
           </div>
         </article>
@@ -437,7 +439,7 @@ export default function WrittenBookReader({
       </div>
 
       <p className="written-reader__meta">
-        {formatNumber(words)} kelime · {readingMinutes(words)} dk okuma · Son düzenleme{' '}
+        {formatNumber(words)} {t("kelime ·")} {readingMinutes(words)} {t("dk okuma · Son düzenleme")}{' '}
         {formatDate(book.updatedAt)}
       </p>
 
@@ -445,20 +447,20 @@ export default function WrittenBookReader({
         <div
           className="writer-page-nav written-reader__nav"
           role="group"
-          aria-label="Sayfa ve yakınlaştırma"
+          aria-label={t("Sayfa ve yakınlaştırma")}
         >
           <button
             type="button"
             className="writer-page-nav__btn"
             onClick={() => jumpToPage(currentPage - 1)}
             disabled={currentPage <= 1}
-            aria-label="Önceki sayfa"
-            title="Önceki sayfa"
+            aria-label={t("Önceki sayfa")}
+            title={t("Önceki sayfa")}
           >
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
           <label className="writer-page-nav__field">
-            <span className="sr-only">Sayfa numarası</span>
+            <span className="sr-only">{t("Sayfa numarası")}</span>
             <input
               ref={pageInputRef}
               type="text"
@@ -479,7 +481,7 @@ export default function WrittenBookReader({
                   event.currentTarget.blur();
                 }
               }}
-              aria-label={`Sayfa numarası, toplam ${pageCount}`}
+              aria-label={t("Sayfa numarası, toplam {0}", [pageCount])}
             />
           </label>
           <span className="writer-page-nav__total">/ {pageCount}</span>
@@ -488,8 +490,8 @@ export default function WrittenBookReader({
             className="writer-page-nav__btn"
             onClick={() => jumpToPage(currentPage + 1)}
             disabled={currentPage >= pageCount}
-            aria-label="Sonraki sayfa"
-            title="Sonraki sayfa"
+            aria-label={t("Sonraki sayfa")}
+            title={t("Sonraki sayfa")}
           >
             <ChevronRight size={18} aria-hidden="true" />
           </button>

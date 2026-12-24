@@ -56,14 +56,14 @@ export function ThemePicker({ variant }: ThemePickerProps) {
       <button
         type="button"
         className={triggerClassName}
-        aria-label="Temayı değiştir"
+        aria-label={t("Temayı değiştir")}
         aria-haspopup="dialog"
-        title={`Tema: ${theme.name}`}
+        title={t("Tema: {0}", [theme.name])}
         onClick={() => setOpen(true)}
       >
         <Palette size={16} aria-hidden="true" />
         {variant === 'library' && (
-          <span className="btn-label btn-label--long">Tema</span>
+          <span className="btn-label btn-label--long">{t("Tema")}</span>
         )}
       </button>
 
@@ -78,16 +78,15 @@ export function ThemePicker({ variant }: ThemePickerProps) {
         onClick={handleBackdropClick}
       >
         <div className="modal__card theme-dialog">
-          <h2 id={titleId}>Tema</h2>
+          <h2 id={titleId}>{t("Tema")}</h2>
           <p className="theme-dialog__lead">
-            Kitaplığının havasını seç. Renkler ve arka plan tüm uygulamada birlikte
-            değişir; seçimin bu tarayıcıda hatırlanır.
+            {t("Kitaplığının havasını seç. Renkler ve arka plan tüm uygulamada birlikte değişir; seçimin bu tarayıcıda hatırlanır.")}
           </p>
 
           <div
             className="theme-options"
             role="radiogroup"
-            aria-label="Tema seçenekleri"
+            aria-label={t("Tema seçenekleri")}
           >
             {themes.map((option) => {
               const active = option.id === theme.id;
@@ -143,7 +142,7 @@ export function ThemePicker({ variant }: ThemePickerProps) {
                   type="button"
                   role="switch"
                   aria-checked={motionEnabled}
-                  aria-label={`${theme.effect.label} animasyonunu aç veya kapat`}
+                  aria-label={t("{0} animasyonunu aç veya kapat", [theme.effect.label])}
                   className={`theme-motion__switch ${motionEnabled ? 'is-on' : ''}`}
                   disabled={prefersReducedMotion}
                   onClick={() => setMotionEnabled(!motionEnabled)}
@@ -152,14 +151,13 @@ export function ThemePicker({ variant }: ThemePickerProps) {
                 </button>
               </>
             ) : (
-              <p className="theme-dialog__note">Bu temada hareketli arka plan yok.</p>
+              <p className="theme-dialog__note">{t("Bu temada hareketli arka plan yok.")}</p>
             )}
           </div>
 
           {theme.effect && prefersReducedMotion && (
             <p className="theme-dialog__note">
-              Sistem ayarlarında hareket azaltma açık olduğu için buradaki arka plan
-              animasyonu kapalı kalır.
+              {t("Sistem ayarlarında hareket azaltma açık olduğu için buradaki arka plan animasyonu kapalı kalır.")}
             </p>
           )}
 

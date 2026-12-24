@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { t } from '../lib/i18n';
+
 
 interface UnsavedChangesDialogProps {
   open: boolean;
@@ -45,10 +47,9 @@ export function UnsavedChangesDialog({
         <span className="unsaved-dialog__icon" aria-hidden="true">
           <CircleAlert size={22} />
         </span>
-        <h2 id={titleId}>Kaydedilmemiş değişiklikler var</h2>
+        <h2 id={titleId}>{t("Kaydedilmemiş değişiklikler var")}</h2>
         <p>
-          Yazdıkların henüz kaydedilmedi. Bu sayfadan çıkarsan son değişiklikler
-          kaybolur.
+          {t("Yazdıkların henüz kaydedilmedi. Bu sayfadan çıkarsan son değişiklikler kaybolur.")}
         </p>
         <div className="modal__actions unsaved-dialog__actions">
           <button
@@ -58,7 +59,7 @@ export function UnsavedChangesDialog({
             disabled={saving}
             autoFocus
           >
-            Yazmaya devam et
+            {t("Yazmaya devam et")}
           </button>
           <button
             type="button"
@@ -66,7 +67,7 @@ export function UnsavedChangesDialog({
             onClick={onDiscard}
             disabled={saving}
           >
-            Kaydetmeden çık
+            {t("Kaydetmeden çık")}
           </button>
           <button
             type="button"
@@ -75,7 +76,7 @@ export function UnsavedChangesDialog({
             disabled={saving}
           >
             {saving && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            Kaydet ve çık
+            {t("Kaydet ve çık")}
           </button>
         </div>
       </div>

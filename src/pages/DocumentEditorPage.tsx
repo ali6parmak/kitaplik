@@ -21,6 +21,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useToast } from '../hooks/useToast';
 import { ThemePicker } from '../components/ThemePicker';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { t } from '../lib/i18n';
+
 
 type EditorStatus = 'loading' | 'ready' | 'error';
 
@@ -42,7 +44,7 @@ export default function DocumentEditorPage() {
   const blocker = useBlocker(dirty);
 
   useDocumentTitle(
-    book ? `${book.title} — Belgeyi düzenle — Kitaplık` : 'Belgeyi düzenle — Kitaplık',
+    book ? t("{0} — Belgeyi düzenle — Kitaplık", [book.title]) : t("Belgeyi düzenle — Kitaplık"),
   );
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export default function DocumentEditorPage() {
 
     if (!id) {
       setStatus('error');
-      setLoadError('Belge bulunamadı.');
+      setLoadError(t("Belge bulunamadı."));
       return;
     }
 
@@ -63,7 +65,7 @@ export default function DocumentEditorPage() {
         if (!active) return;
         if (loadedBook.format !== 'markdown' && loadedBook.format !== 'txt') {
           setBook(loadedBook);
-          setLoadError('Yalnızca Markdown ve TXT belgeleri düzenlenebilir.');
+          setLoadError(t("Yalnızca Markdown ve TXT belgeleri düzenlenebilir."));
           setStatus('error');
           return;
         }
@@ -102,7 +104,7 @@ export default function DocumentEditorPage() {
       if (book.format !== 'markdown' && book.format !== 'txt') return false;
       const format = book.format;
       if (!text.trim()) {
-        setSaveError('Belge metni boş olamaz.');
+        setSaveError(t("Belge metni boş olamaz."));
         return false;
       }
 
@@ -115,14 +117,14 @@ export default function DocumentEditorPage() {
         const notes: string[] = [];
         if (result.removedAnnotations > 0) {
           notes.push(
-            `${formatNumber(result.removedAnnotations)} not/vurgu yeni metinde bulunamadığı için kaldırıldı`,
+            t("{0} not/vurgu yeni metinde bulunamadığı için kaldırıldı", [formatNumber(result.removedAnnotations)]),
           );
         }
         if (result.removedBookmarks > 0) {
-          notes.push(`${formatNumber(result.removedBookmarks)} yer imi kaldırıldı`);
+          notes.push(t("{0} yer imi kaldırıldı", [formatNumber(result.removedBookmarks)]));
         }
         notify(
-          notes.length > 0 ? `Belge kaydedildi. ${notes.join('; ')}.` : 'Belge kaydedildi.',
+          notes.length > 0 ? t("Belge kaydedildi. {0}.", [notes.join('; ')]) : t("Belge kaydedildi."),
           notes.length > 0 ? 'info' : 'success',
         );
         if (exitAfter) {
@@ -166,8 +168,8 @@ export default function DocumentEditorPage() {
       <div className="writer-gate">
         <div className="writer-gate__card" role="status" aria-live="polite">
           <LoaderCircle size={30} className="spin" aria-hidden="true" />
-          <h1>Belge hazırlanıyor…</h1>
-          <p>Kaynak metin okunuyor.</p>
+          <h1>{t("Belge hazırlanıyor…")}</h1>
+          <p>{t("Kaynak metin okunuyor.")}</p>
         </div>
       </div>
     );
@@ -181,12 +183,12 @@ export default function DocumentEditorPage() {
           <span className="writer-gate__icon">
             <CircleAlert size={28} aria-hidden="true" />
           </span>
-          <h1>Bu belge düzenlenemedi</h1>
-          <p>{loadError || 'Belge bulunamadı.'}</p>
+          <h1>{t("Bu belge düzenlenemedi")}</h1>
+          <p>{loadError || t("Belge bulunamadı.")}</p>
           <div className="writer-gate__actions">
             <Link to={backHref} className="btn btn--primary">
               <ArrowLeft size={16} aria-hidden="true" />
-              {book ? 'Belgeye dön' : 'Kitaplığa dön'}
+              {book ? t("Belgeye dön") : t("Kitaplığa dön")}
             </Link>
           </div>
         </div>
@@ -197,21 +199,21 @@ export default function DocumentEditorPage() {
   const formatLabel = book.format === 'markdown' ? 'Markdown' : 'TXT';
   const formatHint =
     book.format === 'markdown'
-      ? 'Markdown kaynağını doğrudan düzenle. Başlıklar, bağlantılar ve biçimlendirme kaydettiğinde yeniden oluşturulur.'
-      : 'Düz metni doğrudan düzenle. Paragraflar boş satırlarla ayrılır.';
+      ? t("Markdown kaynağını doğrudan düzenle. Başlıklar, bağlantılar ve biçimlendirme kaydettiğinde yeniden oluşturulur.")
+      : t("Düz metni doğrudan düzenle. Paragraflar boş satırlarla ayrılır.");
   const preservationNotes: string[] = [];
   if (annotationsCount > 0) {
     preservationNotes.push(
-      `${formatNumber(annotationsCount)} not/vurgu yeni metinde bulunabildiği sürece korunur`,
+      t("{0} not/vurgu yeni metinde bulunabildiği sürece korunur", [formatNumber(annotationsCount)]),
     );
   }
   if (bookmarksCount > 0) {
-    preservationNotes.push(`${formatNumber(bookmarksCount)} yer imi kaldırılır`);
+    preservationNotes.push(t("{0} yer imi kaldırılır", [formatNumber(bookmarksCount)]));
   }
   const preservationHint =
     preservationNotes.length > 0
-      ? `${preservationNotes.join('; ')}; okuma konumu başa alınır.`
-      : 'Kaydettiğinde okuma konumu başa alınır.';
+      ? t("{0}; okuma konumu başa alınır.", [preservationNotes.join('; ')])
+      : t("Kaydettiğinde okuma konumu başa alınır.");
   const savingState = saving
     ? 'saving'
     : saveError
@@ -228,10 +230,10 @@ export default function DocumentEditorPage() {
             <Link
               to={`/read/${book.id}`}
               className="writer-back"
-              aria-label="Okuyucuya dön"
+              aria-label={t("Okuyucuya dön")}
             >
               <ArrowLeft size={18} aria-hidden="true" />
-              <span>Okuyucuya dön</span>
+              <span>{t("Okuyucuya dön")}</span>
             </Link>
             <span className="writer-top__divider" aria-hidden="true" />
             <span className="writer-top__label">{book.title}</span>
@@ -248,25 +250,25 @@ export default function DocumentEditorPage() {
               {savingState === 'saving' && (
                 <>
                   <LoaderCircle size={14} className="spin" aria-hidden="true" />
-                  Kaydediliyor…
+                  {t("Kaydediliyor…")}
                 </>
               )}
               {savingState === 'dirty' && (
                 <>
                   <CircleDot size={13} aria-hidden="true" />
-                  Kaydedilmedi
+                  {t("Kaydedilmedi")}
                 </>
               )}
               {savingState === 'error' && (
                 <>
                   <CircleAlert size={13} aria-hidden="true" />
-                  Kaydedilemedi
+                  {t("Kaydedilemedi")}
                 </>
               )}
               {savingState === 'saved' && (
                 <>
                   <CircleCheck size={14} aria-hidden="true" />
-                  Kaydedildi
+                  {t("Kaydedildi")}
                 </>
               )}
             </span>
@@ -281,7 +283,7 @@ export default function DocumentEditorPage() {
               ) : (
                 <Save size={16} aria-hidden="true" />
               )}
-              <span>{saving ? 'Kaydediliyor…' : 'Kaydet'}</span>
+              <span>{saving ? t("Kaydediliyor…") : t("Kaydet")}</span>
             </button>
           </div>
         </div>
@@ -295,7 +297,7 @@ export default function DocumentEditorPage() {
           </div>
 
           <label className="sr-only" htmlFor="document-editor-source">
-            Belge metni
+            {t("Belge metni")}
           </label>
           <textarea
             id="document-editor-source"
@@ -320,10 +322,10 @@ export default function DocumentEditorPage() {
           )}
 
           <footer className="document-editor-status">
-            <span>{formatNumber(wordCount)} kelime</span>
-            <span>{formatNumber(lineCount)} satır</span>
-            <span>{formatNumber(text.length)} karakter</span>
-            <span className="document-editor-shortcut">Ctrl/Cmd + S ile kaydet</span>
+            <span>{t("{0} kelime", [formatNumber(wordCount)])}</span>
+            <span>{formatNumber(lineCount)} {t("satır")}</span>
+            <span>{formatNumber(text.length)} {t("karakter")}</span>
+            <span className="document-editor-shortcut">{t("Ctrl/Cmd + S ile kaydet")}</span>
           </footer>
         </div>
       </main>

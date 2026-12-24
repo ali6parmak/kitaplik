@@ -1,4 +1,6 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import { t } from './i18n';
+
 
 let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
 
@@ -63,7 +65,7 @@ export async function generatePdfCover(url: string): Promise<GeneratedCover> {
       canvas.toBlob(resolve, 'image/jpeg', 0.86);
     });
 
-    if (!blob) throw new Error('Kapak görseli oluşturulamadı.');
+    if (!blob) throw new Error(t("Kapak görseli oluşturulamadı."));
     return { blob, pageCount: document.numPages };
   } finally {
     await task.destroy();
@@ -73,13 +75,13 @@ export async function generatePdfCover(url: string): Promise<GeneratedCover> {
 export function describePdfError(error: unknown): string {
   const name = (error as { name?: string } | null)?.name;
   if (name === 'PasswordException') {
-    return 'Bu PDF parola korumalı. Şimdilik yalnızca parolasız PDF’ler açılabiliyor.';
+    return t("Bu PDF parola korumalı. Şimdilik yalnızca parolasız PDF’ler açılabiliyor.");
   }
   if (name === 'InvalidPDFException') {
-    return 'Bu dosya geçerli bir PDF olarak açılamadı.';
+    return t("Bu dosya geçerli bir PDF olarak açılamadı.");
   }
   if (name === 'MissingPDFException') {
-    return 'PDF dosyası bulunamadı. Rafından kaldırılmış olabilir.';
+    return t("PDF dosyası bulunamadı. Rafından kaldırılmış olabilir.");
   }
-  return 'PDF açılırken bir sorun oluştu.';
+  return t("PDF açılırken bir sorun oluştu.");
 }

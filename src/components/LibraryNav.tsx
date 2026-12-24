@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 import { DEFAULT_LIBRARY_ID, type Library } from '../../shared/types';
 import { useDismiss } from '../hooks/useDismiss';
+import { t } from '../lib/i18n';
+import { displayLibraryName } from '../lib/libraryRoutes';
+
 
 interface LibraryNavProps {
   libraries: Library[];
@@ -55,9 +58,9 @@ export function LibraryNav({
   const activeLibrary = libraries.find((library) => library.id === activeLibraryId);
 
   return (
-    <section className="library-nav" aria-label="Kütüphaneler">
+    <section className="library-nav" aria-label={t("Kütüphaneler")}>
       <div className="library-nav__head">
-        <span className="library-nav__label">Kütüphaneler</span>
+        <span className="library-nav__label">{t("Kütüphaneler")}</span>
         <div className="library-nav__actions">
           <div className="library-nav__backup" ref={backupMenuRef}>
             <button
@@ -67,20 +70,20 @@ export function LibraryNav({
               aria-haspopup="menu"
               aria-expanded={backupMenuOpen}
               disabled={backupBusy}
-              title="Kütüphaneyi yedekle veya geri yükle"
+              title={t("Kütüphaneyi yedekle veya geri yükle")}
             >
               {backupBusy ? (
                 <LoaderCircle size={15} className="spin" aria-hidden="true" />
               ) : (
                 <Archive size={15} aria-hidden="true" />
               )}
-              {backupBusy ? 'Yedek…' : 'Yedek'}
+              {backupBusy ? t("Yedek…") : t("Yedek")}
             </button>
             {backupMenuOpen && (
               <div
                 className="book-menu library-backup-menu"
                 role="menu"
-                aria-label="Yedekleme seçenekleri"
+                aria-label={t("Yedekleme seçenekleri")}
               >
                 <button
                   type="button"
@@ -92,7 +95,7 @@ export function LibraryNav({
                   }}
                 >
                   <Download size={15} aria-hidden="true" />
-                  Yedek indir (.zip)
+                  {t("Yedek indir (.zip)")}
                 </button>
                 <button
                   type="button"
@@ -104,19 +107,19 @@ export function LibraryNav({
                   }}
                 >
                   <Upload size={15} aria-hidden="true" />
-                  Yedekten geri yükle…
+                  {t("Yedekten geri yükle…")}
                 </button>
               </div>
             )}
           </div>
           <button type="button" className="library-new-btn" onClick={onCreate}>
             <Plus size={15} aria-hidden="true" />
-            Yeni kütüphane
+            {t("Yeni kütüphane")}
           </button>
         </div>
       </div>
 
-      <div className="library-tabs" role="tablist" aria-label="Kütüphane seç">
+      <div className="library-tabs" role="tablist" aria-label={t("Kütüphane seç")}>
         {libraries.map((library) => {
           const active = library.id === activeLibraryId;
           return (
@@ -132,8 +135,8 @@ export function LibraryNav({
                 onClick={() => onSelect(library.id)}
               >
                 <BookMarked size={15} aria-hidden="true" />
-                <span className="library-chip__name">{library.name}</span>
-                <span className="library-chip__count" aria-label={`${counts[library.id] ?? 0} kitap`}>
+                <span className="library-chip__name">{displayLibraryName(library.name)}</span>
+                <span className="library-chip__count" aria-label={t("{0} kitap", [counts[library.id] ?? 0])}>
                   {counts[library.id] ?? 0}
                 </span>
               </button>
@@ -143,7 +146,7 @@ export function LibraryNav({
                   <button
                     type="button"
                     className="library-chip__menu-btn"
-                    aria-label={`${library.name} kütüphanesi seçenekleri`}
+                    aria-label={t("{0} kütüphanesi seçenekleri", [displayLibraryName(library.name)])}
                     aria-haspopup="menu"
                     aria-expanded={menuOpen}
                     onClick={() => setMenuOpen((open) => !open)}
@@ -155,7 +158,7 @@ export function LibraryNav({
                     <div
                       className="book-menu library-menu"
                       role="menu"
-                      aria-label={`${library.name} seçenekleri`}
+                      aria-label={t("{0} seçenekleri", [displayLibraryName(library.name)])}
                     >
                       <button
                         type="button"
@@ -167,7 +170,7 @@ export function LibraryNav({
                         }}
                       >
                         <Pencil size={15} aria-hidden="true" />
-                        Adını değiştir
+                        {t("Adını değiştir")}
                       </button>
                       <button
                         type="button"
@@ -176,9 +179,9 @@ export function LibraryNav({
                         disabled={library.id === DEFAULT_LIBRARY_ID || (counts[library.id] ?? 0) > 0}
                         title={
                           library.id === DEFAULT_LIBRARY_ID
-                            ? 'Bu varsayılan kütüphane silinemez.'
+                            ? t("Bu varsayılan kütüphane silinemez.")
                             : (counts[library.id] ?? 0) > 0
-                              ? 'Önce bu kütüphanedeki kitapları başka bir kütüphaneye taşı.'
+                              ? t("Önce bu kütüphanedeki kitapları başka bir kütüphaneye taşı.")
                               : undefined
                         }
                         onClick={() => {
@@ -187,7 +190,7 @@ export function LibraryNav({
                         }}
                       >
                         <Trash2 size={15} aria-hidden="true" />
-                        Kütüphaneyi sil
+                        {t("Kütüphaneyi sil")}
                       </button>
                     </div>
                   )}

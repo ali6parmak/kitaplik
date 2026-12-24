@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { t } from '../lib/i18n';
+
 
 interface LibraryDialogProps {
   open: boolean;
@@ -65,7 +67,7 @@ export function LibraryDialog({
           event.preventDefault();
           const trimmed = name.replace(/\s+/g, ' ').trim();
           if (!trimmed) {
-            setLocalError('Kütüphaneye bir ad ver.');
+            setLocalError(t("Kütüphaneye bir ad ver."));
             inputRef.current?.focus();
             return;
           }
@@ -74,11 +76,11 @@ export function LibraryDialog({
         }}
       >
         <h2 id="library-dialog-title">
-          {mode === 'create' ? 'Yeni kütüphane' : 'Kütüphaneyi yeniden adlandır'}
+          {mode === 'create' ? t("Yeni kütüphane") : t("Kütüphaneyi yeniden adlandır")}
         </h2>
 
         <label className="field">
-          <span className="field__label">Kütüphane adı</span>
+          <span className="field__label">{t("Kütüphane adı")}</span>
           <input
             ref={inputRef}
             className={`text-input ${shownError ? 'has-error' : ''}`}
@@ -88,7 +90,7 @@ export function LibraryDialog({
               if (localError) setLocalError(null);
             }}
             maxLength={60}
-            placeholder="örn. technical"
+            placeholder={t("örn. technical")}
             autoComplete="off"
             spellCheck={false}
             aria-invalid={Boolean(shownError)}
@@ -104,11 +106,11 @@ export function LibraryDialog({
 
         <div className="modal__actions">
           <button type="button" className="btn btn--soft" onClick={onCancel} disabled={busy}>
-            Vazgeç
+            {t("Vazgeç")}
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-            {mode === 'create' ? 'Oluştur' : 'Kaydet'}
+            {mode === 'create' ? t("Oluştur") : t("Kaydet")}
           </button>
         </div>
       </form>

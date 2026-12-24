@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { CircleCheck, FileDown, LoaderCircle } from 'lucide-react';
 import { BOOK_PAGE_SIZES, type BookPageSize } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
+import { t } from '../lib/i18n';
+
 
 interface ExportDialogProps {
   open: boolean;
@@ -119,7 +121,7 @@ export function ExportDialog({
           suggestedName: filename,
           types: [
             {
-              description: 'PDF belgesi',
+              description: t("PDF belgesi"),
               accept: { 'application/pdf': ['.pdf'] },
             },
           ],
@@ -182,26 +184,26 @@ export function ExportDialog({
               <CircleCheck size={26} />
             </span>
             <h2 id={titleId}>
-              {result.mode === 'saved' ? 'PDF kaydedildi' : 'PDF indirildi'}
+              {result.mode === 'saved' ? t("PDF kaydedildi") : t("PDF indirildi")}
             </h2>
             <p className="export-dialog__lead">
               {result.mode === 'saved'
-                ? 'PDF seçtiğin konuma kaydedildi.'
-                : 'PDF tarayıcının indirme klasörüne kaydedildi.'}
+                ? t("PDF seçtiğin konuma kaydedildi.")
+                : t("PDF tarayıcının indirme klasörüne kaydedildi.")}
             </p>
             <code className="export-dialog__saved-path">{result.name}</code>
             <div className="modal__actions">
               <button type="button" className="btn btn--primary" onClick={onClose}>
-                Kapat
+                {t("Kapat")}
               </button>
             </div>
           </>
         ) : (
           <>
-            <h2 id={titleId}>PDF olarak dışa aktar</h2>
+            <h2 id={titleId}>{t("PDF olarak dışa aktar")}</h2>
             <p className="export-dialog__lead">
-              <strong>{title.trim() || 'Kitabın'}</strong> kayıtlı hâliyle,{' '}
-              {size.label} boyutunda bir PDF dosyasına yazılacak.
+              <strong>{title.trim() || t("Kitabın")}</strong> {t("kayıtlı hâliyle,")}{' '}
+              {size.label} {t("boyutunda bir PDF dosyasına yazılacak.")}
             </p>
 
             <div className="export-dialog__meta">
@@ -212,12 +214,12 @@ export function ExportDialog({
             </div>
 
             <p className="export-dialog__filename">
-              Önerilen dosya adı: <code>{filename}</code>
+              {t("Önerilen dosya adı:")} <code>{filename}</code>
             </p>
             <p className="export-dialog__hint">
               {filePickerAvailable
-                ? 'Kaydet’e bastığında tarayıcının dosya kaydetme penceresi açılır; dosyanı istediğin klasöre kaydedebilirsin.'
-                : 'Bu tarayıcı dosya konumu seçmeyi desteklemiyor; PDF tarayıcının indirme klasörüne kaydedilir.'}
+                ? t("Kaydet’e bastığında tarayıcının dosya kaydetme penceresi açılır; dosyanı istediğin klasöre kaydedebilirsin.")
+                : t("Bu tarayıcı dosya konumu seçmeyi desteklemiyor; PDF tarayıcının indirme klasörüne kaydedilir.")}
             </p>
 
             {error && (
@@ -228,7 +230,7 @@ export function ExportDialog({
 
             <div className="modal__actions">
               <button type="button" className="btn btn--soft" onClick={onClose} disabled={busy}>
-                Vazgeç
+                {t("Vazgeç")}
               </button>
               <button type="submit" className="btn btn--primary" disabled={busy || !bookId}>
                 {busy ? (
@@ -237,10 +239,10 @@ export function ExportDialog({
                   <FileDown size={16} aria-hidden="true" />
                 )}
                 {busy
-                  ? 'Hazırlanıyor…'
+                  ? t("Hazırlanıyor…")
                   : filePickerAvailable
-                    ? 'Kaydet…'
-                    : 'PDF indir'}
+                    ? t("Kaydet…")
+                    : t("PDF indir")}
               </button>
             </div>
           </>

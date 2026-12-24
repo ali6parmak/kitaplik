@@ -43,6 +43,8 @@ import {
 import { NoteEditorDialog } from './NoteEditorDialog';
 import { QuoteCardDialog } from './QuoteCardDialog';
 import { applyBionicToElement, removeBionicFromElement } from '../lib/bionicDom';
+import { t } from '../lib/i18n';
+
 
 export interface ReflowJumpTarget {
   nonce: number;
@@ -234,7 +236,7 @@ export function ReflowableReader({
   const chapters = useMemo(
     () =>
       bookDocument.chapters.map((chapter, index) => ({
-        title: chapter.title?.trim() || `Bölüm ${index + 1}`,
+        title: chapter.title?.trim() || t("Bölüm {0}", [index + 1]),
         html: DOMPurify.sanitize(chapter.html, {
           ADD_ATTR: ['target', 'rel', 'data-kitaplik-jump', 'data-kitaplik-anchor'],
         }),
@@ -266,7 +268,7 @@ export function ReflowableReader({
     const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
     const progress =
       maxScroll > 0 ? Math.min(1, Math.max(0, container.scrollTop / maxScroll)) : 0;
-    let label = chapters[chapterIndex]?.title ?? `Bölüm ${chapterIndex + 1}`;
+    let label = chapters[chapterIndex]?.title ?? t("Bölüm {0}", [chapterIndex + 1]);
     for (const heading of Array.from(
       activeSection.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'),
     )) {
@@ -581,7 +583,7 @@ export function ReflowableReader({
       });
       window.getSelection()?.removeAllRanges();
       setSelectionTarget(null);
-      notify('Vurgu eklendi.', 'success');
+      notify(t("Vurgu eklendi."), 'success');
     } catch (error) {
       notify(errorMessage(error), 'error');
     } finally {
@@ -623,7 +625,7 @@ export function ReflowableReader({
         text: noteTarget.text,
         note,
       });
-      notify('Not eklendi.', 'success');
+      notify(t("Not eklendi."), 'success');
       setNoteTarget(null);
     } catch (error) {
       setNoteError(errorMessage(error));
@@ -688,12 +690,12 @@ export function ReflowableReader({
 
         <footer className="reader-paper__footer">
           <span className="reader-paper__end" aria-hidden="true">
-            · son ·
+            {t("· son ·")}
           </span>
           <span className="reader-paper__meta">
-            {formatNumber(bookDocument.wordCount)} kelime
+            {t("{0} kelime", [formatNumber(bookDocument.wordCount)])}
             {bookDocument.wordCount > 0
-              ? ` · ${readingMinutes(bookDocument.wordCount)} dk okuma`
+              ? t("· {0} dk okuma", [readingMinutes(bookDocument.wordCount)])
               : ''}
           </span>
         </footer>
@@ -703,11 +705,11 @@ export function ReflowableReader({
         <div
           className="pdf-selection-toolbar"
           role="toolbar"
-          aria-label="Seçili metin işlemleri"
+          aria-label={t("Seçili metin işlemleri")}
           aria-busy={annotationBusy}
           style={{ left: selectionTarget.toolbar.left, top: selectionTarget.toolbar.top }}
         >
-          <div className="pdf-selection-toolbar__colors" role="group" aria-label="Vurgu rengi">
+          <div className="pdf-selection-toolbar__colors" role="group" aria-label={t("Vurgu rengi")}>
             {ANNOTATION_COLORS.map((color) => (
               <button
                 key={color.id}
@@ -717,8 +719,8 @@ export function ReflowableReader({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => void createHighlight(color.id)}
                 disabled={annotationBusy}
-                aria-label={`${color.label} ile vurgula`}
-                title={`${color.label} ile vurgula`}
+                aria-label={t("{0} ile vurgula", [t(color.label)])}
+                title={t("{0} ile vurgula", [t(color.label)])}
               >
                 <span aria-hidden="true" />
               </button>
@@ -731,11 +733,11 @@ export function ReflowableReader({
             onMouseDown={(event) => event.preventDefault()}
             onClick={openQuoteCard}
             disabled={annotationBusy}
-            aria-label="Seçili metinden alıntı kartı oluştur"
-            title="Alıntı kartı oluştur"
+            aria-label={t("Seçili metinden alıntı kartı oluştur")}
+            title={t("Alıntı kartı oluştur")}
           >
             <Quote size={15} aria-hidden="true" />
-            <span className="pdf-selection-action__label">Alıntı</span>
+            <span className="pdf-selection-action__label">{t("Alıntı")}</span>
           </button>
           <button
             type="button"
@@ -743,11 +745,11 @@ export function ReflowableReader({
             onMouseDown={(event) => event.preventDefault()}
             onClick={openNoteComposer}
             disabled={annotationBusy}
-            aria-label="Not ekle"
-            title="Not ekle"
+            aria-label={t("Not ekle")}
+            title={t("Not ekle")}
           >
             <StickyNote size={15} aria-hidden="true" />
-            <span className="pdf-selection-action__label">Not ekle</span>
+            <span className="pdf-selection-action__label">{t("Not ekle")}</span>
           </button>
         </div>
       )}

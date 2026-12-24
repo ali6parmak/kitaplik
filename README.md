@@ -421,11 +421,11 @@ The screenshots use temporary demo data.
 - PDF and CBZ readers also show **Görsel alıntı** in the top bar. It snapshots
   the current page and opens a region selector: drag a rectangle over the page,
   drag its corner handles to fine-tune it, or reset to **Tüm sayfayı seç**.
-  **Kitap adı ve yazarı ekle** optionally adds a small footer strip with the
-  title, author and **✦ Kitaplık** mark. **PNG indir** / **Kopyala** export the
-  cropped region; nothing is saved to the library and no OCR or text extraction
-  is attempted. Visual quotes are especially useful for CBZ comics and
-  illustrated pages where there is no selectable text.
+  **Kitap adı ve yazarı ekle** (off by default) optionally adds a small footer
+  strip with the title, author and **✦ Kitaplık** mark. **PNG indir** /
+  **Kopyala** export the cropped region; nothing is saved to the library and no
+  OCR or text extraction is attempted. Visual quotes are especially useful for
+  CBZ comics and illustrated pages where there is no selectable text.
 
 ### CBZ reading
 

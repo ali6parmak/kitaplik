@@ -151,7 +151,7 @@ export function VisualQuoteDialog({
   const titleId = useId();
   const { notify } = useToast();
   const [selection, setSelection] = useState<CropRect>(FULL_CROP_RECT);
-  const [includeCaption, setIncludeCaption] = useState(true);
+  const [includeCaption, setIncludeCaption] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'download' | 'copy' | null>(null);
@@ -174,7 +174,7 @@ export function VisualQuoteDialog({
   useEffect(() => {
     if (!open) return;
     setSelection(FULL_CROP_RECT);
-    setIncludeCaption(true);
+    setIncludeCaption(false);
     setError(null);
   }, [open, source]);
 

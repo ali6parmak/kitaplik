@@ -1057,6 +1057,13 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
           const preview = canvas as HTMLCanvasElement;
           return { width: preview.width, height: preview.height };
         });
+      assert.equal(
+        await page
+          .locator('dialog[open] .visual-quote__caption-toggle input')
+          .isChecked(),
+        false,
+        'Görsel alıntıda kitap/yazar şeridi varsayılan olarak kapalı olmalı.',
+      );
       const visualQuoteStage = await page
         .locator('dialog[open] .visual-quote__stage')
         .boundingBox();

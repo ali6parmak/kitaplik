@@ -571,7 +571,12 @@ export default function ReaderPage() {
   return (
     <div className={`reader reader--${book.format}`}>
       <header className="reader-top">
-        <Link to={backHref} className="reader-top__back">
+        <Link
+          to={backHref}
+          className="reader-top__back"
+          aria-label={t("Kitaplık")}
+          title={t("Kitaplığa dön")}
+        >
           <ArrowLeft size={18} aria-hidden="true" />
           <span>Kitaplık</span>
         </Link>

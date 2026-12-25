@@ -2349,8 +2349,7 @@ dialog.modal::backdrop {
 .reader-top {
   position: relative;
   z-index: 40;
-  display: grid;
-  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  display: flex;
   align-items: center;
   flex: 0 0 auto;
   gap: 18px;
@@ -2365,8 +2364,8 @@ dialog.modal::backdrop {
 
 .reader-top__back {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  justify-self: start;
   gap: 8px;
   padding: 8px 12px 8px 8px;
   color: color-mix(in srgb, var(--reader-ink) 82%, transparent);
@@ -2386,10 +2385,10 @@ dialog.modal::backdrop {
 
 .reader-top__title {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
-  max-width: 46vw;
   line-height: 1.2;
 }
 
@@ -2420,8 +2419,9 @@ dialog.modal::backdrop {
 
 .reader-top__actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  justify-self: end;
+  margin-left: auto;
   gap: 8px;
 }
 
@@ -7361,6 +7361,16 @@ body[data-surface='reader'] .theme-winter-forest {
 
   .reader-mode-toggle__caret {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .reader-top__back {
+    padding: 8px;
+  }
+
+  .reader-top__back span {
+    display: none;
   }
 }
 

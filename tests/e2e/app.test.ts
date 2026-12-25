@@ -1083,6 +1083,30 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         true,
         'PDF canvas saydam zeminli olmalı; böylece ClearType/LCD alt-piksel metin kapalı kalır.',
       );
+      const clippedReaderActions = await page.evaluate(() => {
+        const viewportWidth = window.innerWidth;
+        return [...document.querySelectorAll<HTMLElement>(
+          '.reader-top__actions > *',
+        )]
+          .filter((element) => element.getBoundingClientRect().width > 0)
+          .map((element) => ({
+            label:
+              element.getAttribute('aria-label') ||
+              element.textContent?.trim() ||
+              element.tagName,
+            left: element.getBoundingClientRect().left,
+            right: element.getBoundingClientRect().right,
+          }))
+          .filter(
+            ({ left, right }) =>
+              left < 0 || right > viewportWidth + 0.5,
+          );
+      });
+      assert.deepEqual(
+        clippedReaderActions,
+        [],
+        'Okuma ekranı üst menüleri pencere genişliğine sığmalı.',
+      );
 
       await page
         .getByRole('button', { name: 'Görsel alıntı için bölge seç' })

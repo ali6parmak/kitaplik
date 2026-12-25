@@ -128,13 +128,24 @@ export function applyPdfAppearanceToCanvas(
   try {
     const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
     const palette = resolveReaderAppearancePalette(mode, themeColors);
-    recolorPdfImageData(imageData.data, {
+    const recolored = recolorPdfImageData(imageData.data, {
       strength,
       paperRgb: palette.paperRgb,
       inkRgb: palette.inkRgb,
       width: canvas.width,
       height: canvas.height,
     });
+    if (!recolored) {
+      // Illustration-heavy pages stay in their original colours, but the PDF
+      // page itself is white even though the render canvas has a transparent
+      // background.
+      context.save();
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.restore();
+      return false;
+    }
     context.putImageData(imageData, 0, 0);
     return true;
   } catch (error) {

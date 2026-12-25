@@ -481,15 +481,6 @@ export function recolorPdfImageData(
       let r = data[index];
       let g = data[index + 1];
       let b = data[index + 2];
-      if (alpha < 255) {
-        // PDF.js normally paints an opaque page, but if a canvas has transparent
-        // pixels, composite them over white before applying the tone curve.
-        const alphaFraction = alpha / 255;
-        const inverse = 1 - alphaFraction;
-        r = Math.round(r * alphaFraction + 255 * inverse);
-        g = Math.round(g * alphaFraction + 255 * inverse);
-        b = Math.round(b * alphaFraction + 255 * inverse);
-      }
 
       const max = Math.max(r, g, b);
       const min = Math.min(r, g, b);
@@ -517,6 +508,18 @@ export function recolorPdfImageData(
         r = Math.round(r * inverse + toneR[level] * weight);
         g = Math.round(g * inverse + toneG[level] * weight);
         b = Math.round(b * inverse + toneB[level] * weight);
+      }
+
+      if (alpha < 255) {
+        // Transparent PDF pages carry glyph coverage in the alpha channel.
+        // Blend the resulting themed foreground over the theme paper instead
+        // of compositing over the original white page, otherwise coloured
+        // text gets dark halos and hollow edges on dark themes.
+        const alphaFraction = alpha / 255;
+        const inverse = 1 - alphaFraction;
+        r = Math.round(r * alphaFraction + effectivePaperR * inverse);
+        g = Math.round(g * alphaFraction + effectivePaperG * inverse);
+        b = Math.round(b * alphaFraction + effectivePaperB * inverse);
       }
 
       data[index] = r;

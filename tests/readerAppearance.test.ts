@@ -196,6 +196,39 @@ test('subpixel text antialiasing fringes are remapped as neutral ink', () => {
   assert.deepEqual(Array.from(pixels.slice(0, 4)), [242, 228, 201, 255]);
 });
 
+test('translucent coloured PDF text blends over theme paper, not white', () => {
+  const width = 32;
+  const pixels = new Uint8ClampedArray(width * 4);
+  const paper = [26, 35, 72];
+  const color = [200, 40, 160];
+  pixels.set([...color, 255], 10 * 4);
+  pixels.set([...color, 128], 11 * 4);
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: paper as [number, number, number],
+    inkRgb: [233, 232, 255],
+    width,
+    height: 1,
+  });
+  const blend = (channel: number) =>
+    Math.round(channel * (128 / 255) + paper[0] * (1 - 128 / 255));
+  const blendGreen = (channel: number) =>
+    Math.round(channel * (128 / 255) + paper[1] * (1 - 128 / 255));
+  const blendBlue = (channel: number) =>
+    Math.round(channel * (128 / 255) + paper[2] * (1 - 128 / 255));
+  assert.deepEqual(Array.from(pixels.slice(10 * 4, 10 * 4 + 4)), [
+    ...color,
+    255,
+  ]);
+  assert.deepEqual(Array.from(pixels.slice(11 * 4, 11 * 4 + 4)), [
+    blend(200),
+    blendGreen(40),
+    blendBlue(160),
+    255,
+  ]);
+  assert.deepEqual(Array.from(pixels.slice(0, 4)), [...paper, 255]);
+});
+
 test('soft dark palettes keep readable contrast instead of collapsing to grey', () => {
   const pixels = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]);
   recolorPdfImageData(pixels, {

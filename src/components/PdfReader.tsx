@@ -318,7 +318,9 @@ const PdfPageView = memo(function PdfPageView({
           canvas: null,
           canvasContext,
           viewport: pixelViewport,
-          background: '#ffffff',
+          // Keep the alpha channel for the themed appearance pass; the
+          // original appearance uses an explicit white page.
+          background: appearanceMode === 'original' ? '#ffffff' : undefined,
         });
 
         // The invisible text layer sits above the canvas and makes the page's

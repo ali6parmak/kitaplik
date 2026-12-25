@@ -17,6 +17,8 @@ export async function printWrittenBook(
   }
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
   const label = `print-${Date.now()}`;
+  const isWindows =
+    typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
   await new Promise<void>((resolve, reject) => {
     const window = new WebviewWindow(label, {
       url,
@@ -25,6 +27,12 @@ export async function printWrittenBook(
       height: 1100,
       center: true,
       focus: true,
+      // The main window starts WebView2 with custom browser arguments,
+      // including --disable-lcd-text. WebView2 requires a different data
+      // directory for webviews with different arguments. The print window
+      // does not share browser storage with the reader, so give it a
+      // dedicated profile on Windows.
+      ...(isWindows ? { dataDirectory: 'print-webview' } : {}),
     });
     window.once('tauri://created', () => resolve());
     window.once('tauri://error', (event) => {

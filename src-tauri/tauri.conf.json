@@ -20,7 +20,8 @@
         "center": true,
         "dragDropEnabled": false,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-lcd-text"
       }
     ],
     "security": {

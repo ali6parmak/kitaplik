@@ -1,7 +1,7 @@
 {
   "name": "kitaplik",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Kitaplık — a private local-first library for PDFs, EPUBs, CBZ comics, Markdown/TXT documents and the books you write yourself.",
   "engines": {

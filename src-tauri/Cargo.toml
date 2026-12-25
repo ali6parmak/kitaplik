@@ -1,6 +1,6 @@
 [package]
 name = "kitaplik"
-version = "0.1.1"
+version = "0.1.2"
 description = "Kitaplık — private local-first library"
 authors = ["Kitaplık"]
 license = ""

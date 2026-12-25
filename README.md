@@ -1,13 +1,25 @@
 # Kitaplık
 
-A private, local-first library app for the desktop and the browser. Group your reading into separate
-libraries, bring in PDFs, EPUBs, CBZ comics, Markdown documents and plain-text
-files, see them on a real bookshelf, read them in a calm page or scroll view —
-or write your own books in a book-like editor. Dress the whole app in a theme
-that fits your mood.
+**English** | [Türkçe](README.tr.md)
 
-The interface copy is Turkish (`Kitaplık` means "library"), while the code and
-this document are in English.
+[![Latest release](https://img.shields.io/github/v/release/ali6parmak/kitaplik?label=release)](https://github.com/ali6parmak/kitaplik/releases/latest)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-4c6ef5)](#desktop-application)
+[![Local-first](https://img.shields.io/badge/privacy-local--first%2C%20offline-2f9e44)](#data-and-configuration)
+
+**Kitaplık** is a private, local-first personal library manager and e-book reader for Windows, macOS and Linux — and in the browser. Group your reading into separate libraries, bring in **PDF, EPUB, CBZ comic, Markdown and TXT** files, see them on a real bookshelf, read them in a calm page or scroll view, highlight and annotate them, or write your own books in a book-like editor and export them as PDF. Dress the whole app in one of twelve themes that fits your mood.
+
+[**Download the latest release**](https://github.com/ali6parmak/kitaplik/releases/latest) · [Screenshots](#a-look-inside) · [Features](#whats-inside) · [Requirements](#requirements) · [Getting started](#getting-started) · [Updates and releases](#updates-and-releases) · [How it works](#how-it-works) · [Türkçe](README.tr.md)
+
+**Highlights**
+
+- **One local library** for PDFs, EPUBs, CBZ comics, Markdown and TXT files, plus books you write yourself.
+- **Local-first and private** — no accounts, no cloud sync; library data stays in your OS application-data folder (browser mode is self-hosted).
+- **Calm reading** with single-page, continuous and two-page views, theme-aware PDF appearance, twelve themes, highlights, notes, bookmarks and full-text search.
+- **Clickable PDF links** — external links open in your system browser, internal destinations jump to their page; links in the PDF are never modified.
+- **Writing studio** with a book-like paginated editor, Bionic reading and A4/A5 PDF export.
+- **Native desktop shells** — Tauri v2 on Windows/macOS and a small Chromium launcher on Linux; no Electron or bundled Node runtime in the desktop app.
+
+The interface is available in Turkish and English, while the code and primary documentation are in English. A [Turkish README](README.tr.md) is also available.
 
 It runs in two modes:
 
@@ -735,7 +747,7 @@ is needed. A portable AppImage can be produced as well:
 
 ```bash
 npm run linux:appimage
-./linux-launcher/dist/Kitaplik-0.1.0-x86_64.AppImage
+./linux-launcher/dist/Kitaplik-<version>-x86_64.AppImage
 ```
 
 The AppImage contains only the launcher (about 6 MB) and still uses the
@@ -1261,8 +1273,9 @@ bridge; the routes and request shapes below are separate from that bridge.
 
 - Single user, local-only design: no accounts, sharing, sync or cloud storage.
 - The desktop app has two shells: Tauri v2 for Windows/macOS and the Chromium
-  launcher for Linux. Code signing, notarization, auto-updates and store
-  distribution are not set up yet. The Linux launcher needs a Chromium-family
+  launcher for Linux. Automatic in-app updates are set up, but Windows code
+  signing, Apple notarization and store distribution are not configured yet.
+  The Linux launcher needs a Chromium-family
   browser for the chromeless window; without one it falls back to the default
   browser and remains functional but less integrated. Its fixed localhost port
   and single-instance lock keep browser storage preferences stable; a second
@@ -1272,8 +1285,9 @@ bridge; the routes and request shapes below are separate from that bridge.
   desktop print window and `std::fs` save bridge.
 - Linux distribution currently consists of the local install script (application
   menu entry plus hicolor icons) and an optional portable AppImage, neither of
-  which bundles Chromium. Signed repository packages, auto-updates and a
-  desktop-store submission are future work.
+  which bundles Chromium. Native repository packages and a desktop-store
+  submission are future work; the launcher already updates itself from GitHub
+  Releases.
 - Desktop PDF export uses the OS print dialog (choose the Print-to-File /
   Save-as-PDF option) rather than producing PDF bytes silently in-process. The
   app deliberately does not bundle Chromium. Browser mode keeps its silent
@@ -1360,3 +1374,7 @@ bridge; the routes and request shapes below are separate from that bridge.
 - Theme choice is a local browser preference rather than part of a synced
   profile; creating a brand-new custom theme still means editing
   `src/lib/themes.ts` (the built-in themes are code, not user data).
+
+## Keywords
+
+local-first library, offline personal library, library management, e-book reader, PDF reader, EPUB reader, CBZ comic reader, Markdown reader, TXT reader, notes, highlights, annotations, book writing, PDF export, themed reader, desktop app, Windows, macOS, Linux, Tauri v2, React, TypeScript, Rust, self-hosted browser mode.

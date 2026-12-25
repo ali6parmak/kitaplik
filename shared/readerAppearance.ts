@@ -433,11 +433,28 @@ export function recolorPdfImageData(
   // miscoloured. Only preserve strongly coloured pixels when their neighbours
   // mostly point in the same hue direction; that keeps actual coloured figures
   // and coloured text while letting antialiasing fringes be remapped as ink.
+  let coherenceCandidateMask = coloredMask;
+  if (paintedPaper) {
+    // On an opaque paper page the antialiasing of coloured text lives in RGB
+    // at every chroma level, not only in the strongly coloured pixels. Include
+    // all chromatic pixels so moderate-coverage glyph edges keep the same hue.
+    const chromaticMask = new Uint8Array(width * height);
+    for (let index = 0; index < totalPixels; index += 1) {
+      const dataIndex = index * 4;
+      if (data[dataIndex + 3] === 0) continue;
+      const chroma =
+        Math.max(data[dataIndex], data[dataIndex + 1], data[dataIndex + 2]) -
+        Math.min(data[dataIndex], data[dataIndex + 1], data[dataIndex + 2]);
+      if (chroma > NEUTRAL_CHROMA_LOW) chromaticMask[index] = 1;
+    }
+    coherenceCandidateMask = chromaticMask;
+  }
+
   const coherentMask = new Uint8Array(width * height);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const maskIndex = y * width + x;
-      if (!coloredMask[maskIndex]) continue;
+      if (!coherenceCandidateMask[maskIndex]) continue;
       const x0 = Math.max(0, x - COLOR_COHERENCE_RADIUS);
       const x1 = Math.min(width - 1, x + COLOR_COHERENCE_RADIUS);
       const y0 = Math.max(0, y - COLOR_COHERENCE_RADIUS);
@@ -449,7 +466,7 @@ export function recolorPdfImageData(
         const row = ny * width;
         for (let nx = x0; nx <= x1; nx += 1) {
           const neighbour = row + nx;
-          if (!coloredMask[neighbour]) continue;
+          if (!coherenceCandidateMask[neighbour]) continue;
           const dataIndex = neighbour * 4;
           const rg = data[dataIndex] - data[dataIndex + 1];
           const bg = data[dataIndex + 2] - data[dataIndex + 1];
@@ -507,32 +524,31 @@ export function recolorPdfImageData(
       const level = luma <= 0 ? 0 : luma >= 255 ? 255 : Math.round(luma);
       let weight = 0;
 
-      if (chroma < NEUTRAL_CHROMA_HIGH) {
+      if (paintedPaper && alpha === 255) {
+        if (chroma > NEUTRAL_CHROMA_LOW && coherentMask[y * width + x]) {
+          // The page has an opaque paper background, so antialiased coloured
+          // text is blended with white in RGB. Keeping those pixels verbatim
+          // leaves pale halos and low-contrast cores on dark themes. Map the
+          // pixel through the theme tone curve and carry its hue as chroma,
+          // preserving the foreground colour while letting edges fade into the
+          // themed paper.
+          const tone = [toneR[level], toneG[level], toneB[level]];
+          r = clampColor(tone[0] + (r - luma));
+          g = clampColor(tone[1] + (g - luma));
+          b = clampColor(tone[2] + (b - luma));
+          data[index] = r;
+          data[index + 1] = g;
+          data[index + 2] = b;
+          data[index + 3] = 255;
+          continue;
+        }
+        weight = 1;
+      } else if (chroma < NEUTRAL_CHROMA_HIGH) {
         const chromaWeight =
           chroma <= NEUTRAL_CHROMA_LOW
             ? 1
             : 1 - smoothstep(NEUTRAL_CHROMA_LOW, NEUTRAL_CHROMA_HIGH, chroma);
         weight = chromaWeight;
-      } else if (
-        paintedPaper &&
-        alpha === 255 &&
-        coherentMask[y * width + x]
-      ) {
-        // The page has an opaque paper background, so antialiased coloured
-        // text is blended with white in RGB. Keeping those pixels verbatim
-        // leaves pale halos and low-contrast cores on dark themes. Map the
-        // pixel through the theme tone curve and carry its hue as chroma,
-        // preserving the foreground colour while letting edges fade into the
-        // themed paper.
-        const tone = [toneR[level], toneG[level], toneB[level]];
-        r = clampColor(tone[0] + (r - luma));
-        g = clampColor(tone[1] + (g - luma));
-        b = clampColor(tone[2] + (b - luma));
-        data[index] = r;
-        data[index + 1] = g;
-        data[index + 2] = b;
-        data[index + 3] = 255;
-        continue;
       } else {
         // Strongly coloured pixels from illustrations/coloured text keep
         // their colour; strongly coloured antialiasing fringes are remapped
@@ -570,7 +586,7 @@ export function recolorPdfImageData(
 }
 
 const COLORFUL_PAGE_RATIO = 0.3;
-const PROTECTED_COLOR_RADIUS = 5;
+const PROTECTED_COLOR_RADIUS = 12;
 const LOCAL_PROTECTED_COLOR_RATIO = 0.55;
 const COLOR_COHERENCE_RADIUS = 4;
 const COLOR_COHERENCE_THRESHOLD = 0.65;

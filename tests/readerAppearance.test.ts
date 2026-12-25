@@ -301,6 +301,51 @@ test('recolorPdfImageData protects neutral pixels inside coloured regions', () =
  ]);
 });
 
+test('colour protection distinguishes artwork from dense coloured text', () => {
+  const width = 100;
+  const height = 50;
+  const pixels = new Uint8ClampedArray(width * height * 4).fill(255);
+  const setPixel = (x: number, y: number, r: number, g: number, b: number) => {
+    const index = (y * width + x) * 4;
+    pixels[index] = r;
+    pixels[index + 1] = g;
+    pixels[index + 2] = b;
+    pixels[index + 3] = 255;
+  };
+  // A small, dense 10×10 colour glyph fragment with a white counter.
+  for (let y = 20; y < 30; y += 1) {
+    for (let x = 5; x < 15; x += 1) {
+      const hole = x >= 9 && x <= 10 && y >= 24 && y <= 25;
+      if (!hole) setPixel(x, y, 40, 110, 180);
+    }
+  }
+  // A larger 24×24 artwork block whose white label must stay white.
+  for (let y = 13; y < 37; y += 1) {
+    for (let x = 60; x < 84; x += 1) {
+      const label = x >= 70 && x <= 73 && y >= 23 && y <= 26;
+      if (!label) setPixel(x, y, 40, 110, 180);
+    }
+  }
+
+  recolorPdfImageData(pixels, {
+    strength: 1,
+    paperRgb: SEPIA_PALETTE_RGB_PAPER,
+    inkRgb: SEPIA_PALETTE_RGB_INK,
+    width,
+    height,
+  });
+
+  const holeIndex = (24 * width + 9) * 4;
+  assert.deepEqual(Array.from(pixels.slice(holeIndex, holeIndex + 4)), [
+    ...SEPIA_PALETTE_RGB_PAPER,
+    255,
+  ]);
+  const labelIndex = (23 * width + 70) * 4;
+  assert.deepEqual(Array.from(pixels.slice(labelIndex, labelIndex + 4)), [
+    255, 255, 255, 255,
+  ]);
+});
+
 test('reader typography settings normalise invalid values to defaults', () => {
   assert.deepEqual(normalizeReaderTypographySettings(null), DEFAULT_READER_TYPOGRAPHY);
   assert.deepEqual(

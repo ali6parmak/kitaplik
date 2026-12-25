@@ -806,4 +806,7 @@ export const EN_MESSAGES: Record<string, string> = {
   "Güncellemeyi uygulamak için uygulamayı kapatıp yeniden aç.": "Close and reopen the app to apply the update.",
   "Güncellemeyi uygulamak için yeniden başlat.": "Restart to apply the update.",
   "Yeniden başlat": "Restart",
+  "Bağlantı açılamadı.": "Could not open the link.",
+  "Bağlantıyı aç: {0}": "Open link: {0}",
+  "Sayfaya git: {0}": "Go to page: {0}",
 };

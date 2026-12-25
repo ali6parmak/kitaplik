@@ -10,6 +10,7 @@
     "core:webview:allow-create-webview-window",
     "dialog:default",
     "fs:default",
+    "opener:default",
     "fs:allow-app-write-recursive",
     "fs:allow-app-meta-recursive",
     "process:allow-restart",

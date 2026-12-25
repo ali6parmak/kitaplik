@@ -291,6 +291,10 @@ export function resolveReaderAppearanceAccents(
   return APPEARANCE_ACCENTS[mode];
 }
 
+function clampColor(value: number): number {
+  return value <= 0 ? 0 : value >= 255 ? 255 : Math.round(value);
+}
+
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
@@ -372,23 +376,37 @@ export function recolorPdfImageData(
 
   const coloredMask = new Uint8Array(width * height);
   let pageColored = 0;
+  let opaqueLightPixels = 0;
 
-  // First pass: locate strongly coloured pixels.
+  // First pass: locate strongly coloured pixels and detect PDFs whose page
+  // content paints an opaque (usually white) paper background. On those pages
+  // Chromium bakes glyph antialiasing into RGB instead of alpha, so coloured
+  // text edges arrive blended with white even when the reader theme is dark.
   for (let y = 0; y < height; y += 1) {
     const rowIndex = y * width * 4;
     const maskRow = y * width;
     for (let x = 0; x < width; x += 1) {
       const index = rowIndex + x * 4;
-      if (isStronglyColored(data[index], data[index + 1], data[index + 2])) {
+      const r = data[index];
+      const g = data[index + 1];
+      const b = data[index + 2];
+      if (data[index + 3] === 255 && Math.min(r, g, b) >= 230) {
+        opaqueLightPixels += 1;
+      }
+      if (isStronglyColored(r, g, b)) {
         coloredMask[maskRow + x] = 1;
         pageColored += 1;
       }
     }
   }
 
+  const totalPixels = width * height;
+
   // A true illustration or photo cover already carries its own palette — keep
   // it untouched so white lettering on a coloured background stays readable.
-  if (pageColored / (width * height) >= COLORFUL_PAGE_RATIO) return false;
+  if (pageColored / totalPixels >= COLORFUL_PAGE_RATIO) return false;
+
+  const paintedPaper = opaqueLightPixels / totalPixels >= 0.3;
 
   // White lettering (or dark type) printed over coloured artwork must keep its
   // original contrast. Build a summed-area table over strong colour so a pixel
@@ -485,6 +503,8 @@ export function recolorPdfImageData(
       const max = Math.max(r, g, b);
       const min = Math.min(r, g, b);
       const chroma = max - min;
+      const luma = r * 0.299 + g * 0.587 + b * 0.114;
+      const level = luma <= 0 ? 0 : luma >= 255 ? 255 : Math.round(luma);
       let weight = 0;
 
       if (chroma < NEUTRAL_CHROMA_HIGH) {
@@ -493,6 +513,26 @@ export function recolorPdfImageData(
             ? 1
             : 1 - smoothstep(NEUTRAL_CHROMA_LOW, NEUTRAL_CHROMA_HIGH, chroma);
         weight = chromaWeight;
+      } else if (
+        paintedPaper &&
+        alpha === 255 &&
+        coherentMask[y * width + x]
+      ) {
+        // The page has an opaque paper background, so antialiased coloured
+        // text is blended with white in RGB. Keeping those pixels verbatim
+        // leaves pale halos and low-contrast cores on dark themes. Map the
+        // pixel through the theme tone curve and carry its hue as chroma,
+        // preserving the foreground colour while letting edges fade into the
+        // themed paper.
+        const tone = [toneR[level], toneG[level], toneB[level]];
+        r = clampColor(tone[0] + (r - luma));
+        g = clampColor(tone[1] + (g - luma));
+        b = clampColor(tone[2] + (b - luma));
+        data[index] = r;
+        data[index + 1] = g;
+        data[index + 2] = b;
+        data[index + 3] = 255;
+        continue;
       } else {
         // Strongly coloured pixels from illustrations/coloured text keep
         // their colour; strongly coloured antialiasing fringes are remapped
@@ -501,9 +541,6 @@ export function recolorPdfImageData(
       }
 
       if (weight > 0) {
-        const luma = r * 0.299 + g * 0.587 + b * 0.114;
-        const level =
-          luma <= 0 ? 0 : luma >= 255 ? 255 : Math.round(luma);
         const inverse = 1 - weight;
         r = Math.round(r * inverse + toneR[level] * weight);
         g = Math.round(g * inverse + toneG[level] * weight);

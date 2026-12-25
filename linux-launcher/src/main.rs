@@ -32,6 +32,11 @@ struct PairBody {
   to: String,
 }
 
+#[derive(Deserialize)]
+struct UrlBody {
+  url: String,
+}
+
 struct AppState {
   base: PathBuf,
   token: String,
@@ -135,6 +140,20 @@ fn run() -> Result<(), String> {
   }
 }
 
+fn is_allowed_external_url(url: &str) -> bool {
+  if url.is_empty()
+    || url
+      .chars()
+      .any(|character| character.is_control() || character.is_whitespace())
+  {
+    return false;
+  }
+  let lower = url.to_ascii_lowercase();
+  ["http://", "https://", "mailto:", "tel:"]
+    .iter()
+    .any(|prefix| lower.starts_with(prefix))
+}
+
 fn find_chromium() -> Option<PathBuf> {
   if let Some(path) = std::env::var_os("KITAPLIK_CHROMIUM_PATH") {
     let path = PathBuf::from(path);
@@ -191,6 +210,36 @@ fn handle_request(mut request: Request, state: &AppState) -> Result<(), String> 
     return request
       .respond(response)
       .map_err(|error| format!("Yanıt gönderilemedi: {error}"));
+  }
+
+  if path == "/open-external" {
+    if !cookie_ok {
+      return respond_text(request, 403, "forbidden");
+    }
+    if method != "POST" {
+      return respond_text(request, 405, "method not allowed");
+    }
+    let mut body = Vec::new();
+    request
+      .as_reader()
+      .read_to_end(&mut body)
+      .map_err(|error| format!("İstek gövdesi okunamadı: {error}"))?;
+    let input: UrlBody = match parse_json(&body) {
+      Ok(input) => input,
+      Err(message) => return respond_text(request, 400, &message),
+    };
+    let url = input.url.trim();
+    if !is_allowed_external_url(url) {
+      return respond_text(request, 400, "invalid url");
+    }
+    Command::new("xdg-open")
+      .arg(url)
+      .stdin(Stdio::null())
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .spawn()
+      .map_err(|error| format!("Bağlantı açılamadı: {error}"))?;
+    return respond_text(request, 200, "ok");
   }
 
   if path.starts_with("/storage/") {

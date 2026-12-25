@@ -306,15 +306,24 @@ The screenshots use temporary demo data.
     than ink while reducing contrast instead of collapsing the page into
     unreadable middle grey.
 - The appearance pass remaps neutral paper, ink and grayscale pixels while
-  leaving saturated illustrations, coloured links, highlights and covers
-  untouched. Pages dominated by colour (photo/illustration covers) keep their
-  original palette, and strongly coloured regions protect light text printed
-  over them, so white lettering on a coloured callout stays readable. Search,
-  text selection, highlights, notes, page layout, zoom and fullscreen all keep
-  working unchanged; the original PDF is never modified.
+  leaving saturated illustrations and covers untouched. Coloured text keeps its
+  hue while its luminance follows the theme: transparent-page PDFs blend it
+  through canvas alpha, and pages whose content paints an opaque white paper
+  background map it through the theme tone curve, so links and coloured
+  citations stay readable with clean antialiasing in dark themes. Pages
+  dominated by colour (photo/illustration covers) keep their original palette,
+  and strongly coloured regions protect light text printed over them, so white
+  lettering on a coloured callout stays readable. Search, text selection,
+  highlights, notes, page layout, zoom and fullscreen all keep working
+  unchanged; the original PDF is never modified.
 - Text on a page is selectable and copyable in every mode, through PDF.js's
   invisible text layer over the rendered canvas. Dragging over text selects it
   and double-click selects a word without changing pages or spreads.
+- PDF link annotations are clickable: `http`, `https`, `mailto` and `tel` links
+  open in the system browser (Tauri's opener plugin on Windows/macOS, an
+  `xdg-open` bridge in the Linux launcher, or a new tab in browser mode), while
+  internal destinations jump to their target page. The link boxes are rendered
+  as a transparent layer above the page; the PDF is never modified.
 - Highlights and notes: select text inside a page and a floating toolbar offering
   four highlight colours, **Alıntı** and **Not ekle** appears. A colour click
   saves a highlight immediately without requiring note text; **Alıntı** opens a
@@ -564,7 +573,7 @@ The screenshots use temporary demo data.
 | Frontend | React 19, TypeScript, Vite 7, React Router |
 | Styling | Hand-written CSS with design tokens (no CSS framework) |
 | PDF rendering | PDF.js (`pdfjs-dist`) |
-| PDF appearance | Canvas pixel tone mapping with colour/region protection and subpixel-antialiasing fringe filtering; PDF pages render through alpha-enabled canvases so Chromium/WebView2 uses grayscale instead of ClearType/LCD text; no extra dependency |
+| PDF appearance & links | Canvas pixel tone mapping with colour/region protection, opaque-paper colour adaptation and subpixel-antialiasing fringe filtering; alpha-enabled PDF canvases keep Chromium/WebView2 on grayscale text; clickable link annotations open external URLs or jump to internal pages; no extra dependency |
 | Desktop shell | Windows/macOS: Tauri v2 (Rust), system WebView, minimal Rust commands, app data via `@tauri-apps/plugin-fs`. Linux: small Rust launcher embedding the built UI, localhost storage/range bridge, system Chromium `--app` window |
 | Local application core | Browser-compatible TypeScript in `src/core`: storage adapter, library store, importers, backup, search, local API, document editing, sanitization |
 | EPUB/CBZ import | Shared core uses `fflate`, `fast-xml-parser`, `cheerio` and `sanitize-html`; browser mode keeps a `yauzl`-based server mirror of the importers |
@@ -588,7 +597,7 @@ client are served by the same Express process.
 ## Requirements
 
 - **Node.js 20.19 or newer** (developed and tested on Node 24) and npm.
-- For the **desktop build** only: Rust 1.92+ with Cargo. Windows/macOS Tauri
+- For the **desktop build** only: Rust 1.94+ with Cargo. Windows/macOS Tauri
   builds also need the usual Tauri v2 platform prerequisites. On Debian/Ubuntu install `libwebkit2gtk-4.1-dev`,
   `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`,
   `libayatana-appindicator3-dev` and `librsvg2-dev`; Windows needs the
@@ -1320,8 +1329,8 @@ bridge; the routes and request shapes below are separate from that bridge.
   within a single page (a selection spanning pages does not produce an
   annotation) and can be exported as Markdown from the notes drawer. In-document
   search is available from the header search button and page bookmarks from
-  **Araçlar**; imported PDF annotations and writing annotations back into the
-  PDF are not supported yet.
+  **Araçlar**; link annotations are navigable, but importing PDF highlights and
+  notes or writing annotations back into the PDF are not supported yet.
 - **Görünüm** is a reading overlay, not a PDF conversion: it neither reflows nor
   OCRs the document, and the original pages, annotations and downloaded file
   stay untouched. Colour-dominated pages (covers, full-page illustrations) keep

@@ -57,8 +57,8 @@ test('resolveReaderAppearancePalette selects fixed, theme and fallback colours',
   assert.equal(fallback.ink, '#2c2218');
 });
 
-test('recolorPdfImageData remaps paper and ink while preserving coloured pixels', () => {
-  const pixels = new Uint8ClampedArray(16 * 4).fill(255);
+test('recolorPdfImageData remaps paper and ink while preserving coloured pixels on transparent pages', () => {
+  const pixels = new Uint8ClampedArray(16 * 4);
   const setPixel = (x: number, r: number, g: number, b: number) => {
     pixels.set([r, g, b, 255], x * 4);
   };
@@ -149,7 +149,7 @@ test('recolorPdfImageData maps warm dark text as neutral ink', () => {
   assert.deepEqual(Array.from(pixels.slice(4, 8)), [24, 26, 31, 255]);
 });
 
-test('sparse coloured text does not leave a white halo on dark paper', () => {
+test('sparse coloured text on an opaque white page is adapted to the theme paper', () => {
   const width = 21;
   const pixels = new Uint8ClampedArray(width * 4).fill(255);
   pixels.set([30, 80, 180, 255], 10 * 4);
@@ -164,7 +164,7 @@ test('sparse coloured text does not leave a white halo on dark paper', () => {
     24, 26, 31, 255,
   ]);
   assert.deepEqual(Array.from(pixels.slice(10 * 4, 10 * 4 + 4)), [
-    30, 80, 180, 255,
+    113, 167, 255, 255,
   ]);
   assert.deepEqual(Array.from(pixels.slice(11 * 4, 11 * 4 + 4)), [
     24, 26, 31, 255,

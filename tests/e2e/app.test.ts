@@ -155,9 +155,25 @@ function buildBookHtml(): string {
   ).join('');
 }
 
-function buildTestPdf(texts: string[]): Buffer {
+interface TestPdfLink {
+  page: number;
+  rect: [number, number, number, number];
+  url: string;
+}
+
+function buildTestPdf(texts: string[], links: TestPdfLink[] = []): Buffer {
   const pageCount = texts.length;
   const fontId = 3 + pageCount * 2;
+  const annotations = links.map((link, index) => ({
+    id: fontId + 1 + index,
+    page: link.page,
+    body:
+      `<< /Type /Annot /Subtype /Link /Rect [${link.rect.join(' ')}] ` +
+      `/Border [0 0 0] /A << /S /URI /URI (${link.url
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)')}) >> >>`,
+  }));
   const objects: string[] = [];
   objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
   objects[1] = `<< /Type /Pages /Kids [${texts
@@ -166,9 +182,13 @@ function buildTestPdf(texts: string[]): Buffer {
 
   texts.forEach((_, index) => {
     const streamId = 3 + pageCount + index;
+    const pageLinks = annotations
+      .filter((annotation) => annotation.page === index + 1)
+      .map((annotation) => `${annotation.id} 0 R`);
     objects[2 + index] =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ` +
-      `/Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${streamId} 0 R >>`;
+      `/Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${streamId} 0 R` +
+      `${pageLinks.length ? ` /Annots [${pageLinks.join(' ')}]` : ''} >>`;
   });
   texts.forEach((text, index) => {
     const escaped = text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
@@ -177,6 +197,9 @@ function buildTestPdf(texts: string[]): Buffer {
       `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`;
   });
   objects[fontId - 1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  annotations.forEach((annotation) => {
+    objects[annotation.id - 1] = annotation.body;
+  });
 
   let pdf = '%PDF-1.4\n';
   const offsets = [0];
@@ -1027,11 +1050,20 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
     let markdownBookId = '';
     let cbzBookId = '';
     await t.test('PDF: yükleme, arama, yer imi ve yinelenen dosya reddi', async () => {
-      const pdfBuffer = buildTestPdf([
-        'Kitaplik E2E PDF test metni',
-        'Ikinci sayfa test metni',
-        'Ucuncu sayfa test metni',
-      ]);
+      const pdfBuffer = buildTestPdf(
+        [
+          'Kitaplik E2E PDF test metni',
+          'Ikinci sayfa test metni',
+          'Ucuncu sayfa test metni',
+        ],
+        [
+          {
+            page: 1,
+            rect: [60, 640, 260, 670],
+            url: 'https://example.com/kitaplik-link',
+          },
+        ],
+      );
       await page.goto(`${base}/?library=${teknik.id}`, { waitUntil: 'networkidle' });
       await page
         .locator('input[type="file"][accept*=".epub"]')
@@ -1107,6 +1139,48 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
         [],
         'Okuma ekranı üst menüleri pencere genişliğine sığmalı.',
       );
+      await page.waitForSelector('.pdf-link', { timeout: 15_000 });
+      assert.equal(
+        await page.locator('.pdf-link').first().getAttribute('href'),
+        'https://example.com/kitaplik-link',
+      );
+      await page.evaluate(() => {
+        const testWindow = window as typeof window & {
+          __kitaplikOpenedLink?: string;
+          __kitaplikOriginalOpen?: typeof window.open;
+        };
+        testWindow.__kitaplikOriginalOpen = window.open;
+        window.open = ((url?: string | URL) => {
+          testWindow.__kitaplikOpenedLink = String(url);
+          return {} as Window;
+        }) as typeof window.open;
+      });
+      await page.locator('.pdf-link').first().click({ force: true });
+      await waitForValue(
+        async () =>
+          page.evaluate(
+            () =>
+              (window as typeof window & { __kitaplikOpenedLink?: string })
+                .__kitaplikOpenedLink ?? null,
+          ),
+        'PDF bağlantısının açılması',
+      );
+      assert.equal(
+        await page.evaluate(
+          () =>
+            (window as typeof window & { __kitaplikOpenedLink?: string })
+              .__kitaplikOpenedLink,
+        ),
+        'https://example.com/kitaplik-link',
+      );
+      await page.evaluate(() => {
+        const testWindow = window as typeof window & {
+          __kitaplikOriginalOpen?: typeof window.open;
+        };
+        if (testWindow.__kitaplikOriginalOpen) {
+          window.open = testWindow.__kitaplikOriginalOpen;
+        }
+      });
 
       await page
         .getByRole('button', { name: 'Görsel alıntı için bölge seç' })

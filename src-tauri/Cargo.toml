@@ -6,7 +6,7 @@ authors = ["Kitaplık"]
 license = ""
 repository = ""
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.94"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -27,4 +27,5 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
+tauri-plugin-opener = "2"
 base64 = "0.22"

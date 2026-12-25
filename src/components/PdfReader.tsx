@@ -53,6 +53,8 @@ import { QuoteCardDialog } from './QuoteCardDialog';
 import { VisualQuoteDialog } from './VisualQuoteDialog';
 import type { VisualQuoteTrigger } from '../lib/visualQuote';
 import { snapshotCanvas } from '../lib/visualQuoteSnapshot';
+import { normalizeExternalUrl } from '../../shared/pdfLinks';
+import { openExternalUrl } from '../lib/externalLinks';
 import { t } from '../lib/i18n';
 
 
@@ -214,6 +216,44 @@ interface PdfPageViewProps {
   appearanceStrength: number;
   pagePaper: string;
   pageInk: string;
+  onOpenExternalLink: (url: string) => void;
+  onNavigateToPage: (page: number) => void;
+}
+
+interface PdfPageLink {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  url?: string;
+  page?: number;
+}
+
+async function resolvePdfDestinationPage(
+  pdfDocument: PDFDocumentProxy,
+  dest: unknown,
+): Promise<number | null> {
+  let explicit: unknown = dest;
+  if (typeof explicit === 'string') {
+    explicit = await pdfDocument.getDestination(explicit);
+  }
+  if (!Array.isArray(explicit) || explicit.length === 0) return null;
+  const first: unknown = explicit[0];
+  try {
+    if (typeof first === 'number' && Number.isFinite(first) && first >= 0) {
+      return Math.floor(first) + 1;
+    }
+    if (first && typeof first === 'object') {
+      const index = await pdfDocument.getPageIndex(
+        first as { num: number; gen: number },
+      );
+      if (Number.isInteger(index) && index >= 0) return index + 1;
+    }
+  } catch {
+    // Unsupported or broken destination; the link is simply not rendered.
+  }
+  return null;
 }
 
 /**
@@ -233,6 +273,8 @@ const PdfPageView = memo(function PdfPageView({
   appearanceStrength,
   pagePaper,
   pageInk,
+  onOpenExternalLink,
+  onNavigateToPage,
 }: PdfPageViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -242,6 +284,7 @@ const PdfPageView = memo(function PdfPageView({
   const [errorText, setErrorText] = useState<string | null>(null);
   const [ratio, setRatio] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [links, setLinks] = useState<PdfPageLink[]>([]);
 
   useEffect(() => {
     if (!lazy) {
@@ -282,6 +325,7 @@ const PdfPageView = memo(function PdfPageView({
     let textLayer: PdfTextLayer | undefined;
     const textLayerDiv = textLayerRef.current;
     textLayerDiv?.replaceChildren();
+    setLinks([]);
     setStatus('loading');
     setErrorText(null);
 
@@ -368,7 +412,80 @@ const PdfPageView = memo(function PdfPageView({
               })()
             : Promise.resolve();
 
-        await Promise.all([renderTask.promise, textLayerReady]);
+        const linksReady = (async () => {
+          const resolvedLinks: PdfPageLink[] = [];
+          try {
+            const pageAnnotations = await page.getAnnotations({
+              intent: 'display',
+            });
+            if (cancelled) return resolvedLinks;
+
+            for (const annotation of pageAnnotations) {
+              if (annotation.subtype !== 'Link') continue;
+              const rawRect = Array.isArray(annotation.rect)
+                ? (annotation.rect as unknown[]).map(Number)
+                : null;
+              if (
+                !rawRect ||
+                rawRect.length !== 4 ||
+                rawRect.some((value) => !Number.isFinite(value))
+              ) {
+                continue;
+              }
+
+              const url =
+                typeof annotation.url === 'string'
+                  ? normalizeExternalUrl(annotation.url)
+                  : null;
+              const destinationPage = url
+                ? null
+                : await resolvePdfDestinationPage(
+                    pdfDocument,
+                    annotation.dest,
+                  );
+              if (!url && destinationPage === null) continue;
+
+              const [x1, y1] = cssViewport.convertToViewportPoint(
+                rawRect[0],
+                rawRect[1],
+              );
+              const [x2, y2] = cssViewport.convertToViewportPoint(
+                rawRect[2],
+                rawRect[3],
+              );
+              const left = Math.min(x1, x2);
+              const top = Math.min(y1, y2);
+              const linkWidth = Math.abs(x2 - x1);
+              const linkHeight = Math.abs(y2 - y1);
+              if (linkWidth < 1 || linkHeight < 1) continue;
+
+              resolvedLinks.push({
+                id: `${pageNumber}-${String(annotation.id ?? resolvedLinks.length)}-${resolvedLinks.length}`,
+                left,
+                top,
+                width: linkWidth,
+                height: linkHeight,
+                url: url ?? undefined,
+                page: destinationPage ?? undefined,
+              });
+            }
+          } catch (error) {
+            if (!cancelled) {
+              console.warn(
+                '[kitaplik] PDF bağlantıları çözümlenemedi:',
+                pageNumber,
+                error,
+              );
+            }
+          }
+          return resolvedLinks;
+        })();
+
+        const [, , resolvedLinks] = await Promise.all([
+          renderTask.promise,
+          textLayerReady,
+          linksReady,
+        ]);
         if (!cancelled) {
           if (appearanceMode !== 'original') {
             applyPdfAppearanceToCanvas(
@@ -378,6 +495,7 @@ const PdfPageView = memo(function PdfPageView({
               { paper: pagePaper, ink: pageInk },
             );
           }
+          setLinks(resolvedLinks);
           setStatus('ready');
         }
       } catch (error) {
@@ -435,6 +553,50 @@ const PdfPageView = memo(function PdfPageView({
         style={{ display: status === 'ready' ? 'block' : 'none' }}
       />
       <div ref={textLayerRef} className="textLayer" />
+      <div className="pdf-link-layer">
+        {links.map((link) =>
+          link.url ? (
+            <a
+              key={link.id}
+              className="pdf-link"
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t("Bağlantıyı aç: {0}", [link.url])}
+              title={t("Bağlantıyı aç: {0}", [link.url])}
+              style={{
+                left: link.left,
+                top: link.top,
+                width: link.width,
+                height: link.height,
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onOpenExternalLink(link.url!);
+              }}
+            />
+          ) : link.page ? (
+            <button
+              key={link.id}
+              type="button"
+              className="pdf-link"
+              aria-label={t("Sayfaya git: {0}", [link.page])}
+              title={t("Sayfaya git: {0}", [link.page])}
+              style={{
+                left: link.left,
+                top: link.top,
+                width: link.width,
+                height: link.height,
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                onNavigateToPage(link.page!);
+              }}
+            />
+          ) : null,
+        )}
+      </div>
       <div className="pdf-annotations" aria-hidden="true">
         {annotations.map((annotation) => {
           const color = getAnnotationColor(annotation.color).value;
@@ -747,6 +909,20 @@ export function PdfReader({
       if (viewMode === 'continuous') scrollToPageElement(next);
     },
     [numPages, scrollToPageElement, viewMode],
+  );
+
+  const handleOpenPdfExternalLink = useCallback(
+    (url: string) => {
+      void openExternalUrl(url).catch((error) => {
+        notify(
+          error instanceof Error && error.message
+            ? error.message
+            : t("Bağlantı açılamadı."),
+          'error',
+        );
+      });
+    },
+    [notify],
   );
 
   useEffect(() => {
@@ -1412,6 +1588,8 @@ export function PdfReader({
                   annotations={annotationsByPage.get(page) ?? NO_ANNOTATIONS}
                   activeAnnotationId={activeAnnotationId}
                   onOpenAnnotation={openAnnotation}
+                  onOpenExternalLink={handleOpenPdfExternalLink}
+                  onNavigateToPage={jumpToPage}
                   {...pageAppearanceProps}
                 />
               </div>
@@ -1430,6 +1608,8 @@ export function PdfReader({
                     annotations={annotationsByPage.get(spreadStart) ?? NO_ANNOTATIONS}
                     activeAnnotationId={activeAnnotationId}
                     onOpenAnnotation={openAnnotation}
+                    onOpenExternalLink={handleOpenPdfExternalLink}
+                    onNavigateToPage={jumpToPage}
                     {...pageAppearanceProps}
                   />
                   {spreadEnd > spreadStart && (
@@ -1443,6 +1623,8 @@ export function PdfReader({
                       annotations={annotationsByPage.get(spreadEnd) ?? NO_ANNOTATIONS}
                       activeAnnotationId={activeAnnotationId}
                       onOpenAnnotation={openAnnotation}
+                      onOpenExternalLink={handleOpenPdfExternalLink}
+                      onNavigateToPage={jumpToPage}
                       {...pageAppearanceProps}
                     />
                   )}
@@ -1471,6 +1653,8 @@ export function PdfReader({
                         annotations={pageAnnotations}
                         activeAnnotationId={pageHasActive ? activeAnnotationId : null}
                         onOpenAnnotation={openAnnotation}
+                        onOpenExternalLink={handleOpenPdfExternalLink}
+                        onNavigateToPage={jumpToPage}
                         {...pageAppearanceProps}
                       />
                     );

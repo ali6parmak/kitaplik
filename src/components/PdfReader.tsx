@@ -318,9 +318,15 @@ const PdfPageView = memo(function PdfPageView({
           canvas: null,
           canvasContext,
           viewport: pixelViewport,
-          // Keep the alpha channel for the themed appearance pass; the
-          // original appearance uses an explicit white page.
-          background: appearanceMode === 'original' ? '#ffffff' : undefined,
+          // PDF.js falls back to an opaque white fill when `background` is
+          // falsy, so pass an explicitly transparent fill for themed modes.
+          // That preserves glyph coverage in the alpha channel and lets the
+          // appearance pass blend antialiased coloured text over theme paper
+          // instead of leaving white-blended halos around it.
+          background:
+            appearanceMode === 'original'
+              ? '#ffffff'
+              : 'rgba(0, 0, 0, 0)',
         });
 
         // The invisible text layer sits above the canvas and makes the page's

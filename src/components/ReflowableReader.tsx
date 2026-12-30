@@ -8,7 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import DOMPurify from 'dompurify';
-import { Quote, StickyNote } from 'lucide-react';
+import { Highlighter, Quote, StickyNote } from 'lucide-react';
 import {
   ANNOTATION_COLORS,
   DEFAULT_ANNOTATION_COLOR,
@@ -20,6 +20,7 @@ import {
   type BookDetail,
   type DocumentAnnotationInput,
   type ReflowableDocument,
+  type TrackedTerm,
 } from '../../shared/types';
 import { errorMessage } from '../lib/api';
 import {
@@ -43,6 +44,7 @@ import {
 import { NoteEditorDialog } from './NoteEditorDialog';
 import { QuoteCardDialog } from './QuoteCardDialog';
 import { applyBionicToElement, removeBionicFromElement } from '../lib/bionicDom';
+import { findTrackedTermMatches } from '../../shared/termMatching';
 import { t } from '../lib/i18n';
 
 // Tauri serves local EPUB/CBZ files through the `asset:` scheme (or
@@ -91,6 +93,8 @@ interface ReflowableReaderProps {
   book: BookDetail;
   document: ReflowableDocument;
   annotations: BookAnnotation[];
+  trackedTerms: TrackedTerm[];
+  onTrackText?: (text: string) => void;
   appearance: ReaderAppearanceMode;
   typography: ReaderTypographySettings;
   jumpTarget: ReflowJumpTarget | null;
@@ -98,7 +102,7 @@ interface ReflowableReaderProps {
   onLocationChange: (location: DocLocation) => void;
 }
 
-const SELECTION_TOOLBAR_WIDTH = 328;
+const SELECTION_TOOLBAR_WIDTH = 450;
 const SELECTION_TOOLBAR_HEIGHT = 44;
 const SELECTION_TOOLBAR_GAP = 8;
 const SELECTION_TOOLBAR_MARGIN = 12;
@@ -182,6 +186,8 @@ export function ReflowableReader({
   book,
   document: bookDocument,
   annotations,
+  trackedTerms,
+  onTrackText,
   appearance,
   typography,
   jumpTarget,
@@ -396,6 +402,35 @@ export function ReflowableReader({
       }
     };
   }, [annotations, chapters, bookDocument, typography.bionicReading]);
+
+  useEffect(() => {
+    const support = getHighlightSupport();
+    const container = containerRef.current;
+    if (!support || !container) return;
+    const termNames = HIGHLIGHT_COLOR_NAMES.map((color) => `kitaplik-term-${color}`);
+    for (const name of termNames) support.registry.delete(name);
+    if (trackedTerms.length === 0) return;
+    const groups = new Map<AnnotationColor, Range[]>();
+    const bodies = container.querySelectorAll<HTMLElement>('.reflow-chapter__body');
+    for (const body of bodies) {
+      const text = body.textContent ?? '';
+      if (!text) continue;
+      const matches = findTrackedTermMatches(text, trackedTerms, 1200);
+      for (const match of matches) {
+        const range = rangeFromTextOffsets(body, match.start, match.end);
+        if (!range) continue;
+        const ranges = groups.get(match.color) ?? [];
+        ranges.push(range);
+        groups.set(match.color, ranges);
+      }
+    }
+    for (const [color, ranges] of groups) {
+      support.registry.set(`kitaplik-term-${color}`, new support.Highlight(...ranges));
+    }
+    return () => {
+      for (const name of termNames) support.registry.delete(name);
+    };
+  }, [trackedTerms, chapters, bookDocument, typography.bionicReading]);
 
   useEffect(() => {
     const support = getHighlightSupport();
@@ -758,6 +793,24 @@ export function ReflowableReader({
             <StickyNote size={15} aria-hidden="true" />
             <span className="pdf-selection-action__label">{t("Not ekle")}</span>
           </button>
+          {onTrackText && (
+            <button
+              type="button"
+              className="pdf-selection-term"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const selected = selectionTarget.text;
+                setSelectionTarget(null);
+                window.getSelection()?.removeAllRanges();
+                onTrackText(selected);
+              }}
+              aria-label={t("Seçili kelimeyi izle")}
+              title={t("Kelimeyi izle")}
+            >
+              <Highlighter size={15} aria-hidden="true" />
+              <span className="pdf-selection-action__label">{t("Kelimeyi izle")}</span>
+            </button>
+          )}
         </div>
       )}
 

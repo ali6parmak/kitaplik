@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Highlighter,
   LoaderCircle,
   Maximize2,
   Minimize2,
@@ -36,6 +37,7 @@ import {
   type AnnotationColor,
   type AnnotationInput,
   type PdfAnnotation,
+  type TrackedTerm,
 } from '../../shared/types';
 import type { BookDetail } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
@@ -45,6 +47,8 @@ import {
   type ReaderAppearanceMode,
 } from '../../shared/readerAppearance';
 import { applyPdfAppearanceToCanvas } from '../lib/readerAppearance';
+import { rangeFromTextOffsets } from '../lib/cssHighlights';
+import { findTrackedTermMatches } from '../../shared/termMatching';
 import type { PdfViewMode } from '../lib/readerPrefs';
 import { useAppTheme } from '../hooks/useTheme';
 import { useToast } from '../hooks/useToast';
@@ -76,6 +80,8 @@ interface PdfReaderProps {
   onOpenAnnotation: (annotationId: string) => void;
   jumpTarget: AnnotationJumpTarget | null;
   visualQuoteRef?: VisualQuoteTrigger;
+  trackedTerms: TrackedTerm[];
+  onTrackText?: (text: string) => void;
   onPageChange?: (page: number) => void;
   onDocumentChange?: (document: PDFDocumentProxy | null) => void;
 }
@@ -89,7 +95,7 @@ interface SelectionTarget {
   toolbar: { left: number; top: number };
 }
 
-const SELECTION_TOOLBAR_WIDTH = 328;
+const SELECTION_TOOLBAR_WIDTH = 450;
 const SELECTION_TOOLBAR_HEIGHT = 44;
 const SELECTION_TOOLBAR_GAP = 8;
 const SELECTION_TOOLBAR_MARGIN = 12;
@@ -216,6 +222,7 @@ interface PdfPageViewProps {
   appearanceStrength: number;
   pagePaper: string;
   pageInk: string;
+  trackedTerms: TrackedTerm[];
   onOpenExternalLink: (url: string) => void;
   onNavigateToPage: (page: number) => void;
 }
@@ -273,6 +280,7 @@ const PdfPageView = memo(function PdfPageView({
   appearanceStrength,
   pagePaper,
   pageInk,
+  trackedTerms,
   onOpenExternalLink,
   onNavigateToPage,
 }: PdfPageViewProps) {
@@ -285,6 +293,9 @@ const PdfPageView = memo(function PdfPageView({
   const [ratio, setRatio] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [links, setLinks] = useState<PdfPageLink[]>([]);
+  const [termHighlights, setTermHighlights] = useState<
+    Array<{ id: string; color: AnnotationColor; x: number; y: number; width: number; height: number }>
+  >([]);
 
   useEffect(() => {
     if (!lazy) {
@@ -526,6 +537,64 @@ const PdfPageView = memo(function PdfPageView({
     pageInk,
   ]);
 
+  useEffect(() => {
+    const pageElement = containerRef.current;
+    const textLayerElement = textLayerRef.current;
+    if (
+      status !== 'ready' ||
+      !pageElement ||
+      !textLayerElement ||
+      trackedTerms.length === 0
+    ) {
+      setTermHighlights([]);
+      return;
+    }
+    const pageRect = pageElement.getBoundingClientRect();
+    if (pageRect.width <= 0 || pageRect.height <= 0) {
+      setTermHighlights([]);
+      return;
+    }
+    const rawText = textLayerElement.textContent ?? '';
+    const matches = findTrackedTermMatches(rawText, trackedTerms, 500);
+    const next: Array<{
+      id: string;
+      color: AnnotationColor;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }> = [];
+    for (const match of matches) {
+      const range = rangeFromTextOffsets(textLayerElement, match.start, match.end);
+      if (!range) continue;
+      const boxes: SelectionBox[] = [];
+      for (const rect of Array.from(range.getClientRects())) {
+        const left = Math.max(rect.left, pageRect.left);
+        const top = Math.max(rect.top, pageRect.top);
+        const right = Math.min(rect.right, pageRect.right);
+        const bottom = Math.min(rect.bottom, pageRect.bottom);
+        if (right - left > 1 && bottom - top > 1) {
+          boxes.push({ left, top, right, bottom });
+        }
+      }
+      mergeSelectionBoxes(boxes).forEach((box, index) => {
+        const x = clampUnit((box.left - pageRect.left) / pageRect.width);
+        const right = clampUnit((box.right - pageRect.left) / pageRect.width);
+        const y = clampUnit((box.top - pageRect.top) / pageRect.height);
+        const bottom = clampUnit((box.bottom - pageRect.top) / pageRect.height);
+        next.push({
+          id: `${match.termId}-${match.start}-${index}`,
+          color: match.color,
+          x: roundRect(x),
+          y: roundRect(y),
+          width: roundRect(Math.max(0, right - x)),
+          height: roundRect(Math.max(0, bottom - y)),
+        });
+      });
+    }
+    setTermHighlights(next);
+  }, [status, trackedTerms, width, attempt, appearanceMode, pageNumber]);
+
   const displayRatio = ratio ?? placeholderRatio ?? 2 / 3;
   const themed = appearanceMode !== 'original';
 
@@ -596,6 +665,23 @@ const PdfPageView = memo(function PdfPageView({
             />
           ) : null,
         )}
+      </div>
+      <div className="pdf-term-layer" aria-hidden="true">
+        {termHighlights.map((highlight) => (
+          <span
+            key={highlight.id}
+            className="pdf-term-highlight"
+            style={
+              {
+                left: `${highlight.x * 100}%`,
+                top: `${highlight.y * 100}%`,
+                width: `${highlight.width * 100}%`,
+                height: `${highlight.height * 100}%`,
+                '--term-color': getAnnotationColor(highlight.color).value,
+              } as CSSProperties
+            }
+          />
+        ))}
       </div>
       <div className="pdf-annotations" aria-hidden="true">
         {annotations.map((annotation) => {
@@ -691,6 +777,8 @@ export function PdfReader({
   onOpenAnnotation,
   jumpTarget,
   visualQuoteRef,
+  trackedTerms,
+  onTrackText,
   onPageChange,
   onDocumentChange,
 }: PdfReaderProps) {
@@ -1588,6 +1676,7 @@ export function PdfReader({
                   annotations={annotationsByPage.get(page) ?? NO_ANNOTATIONS}
                   activeAnnotationId={activeAnnotationId}
                   onOpenAnnotation={openAnnotation}
+                  trackedTerms={trackedTerms}
                   onOpenExternalLink={handleOpenPdfExternalLink}
                   onNavigateToPage={jumpToPage}
                   {...pageAppearanceProps}
@@ -1608,6 +1697,7 @@ export function PdfReader({
                     annotations={annotationsByPage.get(spreadStart) ?? NO_ANNOTATIONS}
                     activeAnnotationId={activeAnnotationId}
                     onOpenAnnotation={openAnnotation}
+                    trackedTerms={trackedTerms}
                     onOpenExternalLink={handleOpenPdfExternalLink}
                     onNavigateToPage={jumpToPage}
                     {...pageAppearanceProps}
@@ -1623,6 +1713,7 @@ export function PdfReader({
                       annotations={annotationsByPage.get(spreadEnd) ?? NO_ANNOTATIONS}
                       activeAnnotationId={activeAnnotationId}
                       onOpenAnnotation={openAnnotation}
+                      trackedTerms={trackedTerms}
                       onOpenExternalLink={handleOpenPdfExternalLink}
                       onNavigateToPage={jumpToPage}
                       {...pageAppearanceProps}
@@ -1653,6 +1744,7 @@ export function PdfReader({
                         annotations={pageAnnotations}
                         activeAnnotationId={pageHasActive ? activeAnnotationId : null}
                         onOpenAnnotation={openAnnotation}
+                        trackedTerms={trackedTerms}
                         onOpenExternalLink={handleOpenPdfExternalLink}
                         onNavigateToPage={jumpToPage}
                         {...pageAppearanceProps}
@@ -1716,6 +1808,24 @@ export function PdfReader({
             <StickyNote size={15} aria-hidden="true" />
             <span className="pdf-selection-action__label">{t("Not ekle")}</span>
           </button>
+          {onTrackText && (
+            <button
+              type="button"
+              className="pdf-selection-term"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const selected = selectionTarget.text;
+                setSelectionTarget(null);
+                window.getSelection()?.removeAllRanges();
+                onTrackText(selected);
+              }}
+              aria-label={t("Seçili kelimeyi izle")}
+              title={t("Kelimeyi izle")}
+            >
+              <Highlighter size={15} aria-hidden="true" />
+              <span className="pdf-selection-action__label">{t("Kelimeyi izle")}</span>
+            </button>
+          )}
         </div>
       )}
 

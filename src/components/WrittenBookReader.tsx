@@ -17,7 +17,9 @@ import {
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PARAGRAPH_SPACING,
   WRITER_PAGE_LAYOUT,
+  type AnnotationColor,
   type BookDetail,
+  type TrackedTerm,
 } from '../../shared/types';
 import {
   countWordsInHtml,
@@ -33,14 +35,22 @@ import {
 } from '../lib/writerLayout';
 import { createBookTextExtensions } from '../lib/writerExtensions';
 import { applyBionicToHtml } from '../lib/bionicDom';
+import {
+  getHighlightSupport,
+  rangeFromTextOffsets,
+} from '../lib/cssHighlights';
+import { findTrackedTermMatches } from '../../shared/termMatching';
 import { PageZoomControls } from './PageZoomControls';
 import { t } from '../lib/i18n';
 
 
 interface WrittenBookReaderProps {
   book: BookDetail;
+  trackedTerms: TrackedTerm[];
   bionicReading?: boolean;
 }
+
+const TERM_HIGHLIGHT_COLOR_NAMES = ['yellow', 'green', 'blue', 'pink'] as const;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -56,6 +66,7 @@ function prefersReducedMotion(): boolean {
  */
 export default function WrittenBookReader({
   book,
+  trackedTerms,
   bionicReading = false,
 }: WrittenBookReaderProps) {
   const pageSize = book.pageSize ?? DEFAULT_BOOK_PAGE_SIZE;
@@ -145,6 +156,53 @@ export default function WrittenBookReader({
       // The read-only editor view may not be mounted yet.
     }
   }, [bionicReading, editor, safeHtml]);
+
+  useEffect(() => {
+    const support = getHighlightSupport();
+    const host = editorWrapRef.current;
+    if (!support || !host) return;
+    const highlightNames = TERM_HIGHLIGHT_COLOR_NAMES.map(
+      (color) => `kitaplik-term-${color}`,
+    );
+    let frame = 0;
+    const clear = () => {
+      for (const name of highlightNames) support.registry.delete(name);
+    };
+    const apply = () => {
+      frame = 0;
+      clear();
+      if (trackedTerms.length === 0) return;
+      const text = host.textContent ?? '';
+      if (!text) return;
+      const groups = new Map<AnnotationColor, Range[]>();
+      for (const match of findTrackedTermMatches(text, trackedTerms, 3000)) {
+        const range = rangeFromTextOffsets(host, match.start, match.end);
+        if (!range) continue;
+        const ranges = groups.get(match.color) ?? [];
+        ranges.push(range);
+        groups.set(match.color, ranges);
+      }
+      for (const [color, ranges] of groups) {
+        support.registry.set(`kitaplik-term-${color}`, new support.Highlight(...ranges));
+      }
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(apply);
+    };
+    apply();
+    const observer = new MutationObserver(schedule);
+    observer.observe(host, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      clear();
+    };
+  }, [trackedTerms, bionicReading, words]);
 
   useEffect(() => {
     const key = writerFrameKey(pageFrame);

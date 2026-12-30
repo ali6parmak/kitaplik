@@ -1183,6 +1183,55 @@ test('Kitaplık browser end-to-end', { timeout: 240_000 }, async (t) => {
       });
 
       await page
+        .getByRole('button', { name: 'İzlenen kelimeleri aç' })
+        .click();
+      await page.waitForSelector('dialog[open] .tracked-terms-dialog');
+      await page
+        .locator('dialog[open] .tracked-terms-dialog input[type="text"]')
+        .fill('Kitaplik');
+      await page
+        .locator(
+          'dialog[open] .tracked-terms-color-picker .tracked-term-swatch[title="Yeşil"]',
+        )
+        .click();
+      await page.locator('dialog[open] .tracked-terms-dialog__add').click();
+      await page
+        .locator('dialog[open]')
+        .getByRole('button', { name: 'Kaydet', exact: true })
+        .click();
+      await waitForValue(
+        async () =>
+          (await page.locator('dialog[open] .tracked-terms-dialog').count()) === 0,
+        'izlenen kelimeler penceresinin kapanması',
+      );
+      await page.waitForSelector('.pdf-term-highlight', { timeout: 15_000 });
+      assert.ok(
+        (await page.locator('.pdf-term-highlight').count()) > 0,
+        'İzlenen kelime PDF sayfasında işaretlenmeli.',
+      );
+      assert.equal(
+        await page.locator('.reader-terms-btn .reader-notes-btn__count').innerText(),
+        '1',
+      );
+      await page
+        .getByRole('button', { name: 'İzlenen kelimeleri aç' })
+        .click();
+      await page.waitForSelector('dialog[open] .tracked-term-row');
+      assert.equal(
+        await page.locator('dialog[open] .tracked-term-row').first().innerText().then((text) => text.includes('Kitaplik')),
+        true,
+      );
+      await page
+        .locator('dialog[open]')
+        .getByRole('button', { name: 'Vazgeç', exact: true })
+        .click();
+      await waitForValue(
+        async () =>
+          (await page.locator('dialog[open] .tracked-terms-dialog').count()) === 0,
+        'izlenen kelimeler penceresinin kapatılması',
+      );
+
+      await page
         .getByRole('button', { name: 'Görsel alıntı için bölge seç' })
         .click();
       await page.waitForSelector('dialog[open] .visual-quote-dialog');

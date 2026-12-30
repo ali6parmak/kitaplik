@@ -1,4 +1,5 @@
 import type {
+  TrackedTerm,
   BookDetail,
   BookPageSize,
   CoverColor,
@@ -33,6 +34,7 @@ export interface UpdateBookPatch {
   tags?: string[];
   readingProgress?: number;
   documentBookmarks?: DocumentBookmark[];
+  trackedTerms?: TrackedTerm[];
 }
 
 export interface BackupImportResult {

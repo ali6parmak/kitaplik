@@ -57,6 +57,7 @@ import {
   isPaginatedFormat,
   isReflowableFormat,
   normalizeBookTags,
+  parseTrackedTerms,
   type UploadResult,
 } from '../shared/types';
 import { LibraryStore, toBookDetail, toBookMeta, type StoredBook } from './store';
@@ -1077,6 +1078,14 @@ app.patch(
       changes.readingProgress = Math.round(value * 10_000) / 10_000;
     }
 
+    if ('trackedTerms' in body) {
+      if (book.format === 'cbz') {
+        throw new HttpError(400, 'Kelimeler bu kitap türünde izlenemez.');
+      }
+      const terms = parseTrackedTerms(body.trackedTerms);
+      if (!terms) throw new HttpError(400, 'İzlenen kelimeler geçersiz.');
+      changes.trackedTerms = terms;
+    }
     if ('documentBookmarks' in body) {
       if (!isReflowableFormat(book.format)) {
         throw new HttpError(400, 'Belge yer imleri bu kitap türünde kaydedilemez.');

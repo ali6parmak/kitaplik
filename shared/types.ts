@@ -116,6 +116,72 @@ export function getAnnotationColor(value: string | null | undefined) {
 
 export type AnnotationKind = 'highlight' | 'note';
 
+export const MAX_TRACKED_TERMS = 40;
+export const MAX_TRACKED_TERM_LENGTH = 80;
+
+/** A word or phrase highlighted throughout a book, in a chosen colour. */
+export interface TrackedTerm {
+  id: string;
+  text: string;
+  color: AnnotationColor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function normalizeTrackedTermText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_TRACKED_TERM_LENGTH)
+    .trim();
+}
+
+/**
+ * Validate a tracked-terms list received from a client or read from disk.
+ * Returns null when the list or any entry is invalid.
+ */
+export function parseTrackedTerms(value: unknown): TrackedTerm[] | null {
+  if (!Array.isArray(value) || value.length > MAX_TRACKED_TERMS) return null;
+  const now = new Date().toISOString();
+  const ids = new Set<string>();
+  const texts = new Set<string>();
+  const terms: TrackedTerm[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null;
+    const record = item as Record<string, unknown>;
+    const id = typeof record.id === 'string' ? record.id.trim().slice(0, 100) : '';
+    const text = normalizeTrackedTermText(record.text);
+    if (
+      !id ||
+      !text ||
+      ids.has(id) ||
+      !isAnnotationColor(record.color) ||
+      texts.has(text.toLocaleLowerCase('tr-TR'))
+    ) {
+      return null;
+    }
+    ids.add(id);
+    texts.add(text.toLocaleLowerCase('tr-TR'));
+    terms.push({
+      id,
+      text,
+      color: record.color,
+      createdAt:
+        typeof record.createdAt === 'string' && record.createdAt
+          ? record.createdAt
+          : now,
+      updatedAt:
+        typeof record.updatedAt === 'string' && record.updatedAt
+          ? record.updatedAt
+          : now,
+    });
+  }
+  return terms;
+}
+
+
 export interface AnnotationRect {
   x: number;
   y: number;
@@ -370,6 +436,7 @@ export interface BookDetail extends BookMeta {
   paragraphSpacing: ParagraphSpacingValue | null;
   pageSize: BookPageSize | null;
   annotations: BookAnnotation[];
+  trackedTerms: TrackedTerm[];
   bookmarks: number[];
   documentBookmarks: DocumentBookmark[];
   /** Local/Tauri builds can supply ready-to-use CBZ page asset URLs. */

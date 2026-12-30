@@ -13,6 +13,7 @@ import {
   Bookmark,
   CircleAlert,
   Crop,
+  Highlighter,
   List,
   LoaderCircle,
   Pencil,
@@ -33,6 +34,7 @@ import {
   type DocumentTocItem,
   type PdfAnnotation,
   type ReflowableDocument,
+  type TrackedTerm,
 } from '../../shared/types';
 import { api, errorMessage } from '../lib/api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -46,6 +48,7 @@ import { PdfSearchBox } from '../components/PdfSearchBox';
 import { DocumentSearchBox } from '../components/DocumentSearchBox';
 import { DocumentStudyPanel } from '../components/DocumentStudyPanel';
 import { PageBookmarksPanel } from '../components/PageBookmarksPanel';
+import { TrackedTermsDialog } from '../components/TrackedTermsDialog';
 import { ReaderModeMenu } from '../components/ReaderModeMenu';
 import type {
   DocLocation,
@@ -107,6 +110,11 @@ export default function ReaderPage() {
     loadReaderTypographySettings(),
   );
   const [annotations, setAnnotations] = useState<BookAnnotation[]>([]);
+  const [trackedTerms, setTrackedTerms] = useState<TrackedTerm[]>([]);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [termsSeed, setTermsSeed] = useState('');
+  const [termsBusy, setTermsBusy] = useState(false);
+  const [termsError, setTermsError] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [studyOpen, setStudyOpen] = useState(false);
   const [focusAnnotationId, setFocusAnnotationId] = useState<string | null>(null);
@@ -141,6 +149,8 @@ export default function ReaderPage() {
     }
 
     setStatus('loading');
+    setTermsOpen(false);
+    setTermsError(null);
     setNotesOpen(false);
     setStudyOpen(false);
     setFocusAnnotationId(null);
@@ -165,6 +175,7 @@ export default function ReaderPage() {
       setBook(data);
       setDocument(loadedDocument);
       setAnnotations(data.annotations ?? []);
+      setTrackedTerms(data.trackedTerms ?? []);
       setBookmarks(data.bookmarks ?? []);
       setDocumentBookmarks(data.documentBookmarks ?? []);
       setPdfPage(data.currentPage || 1);
@@ -175,6 +186,7 @@ export default function ReaderPage() {
       setBook(null);
       setDocument(null);
       setAnnotations([]);
+      setTrackedTerms([]);
       setBookmarks([]);
       setDocumentBookmarks([]);
       setError(errorMessage(loadError));
@@ -297,6 +309,41 @@ export default function ReaderPage() {
       setAnnotations((current) =>
         current.filter((annotation) => annotation.id !== annotationId),
       );
+    },
+    [id],
+  );
+
+  const openTrackedTerms = useCallback((seed = '') => {
+    setTermsSeed(seed);
+    setTermsError(null);
+    setTermsOpen(true);
+  }, []);
+
+  const closeTrackedTerms = useCallback(() => {
+    if (termsBusy) return;
+    setTermsOpen(false);
+    setTermsSeed('');
+    setTermsError(null);
+  }, [termsBusy]);
+
+  const saveTrackedTerms = useCallback(
+    async (terms: TrackedTerm[]) => {
+      if (!id) return;
+      setTermsBusy(true);
+      setTermsError(null);
+      try {
+        const updated = await api.updateBook(id, { trackedTerms: terms });
+        setTrackedTerms(updated.trackedTerms ?? []);
+        setBook((current) =>
+          current ? { ...current, trackedTerms: updated.trackedTerms ?? [] } : current,
+        );
+        setTermsOpen(false);
+        setTermsSeed('');
+      } catch (saveError) {
+        setTermsError(errorMessage(saveError));
+      } finally {
+        setTermsBusy(false);
+      }
     },
     [id],
   );
@@ -613,6 +660,21 @@ export default function ReaderPage() {
               <span className="reader-notes-btn__label">{t("Görsel alıntı")}</span>
             </button>
           )}
+          {(isPdf || isReflowable || isWritten) && (
+            <button
+              type="button"
+              className="reader-notes-btn reader-terms-btn"
+              onClick={() => openTrackedTerms()}
+              aria-label={t("İzlenen kelimeleri aç")}
+              title={t("İzlenen kelimeler")}
+            >
+              <Highlighter size={15} aria-hidden="true" />
+              <span className="reader-notes-btn__label">{t("Kelimeler")}</span>
+              {trackedTerms.length > 0 && (
+                <span className="reader-notes-btn__count">{trackedTerms.length}</span>
+              )}
+            </button>
+          )}
           <ThemePicker variant="reader" />
           {(isPdf || isReflowable) && (
             <ReaderAppearanceMenu
@@ -751,6 +813,8 @@ export default function ReaderPage() {
             onPageCountKnown={handlePageCountKnown}
             backHref={backHref}
             annotations={annotations.filter(isPdfAnnotation)}
+            trackedTerms={trackedTerms}
+            onTrackText={openTrackedTerms}
             onCreateAnnotation={createPdfAnnotation}
             onOpenAnnotation={handleOpenAnnotation}
             jumpTarget={jumpTarget}
@@ -799,6 +863,8 @@ export default function ReaderPage() {
                 book={book}
                 document={document}
                 annotations={annotations}
+                trackedTerms={trackedTerms}
+                onTrackText={openTrackedTerms}
                 appearance={appearanceSettings.mode}
                 typography={typographySettings}
                 jumpTarget={docJumpTarget}
@@ -884,10 +950,21 @@ export default function ReaderPage() {
         >
           <WrittenBookReader
             book={book}
+            trackedTerms={trackedTerms}
             bionicReading={typographySettings.bionicReading}
           />
         </Suspense>
       )}
+
+      <TrackedTermsDialog
+        open={termsOpen}
+        terms={trackedTerms}
+        initialText={termsSeed}
+        busy={termsBusy}
+        error={termsError}
+        onSave={(terms) => void saveTrackedTerms(terms)}
+        onClose={closeTrackedTerms}
+      />
     </div>
   );
 }

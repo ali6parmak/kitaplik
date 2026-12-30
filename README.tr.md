@@ -18,6 +18,7 @@ Arayüz hem Türkçe hem İngilizce kullanılabilir; kaynak kod ve ayrıntılı 
 - **Yerel öncelikli ve gizli:** hesap, bulut senkronizasyonu, reklam veya takip yoktur; kütüphane verileri bilgisayarınızda tutulur.
 - **Sakin okuma:** tek sayfa, sürekli kaydırma ve çift sayfa görünümleri; temaya uyumlu PDF görünümü; on iki tema; vurgular, notlar, yer imleri ve tam metin arama.
 - **Tıklanabilir PDF bağlantıları:** dış bağlantılar sistem tarayıcınızda açılır, PDF içi bağlantılar hedef sayfaya gider. PDF dosyası değiştirilmez.
+- **İzlenen kelimeler:** bir karakter adını ya da sık geçen bir terimi renge bağlayın; PDF, EPUB, Markdown, TXT ve yazılı kitaplarda tüm tam kelime eşleşmeleri aynı renkle işaretlensin.
 - **Yazma stüdyosu:** kitap benzeri sayfalanmış düzenleyici, Bionic okuma ve A4/A5 PDF dışa aktarma.
 - **Masaüstü uygulamaları:** Windows/macOS için Tauri v2; Linux için sistem Chromium’unu kullanan küçük bir Rust başlatıcı. Masaüstü uygulamada Electron veya gömülü Node çalışma zamanı yoktur.
 
@@ -50,6 +51,7 @@ Daha fazla ekran görüntüsü ve ayrıntılı açıklamalar [İngilizce README]
 - **Okuma:** PDF’de tek sayfa, sürekli kaydırma ve çift sayfa; EPUB, Markdown ve TXT için yeniden akıtılan metin. Metin seçme, kopyalama, vurgulama, not ekleme, sayfa yer imleri ve belge içi arama.
 - **Temaya uyumlu PDF görünümü:** Belge, Temaya uyumlu, Sepya ve Gece modları ile tema yoğunluğu. Renkli metinler ve bağlantılar koyu temalarda okunaklı kalır; renkli görseller kendi paletlerini korur.
 - **Tıklanabilir PDF bağlantıları:** `http`, `https`, `mailto` ve `tel` bağlantıları sistem tarayıcısında açılır; iç bağlantılar ilgili sayfaya atlar.
+- **İzlenen kelimeler:** üst çubuktaki **Kelimeler** düğmesinden karakter adları veya tekrar eden terimler ekleyip dört vurgu renginden birini seçin. Eşleşmeler büyük/küçük harf ve Türkçe karakter farkı gözetmeden, tam kelime olarak PDF, EPUB, Markdown, TXT ve yazılı kitaplarda işaretlenir. Metin seçildiğinde araç çubuğundaki **Kelimeyi izle** düğmesi seçimi hazır doldurur. Kelimeler kitap başına `library.json` içinde saklanır, not listesine karışmaz ve yedeklere dahil olur.
 - **Temalar:** Sakura, Yağmur, Catppuccin Mocha, Kış, Yıldızlı Gece, Sonbahar, Yaz, Günbatımı, Bahar ve daha fazlası; hareketli arka planlar ve sakin bir okuma alanı.
 - **Diller:** Türkçe ve İngilizce arayüz.
 - **Arama:** kitap adı, yazar, etiket, vurgu, not ve kitap metinlerinde yerel arama; not ve metin sonuçlarına atlayarak ilerleme.
@@ -165,6 +167,7 @@ Tüm teknik ayrıntılar, klasör yapısı ve API taslağı için [İngilizce RE
 
 - Android planlanıyor ancak henüz paketlenmedi.
 - PDF içindeki vurgu ve notlar içe aktarılmaz, düzenlenen notlar PDF dosyasına geri yazılmaz; uygulama içi vurgu/notlar `library.json` içinde tutulur.
+- İzlenen kelimeler PDF’lerde metin katmanına dayanır; metni olmayan taranmış/görüntü tabanlı PDF’lerde otomatik vurgu yapılamaz.
 - Tema uyumlu PDF görünümü bir okuma katmanıdır; PDF’yi yeniden akıtmaz veya OCR yapmaz.
 - CBZ okuyucu yalnızca görsel sayfaları destekler; metin araması, seçim veya not yoktur.
 - Yazılı kitaplarda otomatik sayfalama vardır; henüz manuel sayfa sonu veya EPUB dışa aktarma yoktur.
@@ -180,4 +183,4 @@ Tüm teknik ayrıntılar, klasör yapısı ve API taslağı için [İngilizce RE
 
 ## Anahtar kelimeler
 
-yerel öncelikli kütüphane, çevrimdışı kişisel kütüphane, kütüphane yönetimi, e-kitap okuyucu, PDF okuyucu, EPUB okuyucu, CBZ çizgi roman okuyucu, Markdown okuyucu, TXT okuyucu, vurgulama, not alma, kitap yazma, PDF dışa aktarma, temalı okuyucu, masaüstü uygulaması, Windows, macOS, Linux, Tauri v2, React, TypeScript, Rust, kendi sunucunda barındırma.
+yerel öncelikli kütüphane, çevrimdışı kişisel kütüphane, kütüphane yönetimi, e-kitap okuyucu, PDF okuyucu, EPUB okuyucu, CBZ çizgi roman okuyucu, Markdown okuyucu, TXT okuyucu, vurgulama, not alma, izlenen kelimeler, karakter takibi, kitap yazma, PDF dışa aktarma, temalı okuyucu, masaüstü uygulaması, Windows, macOS, Linux, Tauri v2, React, TypeScript, Rust, kendi sunucunda barındırma.

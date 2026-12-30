@@ -19,6 +19,7 @@ import {
   isParagraphSpacingValue,
   isReflowableFormat,
   normalizeBookTags,
+  parseTrackedTerms,
   type AnnotationInput,
   type AnnotationRect,
   type AnnotationPatch,
@@ -746,6 +747,14 @@ export class LocalCore {
         fail(400, 'Okuma ilerlemesi 0 ile 1 arasında bir sayı olmalı.');
       }
       changes.readingProgress = Math.round(value * 10_000) / 10_000;
+    }
+    if ('trackedTerms' in body) {
+      if (book.format === 'cbz') {
+        fail(400, 'Kelimeler bu kitap türünde izlenemez.');
+      }
+      const terms = parseTrackedTerms(body.trackedTerms);
+      if (!terms) fail(400, 'İzlenen kelimeler geçersiz.');
+      changes.trackedTerms = terms;
     }
     if ('documentBookmarks' in body) {
       if (!isReflowableFormat(book.format)) {

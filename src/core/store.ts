@@ -18,6 +18,7 @@ import {
   isParagraphSpacingValue,
   isReflowableFormat,
   normalizeBookTags,
+  parseTrackedTerms,
   type BookAnnotation,
   type BookDetail,
   type BookFormat,
@@ -26,6 +27,7 @@ import {
   type CoverColor,
   type DocumentBookmark,
   type Library,
+  type TrackedTerm,
 } from '../../shared/types';
 import {
   BACKUP_DIR,
@@ -60,6 +62,7 @@ export interface StoredBook {
   paragraphSpacing?: number | null;
   pageSize?: BookPageSize | null;
   annotations?: BookAnnotation[] | null;
+  trackedTerms?: TrackedTerm[] | null;
   bookmarks?: number[] | null;
   documentBookmarks?: DocumentBookmark[] | null;
   cbzPages?: string[] | null;
@@ -327,6 +330,10 @@ export class LibraryStore {
       }
       if (book.annotations !== undefined && !Array.isArray(book.annotations)) {
         book.annotations = [];
+        needsPersist = true;
+      }
+      if (book.trackedTerms !== undefined && !Array.isArray(book.trackedTerms)) {
+        book.trackedTerms = [];
         needsPersist = true;
       }
       if (
@@ -659,6 +666,10 @@ export function toBookDetail(
     (format === 'pdf' || isReflowableFormat(format)) && Array.isArray(book.annotations)
       ? book.annotations.filter((annotation) => validAnnotation(annotation, format))
       : [];
+  const trackedTerms =
+    format !== 'cbz' && Array.isArray(book.trackedTerms)
+      ? parseTrackedTerms(book.trackedTerms) ?? []
+      : [];
 
   return {
     ...toBookMeta(book, assetUrl),
@@ -682,6 +693,7 @@ export function toBookDetail(
           : DEFAULT_BOOK_PAGE_SIZE
         : null,
     annotations,
+    trackedTerms,
     bookmarks,
     documentBookmarks: isReflowableFormat(format)
       ? normalizeDocumentBookmarks(book.documentBookmarks)

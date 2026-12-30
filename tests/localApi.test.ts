@@ -114,6 +114,46 @@ test('local core imports markdown, reads documents and searches content', async 
   assert.equal((await core.getBook(book.id)).annotations.length, 1);
 });
 
+test('local core persists tracked terms and validates them', async () => {
+  const storage = createMemoryStorage();
+  const core = await openCore(storage);
+  const upload = await core.uploadFiles(
+    [{ name: 'karakterler.md', bytes: strToU8('# Karakterler\n\nAli ve Ayşe.') }],
+    DEFAULT_LIBRARY_ID,
+  );
+  const book = upload.books[0];
+  const terms = [
+    {
+      id: 'term-ali',
+      text: 'Ali',
+      color: 'blue' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'term-ayse',
+      text: 'Ayşe',
+      color: 'pink' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  ];
+  const updated = await core.updateBook(book.id, { trackedTerms: terms });
+  assert.deepEqual(updated.trackedTerms, terms);
+
+  const reopened = await openCore(storage);
+  assert.deepEqual((await reopened.getBook(book.id)).trackedTerms, terms);
+
+  await assert.rejects(
+    () =>
+      core.updateBook(book.id, {
+        trackedTerms: [terms[0], { ...terms[1], text: 'ali' }],
+      }),
+    /İzlenen kelimeler geçersiz/,
+  );
+  assert.deepEqual((await core.getBook(book.id)).trackedTerms, terms);
+});
+
 test('local core imports PDF metadata and rejects duplicate files', async () => {
   const storage = createMemoryStorage();
   const core = await openCore(storage);

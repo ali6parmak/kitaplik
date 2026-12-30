@@ -16,6 +16,7 @@
 - **Local-first and private** — no accounts, no cloud sync; library data stays in your OS application-data folder (browser mode is self-hosted).
 - **Calm reading** with single-page, continuous and two-page views, theme-aware PDF appearance, twelve themes, highlights, notes, bookmarks and full-text search.
 - **Clickable PDF links** — external links open in your system browser, internal destinations jump to their page; links in the PDF are never modified.
+- **Tracked words** — pin a character name or recurring term to a colour and every whole-word match is highlighted across PDF, EPUB, Markdown, TXT and written books.
 - **Writing studio** with a book-like paginated editor, Bionic reading and A4/A5 PDF export.
 - **Native desktop shells** — Tauri v2 on Windows/macOS and a small Chromium launcher on Linux; no Electron or bundled Node runtime in the desktop app.
 
@@ -331,6 +332,14 @@ The screenshots use temporary demo data.
 - Text on a page is selectable and copyable in every mode, through PDF.js's
   invisible text layer over the rendered canvas. Dragging over text selects it
   and double-click selects a word without changing pages or spreads.
+- **Kelimeler** in the reader top bar opens the tracked-words panel. Add a
+  character name or recurring term, choose one of the four highlight colours,
+  and every whole-word match is painted throughout the book — in PDF pages,
+  reflowable EPUB/Markdown/TXT documents and written books. Matching is
+  Turkish-aware and case-insensitive, longer names win over overlapping shorter
+  ones, and the selection toolbar's **Kelimeyi izle** action prefills the
+  selected text. Terms are stored per book in `library.json` (outside the notes
+  list) and travel with backups; the original files are never modified.
 - PDF link annotations are clickable: `http`, `https`, `mailto` and `tel` links
   open in the system browser (Tauri's opener plugin on Windows/macOS, an
   `xdg-open` bridge in the Linux launcher, or a new tab in browser mode), while
@@ -1344,7 +1353,9 @@ bridge; the routes and request shapes below are separate from that bridge.
   annotation) and can be exported as Markdown from the notes drawer. In-document
   search is available from the header search button and page bookmarks from
   **Araçlar**; link annotations are navigable, but importing PDF highlights and
-  notes or writing annotations back into the PDF are not supported yet.
+  notes or writing annotations back into the PDF are not supported yet. Tracked
+  words rely on the PDF text layer, so scanned/image-only PDFs without text
+  cannot be highlighted.
 - **Görünüm** is a reading overlay, not a PDF conversion: it neither reflows nor
   OCRs the document, and the original pages, annotations and downloaded file
   stay untouched. Colour-dominated pages (covers, full-page illustrations) keep
@@ -1377,4 +1388,4 @@ bridge; the routes and request shapes below are separate from that bridge.
 
 ## Keywords
 
-local-first library, offline personal library, library management, e-book reader, PDF reader, EPUB reader, CBZ comic reader, Markdown reader, TXT reader, notes, highlights, annotations, book writing, PDF export, themed reader, desktop app, Windows, macOS, Linux, Tauri v2, React, TypeScript, Rust, self-hosted browser mode.
+local-first library, offline personal library, library management, e-book reader, PDF reader, EPUB reader, CBZ comic reader, Markdown reader, TXT reader, notes, highlights, annotations, tracked words, character tracking, book writing, PDF export, themed reader, desktop app, Windows, macOS, Linux, Tauri v2, React, TypeScript, Rust, self-hosted browser mode.
